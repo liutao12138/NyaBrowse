@@ -195,7 +195,9 @@ struct Index {
               if (!this.myUi.myLayout.wideMode) {
                 if (this.myUi.dropHover) {
                   Text($r('app.string.ScratchingBoard_drop')).attributeModifier(new MooTextModifier()).width('100%').textAlign(TextAlign.Center);
-                } else {
+                } else if (this.myUi.myTabs.currentTab?.url) {
+                  // New tab page already has a big search box; only show the top
+                  // address bar once a real page is loaded (avoid duplicate inputs).
                   MeowAddressBar({ myUi: this.myUi }); // Address (Non wide mode)
                 }
               }
