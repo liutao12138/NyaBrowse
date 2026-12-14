@@ -216,7 +216,7 @@ export class meowUiHost {
       }
     }
 
-    // Back in BrowserCat UI.
+    // Back in Nya UI.
 
     if (this.addressBarFocused) {
       this.requestAddressBarBlur(uiContext);

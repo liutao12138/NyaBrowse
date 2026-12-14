@@ -1,4 +1,4 @@
-# Liny's BrowserCat (Brand New Re-imagined)！
+# Liny's Nya (Brand New Re-imagined)！
 
 ![Icon](home/src/main/resources/base/media/startIcon.png)
 
@@ -7,7 +7,7 @@
 ## Things to consider when migrating to 2.0
 
 All v1.x codes are archived to the v1 tag.
-The App itself can be directly installed and updated, but because some file structures have changed, BrowserCat 2.0 cannot directly inherit all previous data.
+The App itself can be directly installed and updated, but because some file structures have changed, Nya 2.0 cannot directly inherit all previous data.
 
 1. The history index needs to be rebuilt manually.
 2. All previously opened web pages not in Zones will be lost.
@@ -26,7 +26,7 @@ Features missing:
 
 ## Completely restructured?!
 
-Based on all the legacies, we decided to rebuild BrowserCat based on the modern HarmonyOS environment!
+Based on all the legacies, we decided to rebuild Nya based on the modern HarmonyOS environment!
 
 This project combines the new technologies that Liny has mastered over the past three years, 
 such as ArkUI and ArkTS (such as state management V2)

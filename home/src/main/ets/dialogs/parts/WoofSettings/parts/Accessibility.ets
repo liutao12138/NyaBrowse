@@ -69,7 +69,7 @@ struct SettingsAccessibility {
           }
         });
 
-        // We don't currently have side menus in BrowserCat 2.0.0
+        // We don't currently have side menus in Nya 2.0.0
         // OvO so see you later!
 
         // MooSwitch({
