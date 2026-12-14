@@ -32,28 +32,21 @@ struct MeowNewTabPage {
   @Event requestVisit: (item: meowBookmarkItem) => void;
 
   build() {
-    Stack({ alignContent: Alignment.Bottom }) {
-      Scroll() {
-        Column() {
-          // Big search bar
-          this.searchBar();
+    Scroll() {
+      Column() {
+        // Big search bar
+        this.searchBar();
 
-          // Shortcuts grid
-          this.shortcutsGrid();
-        }
-        .width('100%')
-        .padding({ top: standardSpacing * 2, bottom: standardSpacing })
+        // Shortcuts grid
+        this.shortcutsGrid();
       }
-      .scrollBar(BarState.Off)
       .width('100%')
-      .height('100%')
-      .edgeEffect(EdgeEffect.Spring)
-
-      // Bottom action bar
-      this.actionBar();
+      .padding({ top: standardSpacing, bottom: standardSpacing })
     }
+    .scrollBar(BarState.Off)
     .width('100%')
     .height('100%')
+    .edgeEffect(EdgeEffect.Spring)
     .padding(standardSpacing);
   }
 
@@ -121,7 +114,7 @@ struct MeowNewTabPage {
     })
     .backgroundColor(getColor(meowThemeColorType.SECONDARY))
     .useEffect(useEffects(), EffectType.WINDOW_EFFECT)
-    .margin({ bottom: standardSpacing * 2 });
+    .margin({ bottom: standardSpacing });
   }
 
   @Builder
@@ -144,46 +137,6 @@ struct MeowNewTabPage {
     .rowsGap(standardSpacing)
     .width('100%')
     .height('100%');
-  }
-
-  @Builder
-  actionBar() {
-    Row({ space: standardSpacing }) {
-      // New tab button
-      this.actionChip($r('sys.symbol.plus'), $r('app.string.NewTab_newTab'), () => {
-        animateToImmediately(defaultAnimation(), () => {
-          this.myUi.myTabs.newTabWrapped();
-        });
-      });
-
-      // Incognito button
-      this.actionChip($r('sys.symbol.eye_slash'), $r('app.string.NewTab_incognito'), () => {
-        animateToImmediately(defaultAnimation(), () => {
-          this.myUi.openIncognitoTab();
-        });
-      });
-    }
-    .padding({ top: standardSpacing, bottom: standardSpacing });
-  }
-
-  @Builder
-  actionChip(icon: Resource, label: Resource, action: () => void) {
-    Row({ space: standardSpacing * 0.5 }) {
-      SymbolGlyph(icon)
-        .fontSize(fontSizeChip)
-        .fontColor([getColor(meowThemeColorType.FONT)]);
-      Text(label)
-        .attributeModifier(new MooTextModifier())
-        .fontSize(fontSizeChip);
-    }
-    .padding({ left: standardSpacing * 1.5, right: standardSpacing * 1.5, top: standardSpacing * 0.75, bottom: standardSpacing * 0.75 })
-    .borderRadius(standardSpacing * 1.5)
-    .border({ width: 1, color: $r('sys.color.icon_fourth') })
-    .backgroundColor(getColor(meowThemeColorType.SECONDARY))
-    .hoverEffect(HoverEffect.Highlight)
-    .onClick(() => {
-      action();
-    });
   }
 
   // Actions
@@ -329,6 +282,5 @@ struct MeowShortcutItem {
 export { MeowNewTabPage };
 
 const fontSizeSearch = 20;
-const fontSizeChip = 16;
 const searchBarHeight = 56;
 const searchBarMaxWidth = 720;

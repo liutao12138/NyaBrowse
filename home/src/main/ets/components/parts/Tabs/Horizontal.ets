@@ -108,6 +108,15 @@ struct MeowTabsHorizontal {
             });
           }
         });
+        // Incognito (private tab) - configured here in the tab manager row
+        MooSymbolButton({
+          icon: $r('sys.symbol.eye_slash'),
+          clickAction: () => {
+            animateToImmediately(defaultAnimation(), () => {
+              this.myUi.openIncognitoTab();
+            });
+          }
+        });
         // Sleep
         MooSymbolButton({
           icon: $r('sys.symbol.moon_z'),
@@ -138,7 +147,8 @@ struct MeowTabsHorizontal {
 
   @Computed
   get widthEachTab() {
-    return (this.myWidth - defaultMooSymbolSize * 2 - this.mySpacing) / this.myUi.myTabs.tabs.length;
+    // 3 buttons on the right: new tab / incognito / sleep.
+    return (this.myWidth - defaultMooSymbolSize * 3 - this.mySpacing) / this.myUi.myTabs.tabs.length;
   }
 
   get tight() {

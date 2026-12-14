@@ -136,6 +136,18 @@ struct MeowTabsVertical {
             });
           }
         });
+        // Incognito (private tab) - configured here in the tab manager row
+        MooSymbolButton({
+          icon: $r('sys.symbol.eye_slash'),
+          clickAction: () => {
+            animateToImmediately(defaultAnimation(), () => {
+              this.myUi.openIncognitoTab();
+              if (!this.myUi.myLayout.wideMode) {
+                this.myUi.sideAreaShrinkExpect = true;
+              }
+            });
+          }
+        });
       }
       .width('100%')
       .justifyContent(sideareaShouldBeOnTheRight() ? FlexAlign.End : FlexAlign.Start);

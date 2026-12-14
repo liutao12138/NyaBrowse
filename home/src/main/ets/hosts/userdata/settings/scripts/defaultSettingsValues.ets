@@ -61,10 +61,10 @@ export function defaultButtonsAddressBar() {
 }
 
 export function defaultButtonsTitle() {
-  // Slimmed down: tabs (with count badge), "more" and "settings" stay on the title bar.
+  // Title bar: new tab (small icon), tabs (with count badge), "more" and "settings".
   // (TABS is essential for switching/closing tabs, incl. exiting incognito by closing its tab.)
-  // (SIDEBAR / NEW TAB / INCOGNITO live in the more panel.)
-  return [UnifiedButtonsType.TABS, UnifiedButtonsType.MORE, UnifiedButtonsType.SETTINGS].join('\n');
+  // (INCOGNITO is configured from the tab manager row, not on the title bar.)
+  return [UnifiedButtonsType.NEW_TAB, UnifiedButtonsType.TABS, UnifiedButtonsType.MORE, UnifiedButtonsType.SETTINGS].join('\n');
 }
 
 /**
