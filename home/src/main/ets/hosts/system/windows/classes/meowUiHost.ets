@@ -51,7 +51,7 @@ export class meowUiHost {
   addressBarOverlayReShowTimeoutId: number | undefined = undefined;
   @Trace tabsSelectingSleep: boolean = false; // Whether is selecting tabs to be put into sleep.
   // Side area
-  @Trace showTabs: boolean = false;
+  @Trace showTabs: boolean = true; // Show tabs by default for convenient tab management.
   @Trace sidebarPage: string = UnifiedButtonsType.HISTORIES;
   @Trace showSidebar: boolean = false;
   @Trace sideAreaWidth: number = 0; // The side area includes all things (Vertical tabs, side bar panels)

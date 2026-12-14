@@ -30,6 +30,13 @@ struct MeowTabsVertical {
               ListItem() {
                 // Tab item
                 Row() {
+                  // Incognito indicator - makes private tabs obvious so they can be closed to exit.
+                  if (item.item.isIncognito) {
+                    SymbolGlyph($r('sys.symbol.eye_slash'))
+                      .fontSize(11)
+                      .fontColor(['#7B5CD6'])
+                      .margin({ left: 2, right: 2 });
+                  }
                   Text(item.item.title || 'Meow')
                     .attributeModifier(new MooTextModifier())
                     .textAlign(sideareaShouldBeOnTheRight() ? TextAlign.Start : TextAlign.End)

@@ -24,6 +24,13 @@ struct MeowTabsHorizontal {
               ListItem() {
                 // Tab item
                 Row() {
+                  // Incognito indicator - makes private tabs obvious so they can be closed to exit.
+                  if (item.item.isIncognito) {
+                    SymbolGlyph($r('sys.symbol.eye_slash'))
+                      .fontSize(11)
+                      .fontColor(['#7B5CD6'])
+                      .margin({ left: 2, right: 2 });
+                  }
                   // Show the title, unless is the selected tab in a tight situation
                   if (!(this.tight && this.myUi.myTabs.currentTab == item.item)) {
                     Text(item.item.title || 'Meow').attributeModifier(new MooTextModifier()).maxLines(1).wordBreak(WordBreak.BREAK_ALL).layoutWeight(1).textOverflow({ overflow: TextOverflow.Clip }).padding(standardSpacing * 0.6);

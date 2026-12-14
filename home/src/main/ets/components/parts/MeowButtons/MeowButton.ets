@@ -21,46 +21,73 @@ struct MeowButton {
   @Param @Require myUi: meowUiHost;
   @Local mySettings: meowManagedSettings = getMySettings();
 
+  @Builder
+  symbolButton() {
+    // We write a SymbolGlyph instead of using the existing MooSymbolButton because we need the bindMenu to work, but we don't want extra __common__ layers on the custom components.
+    SymbolGlyph(this.myIcon)
+      .width(defaultMooSymbolSize)
+      .height(defaultMooSymbolSize)
+      .align(Alignment.Center)
+      .opacity(this.myEnabled ? 1 : 0.4)
+      .enabled(this.myEnabled)
+      .margin(this.myOnHold ? { left: standardSpacing / 4, right: standardSpacing / 4 } : 0)
+      .brightness(this.myOnHold && useEffects() ? 1.1 : 1)
+      .backgroundColor(this.myOnHold && !useEffects() ? getColor(meowThemeColorType.FONT) : Color.Transparent)
+      .animation(defaultAnimation())
+      .padding(3.5)
+      .borderRadius(defaultInnerRadius)
+      .fontSize(fontSizeSymbol)
+      .hoverEffect(HoverEffect.Highlight)
+      .onClick(() => {
+        this.myClickAction();
+      })
+      .fontColor([this.myOnHold && !useEffects() ? getColor(meowThemeColorType.PRIMARY) : getColor(meowThemeColorType.FONT)])
+      .bindMenu(this.hasMenu ? this.myMenu : undefined, {
+        backgroundColor: useEffects() ? Color.Transparent : getColor(meowThemeColorType.PRIMARY),
+        backgroundBlurStyle: useEffects() ? BlurStyle.COMPONENT_ULTRA_THICK : BlurStyle.NONE,
+      })
+      .onTouch((event: TouchEvent) => {
+        if (this.type != UnifiedButtonsType.MOVE) {
+          return;
+        }
+        // Drag
+        if (event.type === TouchType.Down) {
+          if (canIUse('SystemCapability.Window.SessionManager')) {
+            this.myUi.windowObj?.startMoving().then(() => {
+              meow('Succeeded in starting moving window', 'MeowButton');
+            }).catch((err: BusinessError) => {
+              meow(`Failed to start moving. Cause code: ${err.code}, message: ${err.message}`, 'MeowButton', meowLevel.ERROR);
+            });
+          }
+        }
+      });
+  }
+
   build() {
     if (this.showMe) {
-      // We write a SymbolGlyph instead of using the existing MooSymbolButton because we need the bindMenu to work, but we don't want extra __common__ layers on the custom components.
-      SymbolGlyph(this.myIcon)
+      if (this.type == UnifiedButtonsType.TABS) {
+        // Tabs button with an open-tab count badge for quick tab management.
+        Stack({ alignContent: Alignment.TopEnd }) {
+          this.symbolButton();
+          if (this.myUi.myTabs.tabs.length > 0) {
+            Text(`${this.myUi.myTabs.tabs.length}`)
+              .fontSize(9)
+              .fontColor('#FFFFFF')
+              .fontWeight(FontWeight.Bold)
+              .textAlign(TextAlign.Center)
+              .backgroundColor('#7B5CD6')
+              .borderRadius(8)
+              .padding({ left: 4, right: 4, top: 1, bottom: 1 })
+              .constraintSize({ minWidth: 16, minHeight: 16 })
+              .margin({ top: 1, right: 1 })
+              .hitTestBehavior(HitTestMode.None);
+          }
+        }
         .width(defaultMooSymbolSize)
-        .height(defaultMooSymbolSize)
-        .align(Alignment.Center)
-        .opacity(this.myEnabled ? 1 : 0.4)
-        .enabled(this.myEnabled)
-        .margin(this.myOnHold ? { left: standardSpacing / 4, right: standardSpacing / 4 } : 0)
-        .brightness(this.myOnHold && useEffects() ? 1.1 : 1)
-        .backgroundColor(this.myOnHold && !useEffects() ? getColor(meowThemeColorType.FONT) : Color.Transparent)
-        .animation(defaultAnimation())
-        .padding(3.5)
-        .borderRadius(defaultInnerRadius)
-        .fontSize(fontSizeSymbol)
-        .hoverEffect(HoverEffect.Highlight)
-        .onClick(() => {
-          this.myClickAction();
-        })
-        .fontColor([this.myOnHold && !useEffects() ? getColor(meowThemeColorType.PRIMARY) : getColor(meowThemeColorType.FONT)])
-        .bindMenu(this.hasMenu ? this.myMenu : undefined, {
-          backgroundColor: useEffects() ? Color.Transparent : getColor(meowThemeColorType.PRIMARY),
-          backgroundBlurStyle: useEffects() ? BlurStyle.COMPONENT_ULTRA_THICK : BlurStyle.NONE,
-        })
-        .onTouch((event: TouchEvent) => {
-          if (this.type != UnifiedButtonsType.MOVE) {
-            return;
-          }
-          // Drag
-          if (event.type === TouchType.Down) {
-            if (canIUse('SystemCapability.Window.SessionManager')) {
-              this.myUi.windowObj?.startMoving().then(() => {
-                meow('Succeeded in starting moving window', 'MeowButton');
-              }).catch((err: BusinessError) => {
-                meow(`Failed to start moving. Cause code: ${err.code}, message: ${err.message}`, 'MeowButton', meowLevel.ERROR);
-              });
-            }
-          }
-        });
+        .height(defaultMooSymbolSize);
+      } else {
+        this.symbolButton();
+      }
     }
   }
 

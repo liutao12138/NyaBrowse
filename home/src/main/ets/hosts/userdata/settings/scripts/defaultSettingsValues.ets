@@ -61,9 +61,10 @@ export function defaultButtonsAddressBar() {
 }
 
 export function defaultButtonsTitle() {
-  // Slimmed down: only the "more" and "settings" entries stay on the title bar.
-  // (TABS / SIDEBAR / NEW TAB / INCOGNITO were moved into the more panel.)
-  return [UnifiedButtonsType.MORE, UnifiedButtonsType.SETTINGS].join('\n');
+  // Slimmed down: tabs (with count badge), "more" and "settings" stay on the title bar.
+  // (TABS is essential for switching/closing tabs, incl. exiting incognito by closing its tab.)
+  // (SIDEBAR / NEW TAB / INCOGNITO live in the more panel.)
+  return [UnifiedButtonsType.TABS, UnifiedButtonsType.MORE, UnifiedButtonsType.SETTINGS].join('\n');
 }
 
 /**
