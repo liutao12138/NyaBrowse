@@ -309,6 +309,18 @@
       "value": "Manage JavaScript  󰄪"
     },
     {
+      "name": "Settings_advanced_resourceMonitor",
+      "value": "Resource monitor"
+    },
+    {
+      "name": "Settings_advanced_windowAlias",
+      "value": "Window alias"
+    },
+    {
+      "name": "Settings_advanced_windowAlias_save",
+      "value": "Save  󰄪"
+    },
+    {
       "name": "Settings_category_accessibility",
       "value": "Accessibility"
     },
@@ -779,6 +791,26 @@
     {
       "name": "KeyShortcuts_newTab",
       "value": "󰀵  New tab"
+    },
+    {
+      "name": "NewTab_searchOrUrl",
+      "value": "Search or type URL"
+    },
+    {
+      "name": "NewTab_newTab",
+      "value": "New tab"
+    },
+    {
+      "name": "NewTab_incognito",
+      "value": "Incognito"
+    },
+    {
+      "name": "TitleBar_incognitoOn",
+      "value": "Incognito on - no history will be recorded"
+    },
+    {
+      "name": "VideoSniffer_found",
+      "value": "Videos found on this page"
     },
     {
       "name": "KeyShortcuts_closeTab",

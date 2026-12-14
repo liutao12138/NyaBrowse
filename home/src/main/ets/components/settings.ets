@@ -166,9 +166,10 @@ export function showGiganticWindowTitle(myUi: meowUiHost) {
 /**
  * Gets the position of the title bar.
  * @returns true if the title bar is at the bottom, false otherwise.
+ * NOTE: The title bar is now always placed on TOP (forced), per user preference.
  */
 export function titleBarPositionBottom() {
-  return getMySettings().settingsData[1].value == 'bottom';
+  return false;
 }
 
 /**

@@ -1,5 +1,8 @@
 import { BuilderNode, FrameNode, NodeController, UIContext } from '@kit.ArkUI';
 import { webview } from '@kit.ArkWeb';
+import lazy { antiHijackScript, isScriptInjection } from '../scripts/antiHijack';
+import lazy { videoSnifferScript } from '../scripts/videoSniffer';
+import lazy { MeowVideoPlayer } from '../../../../components/parts/Homepage/frame/MeowVideoPlayer';
 import lazy { meow, meowLevel } from '../../../../catstypicalframework/utils/catsLogger';
 import lazy { copyText } from '../../../../catstypicalframework/utils/clipboard';
 import lazy { defaultInnerRadius, measureTextWidth, meowPx2vp } from '../../../../catstypicalframework/utils/ui';
@@ -123,6 +126,21 @@ struct MeowWeb {
         })
         .onLoadIntercept((event) => {
           return this.pk.requestLoad(event);
+        })
+        .runJavaScriptOnDocumentStart([
+          { script: antiHijackScript(), scriptRules: ['*'] }, // Anti-redirect / anti-hijack guard
+          { script: videoSnifferScript(), scriptRules: ['*'] }, // Video resource sniffer
+        ])
+        .onInterceptRequest((event) => {
+          // Block dynamically injected scripts (hijack / redirect scripts).
+          if (isScriptInjection(event.request, this.pk.url || '')) {
+            meow(`Blocked injected script: ${event.request.getRequestUrl()}`, 'WebNode][onInterceptRequest');
+            const blocked = new WebResourceResponse();
+            blocked.setResponseData('');
+            blocked.setResponseMimeType('text/javascript');
+            return blocked;
+          }
+          return undefined;
         })
         .onPermissionRequest((event) => {
           this.pk.requestWebPermissions(event, this.getUIContext().getHostContext() as common.UIAbilityContext);
@@ -263,6 +281,79 @@ struct MeowWeb {
         }
         .width('100%')
         .height('100%');
+      }
+
+      // Video sniffer prompt: floating chip listing detected videos (top-right).
+      if (this.pk.showVideoSniffPrompt && this.pk.sniffedVideos.length > 0 && !this.pk.videoPlayerUrl) {
+        Column() {
+        Column({ space: standardSpacing * 0.75 }) {
+          Row({ space: standardSpacing * 0.5 }) {
+            SymbolGlyph($r('sys.symbol.video'))
+              .fontSize(fontSizeSniffChip)
+              .fontColor([getColor(meowThemeColorType.FONT)]);
+            Text($r('app.string.VideoSniffer_found'))
+              .attributeModifier(new MooTextModifier())
+              .fontSize(fontSizeSniffChip);
+            Blank();
+            SymbolGlyph($r('sys.symbol.xmark'))
+              .fontSize(fontSizeSniffChip)
+              .fontColor([getColor(meowThemeColorType.FONT)])
+              .opacity(0.6)
+              .hoverEffect(HoverEffect.Highlight)
+              .onClick(() => {
+                animateToImmediately(defaultAnimation(), () => {
+                  this.pk.showVideoSniffPrompt = false;
+                });
+              });
+          }
+          .width('100%');
+
+          Repeat(this.pk.sniffedVideos.slice(0, 5))
+            .each((item) => {
+              Row({ space: standardSpacing * 0.5 }) {
+                SymbolGlyph($r('sys.symbol.play_round_triangle'))
+                  .fontSize(fontSizeSniffItem)
+                  .fontColor([getColor(meowThemeColorType.FONT)]);
+                Text(item.item.label || item.item.url)
+                  .attributeModifier(new MooTextModifier())
+                  .fontSize(fontSizeSniffItem)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .layoutWeight(1);
+              }
+              .width('100%')
+              .padding({ top: standardSpacing * 0.5, bottom: standardSpacing * 0.5 })
+              .hoverEffect(HoverEffect.Highlight)
+              .onClick(() => {
+                this.pk.playSniffedVideo(item.item.url, this.pk.title);
+              });
+            })
+        }
+        .padding(standardSpacing)
+        .borderRadius(defaultInnerRadius)
+        .border({ width: useEffects() ? 1 : 0, color: $r('sys.color.icon_fourth') })
+        .backgroundColor(getColor(meowThemeColorType.PRIMARY))
+        .useEffect(useEffects(), EffectType.WINDOW_EFFECT)
+        .width('100%')
+        .constraintSize({ maxWidth: 420 })
+        .alignItems(HorizontalAlign.Start);
+        }
+        .width('100%')
+        .height('100%')
+        .padding({ top: standardSpacing, right: standardSpacing })
+        .hitTestBehavior(HitTestMode.Transparent);
+      }
+
+      // Video player overlay (opened by clicking a sniffed video).
+      if (this.pk.videoPlayerUrl) {
+        MeowVideoPlayer({
+          myUi: this.pk.myUi,
+          videoUrl: this.pk.videoPlayerUrl,
+          videoTitle: this.pk.videoPlayerTitle,
+          onClose: () => {
+            this.pk.closeVideoPlayer();
+          }
+        });
       }
     }
     .onAreaChange((o, n) => {
@@ -471,6 +562,9 @@ struct MeowWeb {
 function WebBuilder(pk: meowTabInfo) {
   MeowWeb({ pk: pk });
 }
+
+const fontSizeSniffChip = 15;
+const fontSizeSniffItem = 13;
 
 export class TabNodeController extends NodeController {
   private builderNode: BuilderNode<[meowTabInfo]> | null | undefined = null;

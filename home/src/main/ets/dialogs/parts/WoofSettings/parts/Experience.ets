@@ -1,7 +1,9 @@
+import { makeFilenameLegal } from "../../../../catstypicalframework/utils/storage";
 import { MooCapsuleButton } from "../../../../components/common/MooCapsuleButton";
 import { MooSlider } from "../../../../components/common/MooSlider";
 import { MooSwitch } from "../../../../components/common/MooSwitch";
 import { MooTextModifier } from "../../../../components/common/MooTextModifier";
+import { MooTextInputV2 } from "../../../../components/common/MooTextInputV2";
 import { UniContentCard } from "../../../../components/common/UniContentCard";
 import { mooTextType, standardSpacing } from "../../../../components/constants";
 import { getMySettings } from "../../../../components/settings";
@@ -14,6 +16,7 @@ import { meowManagedSettings } from "../../../../hosts/userdata/settings/classes
 struct SettingsExperience {
   @Param @Require myUi: meowUiHost;
   @Local mySettings: meowManagedSettings = getMySettings();
+  @Local windowAliasEditing: string = this.myUi.windowAlias;
 
   build() {
     Column({ space: standardSpacing }) {
@@ -182,8 +185,56 @@ struct SettingsExperience {
             this.mySettings.setByIndex(87, r);
           }
         });
+        // Resource monitor (moved out of the more panel to keep it slim).
+        MooSwitch({
+          text: $r('app.string.Settings_advanced_resourceMonitor'),
+          isOn: this.mySettings.settingsData[75].value as boolean,
+          onChange: (r) => {
+            this.mySettings.setByIndex(75, r);
+          }
+        });
+      };
+
+      // Window alias (moved out of the more panel to keep it slim).
+      UniContentCard({ title: $r('app.string.Settings_advanced_windowAlias'), icon: $r('sys.symbol.textformat') }) {
+        this.windowAliasEditor();
       };
     };
+  }
+
+  @Builder
+  windowAliasEditor() {
+    Row({ space: standardSpacing }) {
+      MooTextInputV2({
+        icon: $r('sys.symbol.textformat'),
+        text: this.myUi.windowAlias,
+        placeholder: $r('app.string.Settings_advanced_windowAlias'),
+        onChange: (c: string) => {
+          this.windowAliasEditing = c;
+        },
+        onSubmit: () => {
+          this.saveWindowAlias();
+        }
+      })
+        .layoutWeight(1);
+      MooCapsuleButton({
+        text: $r('app.string.Settings_advanced_windowAlias_save'),
+        clickAction: () => {
+          this.saveWindowAlias();
+        }
+      });
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Center);
+  }
+
+  saveWindowAlias() {
+    const finalName = makeFilenameLegal(this.windowAliasEditing, '');
+    if (finalName.length == 0) {
+      return;
+    }
+    this.myUi.setWindowAlias(finalName);
+    getMySettings().setByIndex(26, finalName);
   }
 }
 

@@ -1,3 +1,4 @@
+import { defaultItemRadius } from "../../../../catstypicalframework/utils/ui";
 import { meowUiHost } from "../../../../hosts/system/windows/classes/meowUiHost";
 import { MooTextModifier } from "../../../common/MooTextModifier";
 import { standardComponentHeight, standardSpacing, textInputSlimHeight, titleTopLeftRightMargin } from "../../../constants";
@@ -20,6 +21,28 @@ export function MeowTitleBar(myUi: meowUiHost) {
       } else {
         Blank();
       }
+    }
+
+    // New tab / incognito now live in the more panel (slimmed-down title bar).
+
+    // Prominent incognito status badge - incognito tabs must be obviously distinguishable.
+    if (myUi.myTabs.currentTab?.isIncognito) {
+      Row({ space: standardSpacing * 0.5 }) {
+        SymbolGlyph($r('sys.symbol.eye_slash'))
+          .fontSize(14)
+          .fontColor(['#FFFFFF'])
+          .opacity(0.95);
+        Text($r('app.string.TitleBar_incognitoOn'))
+          .fontSize(12)
+          .fontColor('#FFFFFF')
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis });
+      }
+      .padding({ left: standardSpacing * 0.75, right: standardSpacing * 0.75, top: 4, bottom: 4 })
+      .borderRadius(defaultItemRadius * 2)
+      .backgroundColor('#7B5CD6')
+      .hoverEffect(HoverEffect.None)
+      .hitTestBehavior(HitTestMode.None);
     }
 
     if (meowButtonsTitle().length > 0) {

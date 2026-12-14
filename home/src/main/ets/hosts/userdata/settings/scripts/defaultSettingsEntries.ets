@@ -12,7 +12,7 @@ export let defaultSettingsEntries: meowSettingsEntry[] = [
   new meowSettingsEntry('...meow', meowSettingsEntryType.STRING, 'Do not edit manually unless you know what you are doing!'),
 
   // Customization
-  new meowSettingsEntry('title_bar_position', meowSettingsEntryType.STRING, 'bottom'), // 'top' | 'bottom'
+  new meowSettingsEntry('title_bar_position', meowSettingsEntryType.STRING, 'top'), // 'top' | 'bottom'
   new meowSettingsEntry('status_showing_large_my_window_alias', meowSettingsEntryType.BOOLEAN, 'false'),
   new meowSettingsEntry('tabs_style', meowSettingsEntryType.STRING, 'vertical'), // 'vertical' | 'horizontal' #3
   new meowSettingsEntry('tabs_style_non_tablet_mode', meowSettingsEntryType.STRING, 'vertical'), // 'vertical' | 'horizontal' #4

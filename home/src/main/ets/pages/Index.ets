@@ -11,19 +11,17 @@ import lazy { MeowDestination } from '../components/parts/Homepage/addressBar/Me
 import lazy { MeowSuggestions } from '../components/parts/Homepage/addressBar/MeowSuggestions';
 import lazy { MeowOverlays } from '../components/parts/Homepage/frame/MeowOverlays';
 import lazy { MeowSearchInPage } from '../components/parts/Homepage/frame/MeowSearchInPage';
-import lazy { MeowShortcutsPanel } from '../components/parts/Homepage/frame/MeowShortcuts';
+import lazy { MeowNewTabPage } from '../components/parts/Homepage/frame/MeowShortcuts';
 import lazy { MeowTitleBar } from '../components/parts/Homepage/frame/MeowTitleBar';
 import lazy { MeowTitleTop } from '../components/parts/Homepage/frame/MeowTitleTop';
 import lazy { MeowPageInfo } from '../components/parts/Homepage/more/MeowPageInfo';
-import lazy { MeowResMonitor } from '../components/parts/Homepage/more/MeowResMonitor';
-import lazy { MeowWindowInfoBar } from '../components/parts/Homepage/more/MeowWindowInfoBar';
 import lazy { MeowButtonsSlot } from '../components/parts/MeowButtons/MeowButtonsSlot';
 import lazy { MeowPlaceForDialogs } from '../components/parts/MeowPlaceForDialogs';
 import lazy { MeowPlaceForKeyShortcuts } from '../components/parts/MeowPlaceForKeyShortcuts';
 import lazy { MeowSidebar } from '../components/parts/Sidebar/MeowSidebar';
 import lazy { MeowTabsHorizontal } from '../components/parts/Tabs/Horizontal';
 import lazy { MeowTabsVertical } from '../components/parts/Tabs/Vertical';
-import lazy { defaultAnimation, getColor, isPreferRightHand, isTabsStyleVertical, meowButtonsMore, showBottomAvoid, showGiganticWindowTitle, showResourceMonitor, sideareaShouldBeOnTheRight, sideAreaShrinkAuto, sideAreaShrinkExpandNoPush, sidebarButtons, titleBarPositionBottom, useEffects } from '../components/settings';
+import lazy { defaultAnimation, getColor, isPreferRightHand, isTabsStyleVertical, meowButtonsMore, showBottomAvoid, showGiganticWindowTitle, sideareaShouldBeOnTheRight, sideAreaShrinkAuto, sideAreaShrinkExpandNoPush, sidebarButtons, titleBarPositionBottom, useEffects } from '../components/settings';
 import lazy { getMyBoard } from '../hosts/app/scratchingboard/scripts/helpers';
 import lazy { getMyResource } from '../hosts/system/resources/scripts/helpers';
 import { meowAppHost } from '../hosts/system/windows/classes/meowAppHost';
@@ -70,15 +68,17 @@ struct Index {
             if (getMyResource().backgroundImage) {
               Image(getMyResource().backgroundImage).opacity(useEffects() ? 0.5 : 1).grayscale(useEffects() ? 1 : 0).animation(defaultAnimation());
             }
-            // Shortcuts
-            MeowShortcutsPanel({
-              myUi: this.myUi, requestVisit: (bookmark) => {
-                // Load directly
-                animateToImmediately(defaultAnimation(), () => {
-                  this.myUi.submitSearchOrLoad(bookmark.url);
-                });
-              }
-            });
+            // New tab page (big search bar + shortcuts + actions)
+            if (!this.myUi.myTabs.currentTab?.url) {
+              MeowNewTabPage({
+                myUi: this.myUi, requestVisit: (bookmark) => {
+                  // Load directly
+                  animateToImmediately(defaultAnimation(), () => {
+                    this.myUi.submitSearchOrLoad(bookmark.url);
+                  });
+                }
+              });
+            }
             // Web
             if (this.myUi.myTabs.currentNode && this.myUi.myTabs.currentTab?.url) {
               NodeContainer(this.myUi.myTabs.currentNode);
@@ -308,12 +308,7 @@ struct Index {
       .scrollable(ScrollDirection.Horizontal)
       .edgeEffect(EdgeEffect.Spring);
     }
-    // Majorly the window alias
-    MeowWindowInfoBar({ myUi: this.myUi });
-    // Resource monitor
-    if (showResourceMonitor()) {
-      MeowResMonitor();
-    }
+    // Slimmed-down panel: window alias bar & resource monitor moved to Settings > Advanced.
   }
 
   // Actions

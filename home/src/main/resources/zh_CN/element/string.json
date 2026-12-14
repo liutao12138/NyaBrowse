@@ -309,6 +309,18 @@
       "value": "允许缩放网页"
     },
     {
+      "name": "Settings_advanced_resourceMonitor",
+      "value": "资源监控"
+    },
+    {
+      "name": "Settings_advanced_windowAlias",
+      "value": "窗口别名"
+    },
+    {
+      "name": "Settings_advanced_windowAlias_save",
+      "value": "保存  󰄪"
+    },
+    {
       "name": "Settings_category_accessibility",
       "value": "辅助"
     },
@@ -1235,6 +1247,14 @@
     {
       "name": "Permission_reason_KEEP_BACKGROUND_RUNNING",
       "value": "让冲浪喵在后台也能继续下载 / 处理文件！"
+    },
+    {
+      "name": "VideoSniffer_found",
+      "value": "发现页面视频"
+    },
+    {
+      "name": "TitleBar_incognitoOn",
+      "value": "无痕模式 · 不会记录历史"
     }
   ]
 }

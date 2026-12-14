@@ -711,6 +711,16 @@ export class meowUiHost {
   }
 
   /**
+   * Open a NEW INCOGNITO (private) TAB. History and web states are not recorded.
+   * @param url The URL. Optional. If omitted, the new tab page is shown.
+   */
+  openIncognitoTab(url?: string) {
+    this.myTabs.newIncognitoTabWrapped(url).then(() => {
+      meow(`Opened incognito tab.`, 'meowUiHost][openIncognitoTab', meowLevel.WARN);
+    });
+  }
+
+  /**
    * Open a URL in the current tab or a new tab depending on the current tab's state.
    * If the current tab is empty, then the url is loaded on current tab.
    * If there are already contents in this tab, then the url is loaded in a new tab.

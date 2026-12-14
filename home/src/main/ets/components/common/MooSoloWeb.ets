@@ -1,6 +1,7 @@
 import lazy { webview } from '@kit.ArkWeb';
 import lazy { meow, meowLevel } from '../../catstypicalframework/utils/catsLogger';
 import lazy { getMyDawn } from '../../hosts/app/downloads/scripts/helper';
+import lazy { antiHijackScript, isScriptInjection } from '../../hosts/app/tabs/scripts/antiHijack';
 import lazy { disableImages, disableJS, forceDark, viewableSchemes } from '../../hosts/app/tabs/scripts/helpers';
 import lazy { intelligentTrackingPrevention, useAdBlock } from '../../hosts/app/tabs/settings';
 import lazy { openDialogRequestType } from '../../hosts/system/dialogs/classes/meowDialogManager';
@@ -56,6 +57,18 @@ export struct MooSoloWeb {
           requestDialog(this.myUi.myDialog, openDialogRequestType.JUMP, [this.url, event.data.getRequestUrl()], true);
         }
         return intercept;
+      })
+      .runJavaScriptOnDocumentStart([{ script: antiHijackScript(), scriptRules: ['*'] }]) // Anti-redirect / anti-hijack guard
+      .onInterceptRequest((event) => {
+        // Block dynamically injected scripts (hijack / redirect scripts).
+        if (isScriptInjection(event.request, this.realUrl)) {
+          meow(`Blocked injected script: ${event.request.getRequestUrl()}`, 'MooSoloWeb][onInterceptRequest');
+          const blocked = new WebResourceResponse();
+          blocked.setResponseData('');
+          blocked.setResponseMimeType('text/javascript');
+          return blocked;
+        }
+        return undefined;
       })
       .onDrop(() => {
         this.onDropMe();

@@ -81,6 +81,8 @@ export enum UnifiedButtonsType {
   SCAN = 'SCN',
   PERMISSIONS_MANAGE = 'PMM',
   EXTENSIONS = 'EXT',
+  NEW_TAB = 'NWT', // New tab (moved into the more panel to slim down the title bar)
+  INCOGNITO = 'INC', // Incognito tab (moved into the more panel to slim down the title bar)
 }
 
 /**
@@ -125,6 +127,8 @@ unifiedButtonIconMatches.set(UnifiedButtonsType.WEB_STORAGE, $r('sys.symbol.exte
 unifiedButtonIconMatches.set(UnifiedButtonsType.SCAN, $r('sys.symbol.line_viewfinder'));
 unifiedButtonIconMatches.set(UnifiedButtonsType.PERMISSIONS_MANAGE, $r('sys.symbol.lock'));
 unifiedButtonIconMatches.set(UnifiedButtonsType.EXTENSIONS, $r('sys.symbol.root'));
+unifiedButtonIconMatches.set(UnifiedButtonsType.NEW_TAB, $r('sys.symbol.plus'));
+unifiedButtonIconMatches.set(UnifiedButtonsType.INCOGNITO, $r('sys.symbol.eye_slash'));
 
 /**
  * Gets the icon of a button.

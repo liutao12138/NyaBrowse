@@ -1,5 +1,5 @@
 import { common } from "@kit.AbilityKit";
-import lazy { fastbuffer, util } from "@kit.ArkTS";
+import lazy { fastbuffer, url, util } from "@kit.ArkTS";
 import { AppStorageV2, UIContext } from "@kit.ArkUI";
 import { webview } from "@kit.ArkWeb";
 import lazy { certificateManager, certificateManagerDialog } from "@kit.DeviceCertificateKit";
@@ -22,11 +22,18 @@ import lazy { meowHistoryEntry } from "../../../userdata/history/classes/meowHis
 import lazy { getMyDawn } from "../../downloads/scripts/helper";
 import lazy { disableImages, disableJS, forceDark, viewableSchemes } from "../scripts/helpers";
 import lazy { getCurrentAppUserAgent, intelligentTrackingPrevention, recordNewHistoryFromSettings, useAdBlock, userAgent4Slim, userAgent4SlimEnabled, userAgentRuleList, userHomeUrl, userNewTabUrl } from "../settings";
+import lazy { injectAntiHijackScript } from "../scripts/antiHijack";
+import lazy { meowVideoSniffItem, isVideoMimeType, videoLabelFromUrl, isDirectVideoUrl } from "../scripts/videoSniffer";
 import lazy { TabNodeController } from "./WebNode";
 interface getZoomLevelResult {
   code: string,
   message: string,
   zoomLevel: number;
+}
+
+interface SniffResult {
+  url: string;
+  kind: string;
 }
 
 @ObservedV2
@@ -38,6 +45,7 @@ export class meowTabInfo {
   webStateId: string;
   @Trace restoringWebState: boolean = false; // Will be initially set true if this tab needs restoration.
   @Trace wsBackupReqTmId: number | undefined;
+  @Trace isIncognito: boolean = false; // Incognito (private) tab: no history / webstate is recorded or persisted.
   // UI info
   @Trace endOfLoadTimestamp: number = Number.MAX_VALUE; // Requests to save history / webstate after this time should be rejected.
   @Trace title: string | undefined;
@@ -98,6 +106,12 @@ export class meowTabInfo {
   @Trace imageQrResults: scanBarcode.ScanResult[] | undefined;
   // Fav icon
   @Trace fetchingShortcutIcon: boolean = false;
+  // Video sniffer
+  @Trace   sniffedVideos: meowVideoSniffItem[] = [];
+  @Trace showVideoSniffPrompt: boolean = false;
+  @Trace videoPlayerUrl: string = '';
+  @Trace videoPlayerTitle: string = '';
+  sniffSeenUrls: Set<string> = new Set<string>();
 
   constructor(myUi: meowUiHost, controller?: WebviewController) {
     this.myUi = myUi;
@@ -118,6 +132,108 @@ export class meowTabInfo {
 
   get oneLineDesc() {
     return `${this.title || 'Meow'}｜${this.domain}｜${this.myUi.windowAlias}`;
+  }
+
+  // Video sniffer
+
+  /**
+   * Record a sniffed media resource. Deduplicates by absolute URL.
+   * @param url The media URL (absolute or relative to the current page).
+   * @param kind 'video' | 'audio'.
+   * @param label A display label (file name / path fragment).
+   */
+  addSniffedVideo(inputUrl: string, kind: string, label: string) {
+    if (!inputUrl) return;
+    let abs = inputUrl;
+    try {
+      abs = url.URL.parseURL(inputUrl, this.url || '').toString();
+    } catch (e) {
+      abs = inputUrl;
+    }
+    if (this.sniffSeenUrls.has(abs)) return;
+    this.sniffSeenUrls.add(abs);
+    const displayLabel = label || videoLabelFromUrl(abs);
+    this.sniffedVideos.push(new meowVideoSniffItem(abs, kind, displayLabel));
+    if (this.sniffedVideos.length <= 30) {
+      animateToImmediately(defaultAnimation(), () => {
+        this.showVideoSniffPrompt = true;
+      });
+    }
+    meow(`Video sniffed: [${abs}] (${kind})`, 'meowTabInfo][addSniffedVideo', meowLevel.INFO);
+  }
+
+  /**
+   * Record a video-ish network response detected in onInterceptRequest.
+   * @param url The request URL.
+   * @param mimeType The response mime type (may be empty).
+   */
+  sniffFromResponse(url: string, mimeType: string) {
+    if (!isVideoMimeType(mimeType)) return;
+    this.addSniffedVideo(url, 'video', '');
+  }
+
+  /**
+   * Open the in-page video player overlay for a sniffed URL.
+   * @param url The media URL.
+   * @param title The display title (defaults to page title).
+   */
+  playSniffedVideo(url: string, title?: string) {
+    this.videoPlayerUrl = url;
+    this.videoPlayerTitle = title || this.title || '';
+    animateToImmediately(defaultAnimation(), () => {
+      this.showVideoSniffPrompt = false;
+    });
+  }
+
+  /**
+   * Close the in-page video player overlay.
+   */
+  closeVideoPlayer() {
+    animateToImmediately(defaultAnimation(), () => {
+      this.videoPlayerUrl = '';
+      this.videoPlayerTitle = '';
+    });
+  }
+
+  /**
+   * Reset all sniffer states. Called when navigating to a new page.
+   */
+  resetVideoSniffer() {
+    this.sniffedVideos = [];
+    this.sniffSeenUrls = new Set<string>();
+    this.showVideoSniffPrompt = false;
+    this.videoPlayerUrl = '';
+    this.videoPlayerTitle = '';
+  }
+
+  /**
+   * Collect sniffed video URLs from the page via runJavaScript.
+   * Called after page load completes. The injected page script
+   * (videoSnifferScript) pushes results to `window.__meowVideoSnifferResults`;
+   * this method reads and clears that array.
+   *
+   * This approach works across page navigations, unlike registerJavaScriptProxy
+   * which loses its binding after navigation.
+   */
+  collectSniffedVideos() {
+    if (!this.controller) return;
+    meow('Collecting sniffed videos via runJavaScript.', 'meowTabInfo][collectSniffedVideos', meowLevel.INFO);
+    this.controller.runJavaScript(
+      'JSON.stringify(window.__meowVideoSnifferResults || []); window.__meowVideoSnifferResults = [];'
+    ).then((raw: string) => {
+      if (!raw) return;
+      try {
+        const results = JSON.parse(raw) as SniffResult[];
+        meow(`Got ${results.length} sniffed video(s).`, 'meowTabInfo][collectSniffedVideos', meowLevel.INFO);
+        for (const r of results) {
+          this.addSniffedVideo(r.url, r.kind || 'video', '');
+        }
+      } catch (e) {
+        meow(`JSON.parse failed: ${e}`, 'meowTabInfo][collectSniffedVideos', meowLevel.WARN);
+      }
+    }).catch((e: Error) => {
+      meow(`runJavaScript error: ${e?.message || e}`, 'meowTabInfo][collectSniffedVideos', meowLevel.WARN);
+    });
   }
 
   /**
@@ -373,6 +489,7 @@ export class meowTabInfo {
   async saveWebState(sourceInfo: string = 'x') {
     if (!this.isActive) return false;
     if (this.restoringWebState) return false;
+    if (this.isIncognito) return false; // Never persist web states of incognito tabs.
 
     const startTime = Date.now();
 
@@ -554,6 +671,17 @@ export class meowTabInfo {
     this.progress = 0;
     this.endOfLoadTimestamp = Number.MAX_VALUE; // then later truely set by onPageEndLoadFinished
 
+    // Reset the video sniffer for the new page.
+    this.resetVideoSniffer();
+
+    // If the browser is navigating directly to a video URL (e.g. .mp4),
+    // ArkWeb renders it natively and the injected JS script does NOT run.
+    // Detect this case from the URL pattern and add the video immediately.
+    const newUrl = this.url || '';
+    if (isDirectVideoUrl(newUrl)) {
+      this.addSniffedVideo(newUrl, 'video', '');
+    }
+
     // Update addressbar overlay
     this.myUi.requestShowAddressBarOverlay();
 
@@ -589,6 +717,12 @@ export class meowTabInfo {
     this.getUrlTitleFromController();
     this.updateWebSettings();
     this.reloadPermissionSettings(this.domain, this.url);
+
+    // Collect sniffed videos from the page (after a short delay to let
+    // the injected script's MutationObserver and periodic scan run).
+    setTimeout(() => {
+      this.collectSniffedVideos();
+    }, 1000);
 
     // Save history & web state
     this.tryPunchHistoryWebState(500, 'theEnd?');
@@ -716,6 +850,10 @@ export class meowTabInfo {
   tryPunchHistoryWebState(timeout: number, sourceInfo: string) {
     if (this.restoringWebState) {
       meow(`Restoring web state, skipping history & webstate punch.`, 'meowTabInfo][tryPunchHistoryWebState');
+      return;
+    }
+    if (this.isIncognito) {
+      meow(`Incognito tab, skipping history & webstate punch.`, 'meowTabInfo][tryPunchHistoryWebState');
       return;
     }
 
@@ -1039,6 +1177,9 @@ export class meowTabInfo {
     } catch (e) {
       meow(`setDownloadDelegate error: ${e}`, 'meowTabInfo][onControllerAttached', meowLevel.ERROR);
     }
+
+    // Anti-redirect / anti-hijack guard (blocks script-injected redirect hijackers)
+    injectAntiHijackScript(this.controller!);
 
     // Restore if possible.
     // No effect for new tabs. Trust me :P

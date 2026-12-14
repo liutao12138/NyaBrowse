@@ -61,20 +61,21 @@ export function defaultButtonsAddressBar() {
 }
 
 export function defaultButtonsTitle() {
-  return [UnifiedButtonsType.MORE, UnifiedButtonsType.TABS, UnifiedButtonsType.SIDEBAR, UnifiedButtonsType.SETTINGS].join('\n');
+  // Slimmed down: only the "more" and "settings" entries stay on the title bar.
+  // (TABS / SIDEBAR / NEW TAB / INCOGNITO were moved into the more panel.)
+  return [UnifiedButtonsType.MORE, UnifiedButtonsType.SETTINGS].join('\n');
 }
 
 /**
  * Returns the default buttons set up for More Panel. Contains no meowButtonsType.EXTENSIONS.
+ * Slimmed down to the core actions; everything else is reachable from Settings > Advanced.
  * @returns The set up array.
  */
 export function defaultButtonsMore() {
   return [
-    UnifiedButtonsType.ZONES, UnifiedButtonsType.ORIENTATION, UnifiedButtonsType.SAVE, UnifiedButtonsType.PRINT, UnifiedButtonsType.DARK,
-    UnifiedButtonsType.COOKIES, UnifiedButtonsType.WEB_STORAGE, UnifiedButtonsType.IMAGES, UnifiedButtonsType.JAVASCRIPTS, UnifiedButtonsType.ADBLOCKER,
-    UnifiedButtonsType.HISTORIES, UnifiedButtonsType.USERAGENTS, UnifiedButtonsType.QRCODE, UnifiedButtonsType.FULLSCREEN, UnifiedButtonsType.SEARCH_IN_PAGE,
-    UnifiedButtonsType.BOOKMARKS, UnifiedButtonsType.DOWNLOADS, UnifiedButtonsType.SCRATCHING_BOARD, UnifiedButtonsType.ZOOM_IN, UnifiedButtonsType.ZOOM_OUT,
-    UnifiedButtonsType.PIN_SHORTCUT, UnifiedButtonsType.SCAN, UnifiedButtonsType.PERMISSIONS_MANAGE
+    UnifiedButtonsType.NEW_TAB, UnifiedButtonsType.INCOGNITO, UnifiedButtonsType.BOOKMARKS, UnifiedButtonsType.HISTORIES,
+    UnifiedButtonsType.DOWNLOADS, UnifiedButtonsType.SEARCH_IN_PAGE, UnifiedButtonsType.SAVE, UnifiedButtonsType.DARK,
+    UnifiedButtonsType.ADBLOCKER
   ].join('\n');
 }
 

@@ -77,6 +77,22 @@ struct MeowButton {
           this.myUi.showMore = !this.myUi.showMore;
         });
         break;
+      case UnifiedButtonsType.NEW_TAB:
+        animateToImmediately(defaultAnimation(), () => {
+          this.myUi.myTabs.newTabWrapped();
+        });
+        animateToImmediately(defaultAnimation(), () => {
+          this.myUi.showMore = false;
+        });
+        break;
+      case UnifiedButtonsType.INCOGNITO:
+        animateToImmediately(defaultAnimation(), () => {
+          this.myUi.openIncognitoTab();
+        });
+        animateToImmediately(defaultAnimation(), () => {
+          this.myUi.showMore = false;
+        });
+        break;
       case UnifiedButtonsType.TABS:
         animateToImmediately(defaultAnimation(), () => {
           this.myUi.showTabs = !this.myUi.showTabs;

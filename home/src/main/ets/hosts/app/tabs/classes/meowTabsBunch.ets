@@ -313,6 +313,20 @@ export class meowTabsBunch {
   }
 
   /**
+   * Create a NEW INCOGNITO (private) tab: history and web states are not recorded / persisted.
+   * @param overwriteUrl A specific url to use?
+   * @returns The new meowTabInfo (marked as incognito).
+   */
+  async newIncognitoTabWrapped(overwriteUrl?: string): Promise<meowTabInfo> {
+    if (!meowTabsBunch.initialized) {
+      await meowTabsBunch.init();
+    }
+    const newTab = this.newTabBare(overwriteUrl);
+    newTab.isIncognito = true;
+    return newTab;
+  }
+
+  /**
    * Create a new tab, doesn't check initialization.
    * @param overwriteUrl A specific url to use?
    * @param controller A pre-created controller to use?
