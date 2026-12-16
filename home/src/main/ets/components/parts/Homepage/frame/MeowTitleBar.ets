@@ -50,5 +50,10 @@ export function MeowTitleBar(myUi: meowUiHost) {
   }
   .padding(myUi.titleTopCanShift && !titleBarPositionBottom() && (!myUi.showTabs || myUi.showingVerticalTabs) ? titleTopLeftRightMargin : 0)
   .height(textInputSlimHeight)
-  .width('100%');
+  .width('100%')
+  // Pure-browser style: slide the title bar away when scrolling down a real page.
+  // The new tab page always keeps it.
+  .translate({ y: myUi.titleBarHidden && !titleBarPositionBottom() && myUi.myTabs.currentTab?.url ? -(textInputSlimHeight + standardSpacing * 2) : 0 })
+  .opacity(myUi.titleBarHidden && !titleBarPositionBottom() && myUi.myTabs.currentTab?.url ? 0 : 1)
+  .animation({ duration: 220, curve: Curve.EaseOut });
 }

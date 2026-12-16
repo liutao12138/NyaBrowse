@@ -84,6 +84,9 @@ struct MeowWeb {
         })
         .onPageBegin(() => {
           this.pk.onPageBegin();
+          // Pure-browser style: a new page always restores the title bar.
+          this.pk.myUi.titleBarHidden = false;
+          this.pk.lastWebScrollY = undefined;
         })
         .onPageEnd(() => {
           this.pk.onPageEndLoadFinished();
@@ -126,6 +129,25 @@ struct MeowWeb {
         })
         .onLoadIntercept((event) => {
           return this.pk.requestLoad(event);
+        })
+        .onScroll((event: OnScrollEvent) => {
+          // Pure-browser style title bar auto-hide: scrolling down hides the top
+          // bar, scrolling up brings it back. Debounced against scroll jitter.
+          if (this.pk.myUi.myLayout.wideMode || !(getMySettings().settingsData[90].value as boolean)) {
+            return;
+          }
+          const y = event.yOffset;
+          const lastY = this.pk.lastWebScrollY;
+          if (lastY === undefined) {
+            this.pk.lastWebScrollY = y;
+            return;
+          }
+          const delta = y - lastY;
+          if (Math.abs(delta) < 12) {
+            return; // Ignore tiny jitters.
+          }
+          this.pk.lastWebScrollY = y;
+          this.pk.myUi.titleBarHidden = delta > 0 && y > 60; // Down (and not near the very top)
         })
         .runJavaScriptOnDocumentStart([
           { script: antiHijackScript(), scriptRules: ['*'] }, // Anti-redirect / anti-hijack guard

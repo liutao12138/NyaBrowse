@@ -61,10 +61,10 @@ export function defaultButtonsAddressBar() {
 }
 
 export function defaultButtonsTitle() {
-  // Title bar: new tab (small icon), tabs (with count badge), "more" and "settings".
-  // (TABS is essential for switching/closing tabs, incl. exiting incognito by closing its tab.)
-  // (INCOGNITO is configured from the tab manager row, not on the title bar.)
-  return [UnifiedButtonsType.NEW_TAB, UnifiedButtonsType.TABS, UnifiedButtonsType.MORE, UnifiedButtonsType.SETTINGS].join('\n');
+  // Pure-browser style minimal title bar: only tabs (with count badge) and the
+  // menu live here. Back/Forward stay on the left; refresh/home moved into the
+  // More panel to save space. New tab lives in the tab manager row.
+  return [UnifiedButtonsType.TABS, UnifiedButtonsType.MORE].join('\n');
 }
 
 /**
@@ -74,7 +74,8 @@ export function defaultButtonsTitle() {
  */
 export function defaultButtonsMore() {
   return [
-    UnifiedButtonsType.NEW_TAB, UnifiedButtonsType.INCOGNITO, UnifiedButtonsType.BOOKMARKS, UnifiedButtonsType.HISTORIES,
+    UnifiedButtonsType.NEW_TAB, UnifiedButtonsType.INCOGNITO, UnifiedButtonsType.REFRESH, UnifiedButtonsType.HOME,
+    UnifiedButtonsType.BOOKMARKS, UnifiedButtonsType.HISTORIES,
     UnifiedButtonsType.DOWNLOADS, UnifiedButtonsType.SEARCH_IN_PAGE, UnifiedButtonsType.SAVE, UnifiedButtonsType.DARK,
     UnifiedButtonsType.ADBLOCKER
   ].join('\n');

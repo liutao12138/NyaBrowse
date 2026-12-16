@@ -705,6 +705,11 @@ struct Index {
       if (this.myUi.titleTopCanShift) {
         top -= this.topAvoidHeight - standardSpacing;
       }
+      // Pure-browser style: while the title bar is auto-hidden, the web content
+      // extends under it (immersive), and the bar floats back on scroll up.
+      if (this.myUi.titleBarHidden && this.myUi.myTabs.currentTab?.url && !titleBarPositionBottom()) {
+        top = this.myUi.myAvoid.top;
+      }
       top = Math.max(0, top); // Keep this safe.
       bottom = bottomAvoid;
       if (useEffects()) {

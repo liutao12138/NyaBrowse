@@ -56,6 +56,7 @@ export class meowTabInfo {
   @Trace canBack: boolean = false;
   @Trace canForw: boolean = false;
   @Trace zoomLevel: number = 100; // This is only a record of status, changing this won't trigger any action.
+  lastWebScrollY: number | undefined = undefined; // Last known web scroll offset, for title bar auto-hide direction detection.
   // Popup
   @Trace showingPopup: boolean = false;
   @Trace popupController: WebviewController | undefined;
