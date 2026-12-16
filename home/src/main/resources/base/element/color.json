@@ -31,6 +31,22 @@
     {
       "name": "nya_brand_pressed",
       "value": "#0E46C8"
+    },
+    {
+      "name": "nya_badge",
+      "value": "#0A59F7"
+    },
+    {
+      "name": "nya_button_ink",
+      "value": "#D91F1F1F"
+    },
+    {
+      "name": "nya_button_hover",
+      "value": "#14000000"
+    },
+    {
+      "name": "nya_button_active_bg",
+      "value": "#1F0A59F7"
     }
   ]
 }

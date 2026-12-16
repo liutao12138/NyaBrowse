@@ -29,18 +29,17 @@ export function MeowTitleBar(myUi: meowUiHost) {
     if (myUi.myTabs.currentTab?.isIncognito) {
       Row({ space: standardSpacing * 0.5 }) {
         SymbolGlyph($r('sys.symbol.eye_slash'))
-          .fontSize(14)
-          .fontColor(['#FFFFFF'])
-          .opacity(0.95);
+          .fontSize(13)
+          .fontColor([$r('app.color.nya_brand')]);
         Text($r('app.string.TitleBar_incognitoOn'))
           .fontSize(12)
-          .fontColor('#FFFFFF')
+          .fontColor($r('app.color.nya_brand'))
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis });
       }
-      .padding({ left: standardSpacing * 0.75, right: standardSpacing * 0.75, top: 4, bottom: 4 })
-      .borderRadius(defaultItemRadius * 2)
-      .backgroundColor('#7B5CD6')
+      .padding({ left: standardSpacing, right: standardSpacing * 1.25, top: 4, bottom: 4 })
+      .borderRadius(textInputSlimHeight / 2)
+      .backgroundColor($r('app.color.nya_button_active_bg'))
       .hoverEffect(HoverEffect.None)
       .hitTestBehavior(HitTestMode.None);
     }

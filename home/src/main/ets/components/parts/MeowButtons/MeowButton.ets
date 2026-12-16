@@ -23,26 +23,24 @@ struct MeowButton {
 
   @Builder
   symbolButton() {
-    // We write a SymbolGlyph instead of using the existing MooSymbolButton because we need the bindMenu to work, but we don't want extra __common__ layers on the custom components.
+    // Fully circular native-style icon button: neutral ink glyph on transparent
+    // surface; brand-blue tint only when active (toggle state).
     SymbolGlyph(this.myIcon)
       .width(defaultMooSymbolSize)
       .height(defaultMooSymbolSize)
       .align(Alignment.Center)
-      .opacity(this.myEnabled ? 1 : 0.4)
+      .opacity(this.myEnabled ? 1 : 0.35)
       .enabled(this.myEnabled)
-      .margin(this.myOnHold ? { left: standardSpacing / 4, right: standardSpacing / 4 } : 0)
-      .brightness(this.myOnHold && useEffects() ? 1.1 : 1)
-      // Native style: pressed / active buttons get a soft brand-blue tint.
-      .backgroundColor(this.myOnHold ? '#1A0A59F7' : Color.Transparent)
-      .animation(defaultAnimation())
-      .padding(3.5)
-      .borderRadius(defaultInnerRadius)
-      .fontSize(fontSizeSymbol)
+      .animation({ duration: 150, curve: Curve.Sharp })
+      .backgroundColor(this.myOnHold ? $r('app.color.nya_button_active_bg') : Color.Transparent)
+      .padding(5)
+      .borderRadius(defaultMooSymbolSize / 2)
+      .fontSize(21)
       .hoverEffect(HoverEffect.Highlight)
       .onClick(() => {
         this.myClickAction();
       })
-      .fontColor([this.myOnHold && !useEffects() ? $r('app.color.nya_brand') : $r('sys.color.font_primary')])
+      .fontColor([this.myOnHold ? $r('app.color.nya_brand') : $r('app.color.nya_button_ink')])
       .bindMenu(this.hasMenu ? this.myMenu : undefined, {
         backgroundColor: useEffects() ? Color.Transparent : getColor(meowThemeColorType.PRIMARY),
         backgroundBlurStyle: useEffects() ? BlurStyle.COMPONENT_ULTRA_THICK : BlurStyle.NONE,
@@ -67,20 +65,20 @@ struct MeowButton {
   build() {
     if (this.showMe) {
       if (this.type == UnifiedButtonsType.TABS) {
-        // Tabs button with an open-tab count badge for quick tab management.
+        // Tabs button with a count badge for quick tab management.
         Stack({ alignContent: Alignment.TopEnd }) {
           this.symbolButton();
           if (this.myUi.myTabs.tabs.length > 0) {
             Text(`${this.myUi.myTabs.tabs.length}`)
               .fontSize(9)
               .fontColor('#FFFFFF')
-              .fontWeight(FontWeight.Bold)
+              .fontWeight(FontWeight.Medium)
               .textAlign(TextAlign.Center)
-              .backgroundColor('#7B5CD6')
-              .borderRadius(8)
-              .padding({ left: 4, right: 4, top: 1, bottom: 1 })
-              .constraintSize({ minWidth: 16, minHeight: 16 })
-              .margin({ top: 1, right: 1 })
+              .backgroundColor($r('app.color.nya_badge'))
+              .borderRadius(7.5)
+              .padding({ left: 3.5, right: 3.5, top: 0.5, bottom: 0.5 })
+              .constraintSize({ minWidth: 15, minHeight: 15 })
+              .margin({ top: 0, right: 0 })
               .hitTestBehavior(HitTestMode.None);
           }
         }

@@ -34,7 +34,7 @@ struct MeowTabsVertical {
                   if (item.item.isIncognito) {
                     SymbolGlyph($r('sys.symbol.eye_slash'))
                       .fontSize(11)
-                      .fontColor(['#7B5CD6'])
+                      .fontColor([$r('app.color.nya_brand')])
                       .margin({ left: 2, right: 2 });
                   }
                   Text(item.item.title || 'Meow')
