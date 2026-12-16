@@ -113,9 +113,10 @@ export class meowTabInfo {
   @Trace videoPlayerTitle: string = '';
   sniffSeenUrls: Set<string> = new Set<string>();
 
-  constructor(myUi: meowUiHost, controller?: WebviewController) {
+  constructor(myUi: meowUiHost, controller?: WebviewController, incognito: boolean = false) {
     this.myUi = myUi;
     // this.inSlimUA = !this.myUi.myLayout.wideMode;
+    this.isIncognito = incognito;
     this.webStateId = this.refreshWebStateId();
     this.controller = controller;
   }
@@ -144,6 +145,7 @@ export class meowTabInfo {
    */
   addSniffedVideo(inputUrl: string, kind: string, label: string) {
     if (!inputUrl) return;
+    if (this.isIncognito) return; // Never record sniffed media in incognito tabs.
     let abs = inputUrl;
     try {
       abs = url.URL.parseURL(inputUrl, this.url || '').toString();
@@ -338,6 +340,8 @@ export class meowTabInfo {
   onClose() {
     clearTimeout(this.saveHistoryTimeoutId);
     clearTimeout(this.wsBackupReqTmId);
+    // Always purge the on-disk state files: an incognito tab may have written
+    // some before being flagged, and normal tabs must leave no trace either.
     this.deleteWebState();
 
     // Destroy the web node.

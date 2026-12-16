@@ -321,8 +321,12 @@ export class meowTabsBunch {
     if (!meowTabsBunch.initialized) {
       await meowTabsBunch.init();
     }
-    const newTab = this.newTabBare(overwriteUrl);
-    newTab.isIncognito = true;
+    const newTab = this.newTabBare(overwriteUrl, undefined, false, true);
+    try {
+      webview.WebCookieManager.putAcceptThirdPartyCookieEnabled(false);
+    } catch (e) {
+      meow(`newIncognitoTabWrapped: disable 3rd-party cookies failed: ${e}`, 'meowTabsBunch][newIncognitoTabWrapped', meowLevel.ERROR);
+    }
     return newTab;
   }
 
@@ -330,10 +334,12 @@ export class meowTabsBunch {
    * Create a new tab, doesn't check initialization.
    * @param overwriteUrl A specific url to use?
    * @param controller A pre-created controller to use?
+   * @param delaySwitch Should the switch to the new tab be delayed?
+   * @param incognito Create the tab as an incognito (private) tab?
    * @returns The new meowTabInfo.
    */
-  newTabBare(overwriteUrl?: string, controller?: WebviewController, delaySwitch: boolean = false) {
-    const newTab = new meowTabInfo(this.myUi);
+  newTabBare(overwriteUrl?: string, controller?: WebviewController, delaySwitch: boolean = false, incognito: boolean = false) {
+    const newTab = new meowTabInfo(this.myUi, undefined, incognito);
     newTab.controller = controller || new webview.WebviewController();
     if (overwriteUrl) {
       newTab.url = overwriteUrl;
@@ -376,6 +382,11 @@ export class meowTabsBunch {
     }
 
     this.tabs.splice(idx, 1);
+
+    // If no incognito tab is left, restore the global third-party cookie policy.
+    if (closedTab?.isIncognito && !this.tabs.some(tab => tab.isIncognito)) {
+      applyThirdPartyCookies();
+    }
 
     // Delete web state
     closedTab.onClose();
