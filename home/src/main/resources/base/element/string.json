@@ -797,6 +797,14 @@
       "value": "Search or type URL"
     },
     {
+      "name": "NewTab_welcome",
+      "value": "Nya Browser"
+    },
+    {
+      "name": "NewTab_welcomeSub",
+      "value": "Fast · Clean · Private"
+    },
+    {
       "name": "NewTab_newTab",
       "value": "New tab"
     },

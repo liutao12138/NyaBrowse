@@ -32,7 +32,8 @@ struct MeowButton {
       .enabled(this.myEnabled)
       .margin(this.myOnHold ? { left: standardSpacing / 4, right: standardSpacing / 4 } : 0)
       .brightness(this.myOnHold && useEffects() ? 1.1 : 1)
-      .backgroundColor(this.myOnHold && !useEffects() ? getColor(meowThemeColorType.FONT) : Color.Transparent)
+      // Native style: pressed / active buttons get a soft brand-blue tint.
+      .backgroundColor(this.myOnHold ? '#1A0A59F7' : Color.Transparent)
       .animation(defaultAnimation())
       .padding(3.5)
       .borderRadius(defaultInnerRadius)
@@ -41,7 +42,7 @@ struct MeowButton {
       .onClick(() => {
         this.myClickAction();
       })
-      .fontColor([this.myOnHold && !useEffects() ? getColor(meowThemeColorType.PRIMARY) : getColor(meowThemeColorType.FONT)])
+      .fontColor([this.myOnHold && !useEffects() ? $r('app.color.nya_brand') : $r('sys.color.font_primary')])
       .bindMenu(this.hasMenu ? this.myMenu : undefined, {
         backgroundColor: useEffects() ? Color.Transparent : getColor(meowThemeColorType.PRIMARY),
         backgroundBlurStyle: useEffects() ? BlurStyle.COMPONENT_ULTRA_THICK : BlurStyle.NONE,

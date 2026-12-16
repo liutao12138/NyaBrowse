@@ -15,6 +15,22 @@
     {
       "name": "effects_emphasize",
       "value": "#50FFFFFF"
+    },
+    {
+      "name": "nya_surface",
+      "value": "#121212"
+    },
+    {
+      "name": "nya_card",
+      "value": "#1E1E1E"
+    },
+    {
+      "name": "nya_brand",
+      "value": "#4C84FF"
+    },
+    {
+      "name": "nya_brand_pressed",
+      "value": "#3E6FD9"
     }
   ]
 }

@@ -1,5 +1,6 @@
 /**
- * The new tab page: a big search bar, shortcut tiles, and actions (new tab / incognito).
+ * The new tab page, styled after the native Huawei browser:
+ * a centered greeting, a big pill search bar, and a grid of circular shortcut icons.
  */
 
 import { AppStorageV2 } from '@kit.ArkUI';
@@ -14,8 +15,8 @@ import { meowBookmarkItem } from '../../../../hosts/userdata/bookmarks/classes/m
 import { meowBookmarkStash } from '../../../../hosts/userdata/bookmarks/classes/meowBookmarkStash';
 import { concatSearchWithEngine } from '../../../../hosts/app/tabs/scripts/searchEngines';
 import { MooTextModifier } from '../../../common/MooTextModifier';
-import { meowThemeColorType, standardSpacing } from '../../../constants';
-import { defaultAnimation, getColor, inDarkMode, shortcutsHeight, shortcutsPath, shortcutsShouldBeOnTheRight, useEffects } from '../../../settings';
+import { standardSpacing } from '../../../constants';
+import { defaultAnimation, useEffects, shortcutsPath } from '../../../settings';
 
 @ComponentV2
 struct MeowNewTabPage {
@@ -34,39 +35,59 @@ struct MeowNewTabPage {
   build() {
     Scroll() {
       Column() {
-        // Big search bar
+        // Brand title
+        Row({ space: standardSpacing * 1.5 }) {
+          SymbolGlyph($r('sys.symbol.link'))
+            .fontSize(34)
+            .fontColor([$r('app.color.nya_brand')]);
+          Column({ space: 2 }) {
+            Text($r('app.string.NewTab_welcome')).attributeModifier(new MooTextModifier())
+              .fontSize(22)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(getColorText());
+            Text($r('app.string.NewTab_welcomeSub'))
+              .fontSize(13)
+              .fontColor($r('sys.color.font_secondary'));
+          }
+          .alignItems(HorizontalAlign.Start);
+        }
+        .margin({ bottom: standardSpacing * 4 })
+        .padding({ top: standardSpacing * 3 });
+
+        // Big pill search bar
         this.searchBar();
 
         // Shortcuts grid
         this.shortcutsGrid();
       }
       .width('100%')
-      .padding({ top: standardSpacing, bottom: standardSpacing })
+      .constraintSize({ maxWidth: searchBarMaxWidth })
+      .padding({ top: 0, bottom: standardSpacing })
     }
     .scrollBar(BarState.Off)
     .width('100%')
     .height('100%')
     .edgeEffect(EdgeEffect.Spring)
-    .padding(standardSpacing);
+    .padding(standardSpacing * 2);
   }
 
   @Builder
   searchBar() {
     Row({ space: standardSpacing }) {
       SymbolGlyph($r('sys.symbol.magnifyingglass'))
-        .fontSize(fontSizeSearch)
-        .fontColor([this.searchIconColor()])
-        .margin({ left: standardSpacing });
+        .fontSize(20)
+        .fontColor([$r('sys.color.font_secondary')])
+        .margin({ left: standardSpacing * 1.75 });
 
       TextInput({ text: this.searchText, placeholder: this.searchPlaceholder() })
         .layoutWeight(1)
         .backgroundColor(Color.Transparent)
         .border({ width: 0 })
-        .fontColor(getColor(meowThemeColorType.FONT))
-        .placeholderColor(getColor(meowThemeColorType.FONT))
-        .caretColor(getColor(meowThemeColorType.FONT))
-        .fontSize(fontSizeSearch)
-        .height(searchBarHeight)
+        .fontColor(getColorText())
+        .placeholderColor($r('sys.color.font_secondary'))
+        .caretColor($r('app.color.nya_brand'))
+        .fontSize(16)
+        .height(searchBarHeight - 4)
         .onFocus(() => {
           this.isSearchFocused = true;
         })
@@ -83,9 +104,8 @@ struct MeowNewTabPage {
       // Clear button (only when there is text)
       if (this.searchText.length > 0) {
         SymbolGlyph($r('sys.symbol.xmark_circle_fill'))
-          .fontSize(fontSizeSearch)
-          .fontColor([getColor(meowThemeColorType.FONT)])
-          .opacity(0.5)
+          .fontSize(20)
+          .fontColor([$r('sys.color.font_secondary')])
           .margin({ right: standardSpacing * 0.5 })
           .hoverEffect(HoverEffect.Highlight)
           .onClick(() => {
@@ -95,26 +115,26 @@ struct MeowNewTabPage {
 
       // Search button
       SymbolGlyph($r('sys.symbol.arrow_up_right'))
-        .fontSize(fontSizeSearch)
-        .fontColor([getColor(meowThemeColorType.FONT)])
-        .opacity(this.searchText.length > 0 ? 1 : 0.3)
-        .margin({ right: standardSpacing * 0.5 })
+        .fontSize(24)
+        .fontColor([this.searchText.length > 0 ? $r('app.color.nya_brand') : $r('sys.color.font_fourth')])
+        .margin({ right: standardSpacing * 0.75 })
         .hoverEffect(HoverEffect.Highlight)
         .onClick(() => {
           this.submitSearch();
         });
     }
     .width('100%')
-    .constraintSize({ maxWidth: searchBarMaxWidth })
     .height(searchBarHeight)
     .borderRadius(searchBarHeight / 2)
+    .backgroundColor($r('app.color.nya_card'))
+    .shadow(useEffects()
+      ? { radius: 12, color: '#14000000', offsetX: 0, offsetY: 3 }
+      : { radius: 0, color: Color.Transparent, offsetX: 0, offsetY: 0 })
     .border({
-      width: this.isSearchFocused ? 2 : 1,
-      color: this.isSearchFocused ? getColor(meowThemeColorType.FONT) : $r('sys.color.icon_fourth')
+      width: this.isSearchFocused ? 1.5 : 0,
+      color: $r('app.color.nya_brand')
     })
-    .backgroundColor(getColor(meowThemeColorType.SECONDARY))
-    .useEffect(useEffects(), EffectType.WINDOW_EFFECT)
-    .margin({ bottom: standardSpacing });
+    .margin({ bottom: standardSpacing * 4 });
   }
 
   @Builder
@@ -133,10 +153,9 @@ struct MeowNewTabPage {
         });
     }
     .columnsTemplate(this.columnsTemplate())
-    .columnsGap(standardSpacing)
-    .rowsGap(standardSpacing)
-    .width('100%')
-    .height('100%');
+    .columnsGap(standardSpacing * 2)
+    .rowsGap(standardSpacing * 2.5)
+    .width('100%');
   }
 
   // Actions
@@ -170,18 +189,14 @@ struct MeowNewTabPage {
     return $r('app.string.NewTab_searchOrUrl');
   }
 
-  searchIconColor(): ResourceColor {
-    return this.isSearchFocused ? getColor(meowThemeColorType.FONT) : getColor(meowThemeColorType.FONT);
-  }
-
   columnsTemplate(): string {
     const w = this.myUi.myLayout.width;
     if (w > 900) {
-      return 'repeat(4, 1fr)';
+      return 'repeat(6, 1fr)';
     } else if (w > 600) {
-      return 'repeat(3, 1fr)';
+      return 'repeat(4, 1fr)';
     } else {
-      return 'repeat(2, 1fr)';
+      return 'repeat(4, 1fr)';
     }
   }
 
@@ -211,58 +226,90 @@ struct MeowShortcutItem {
   // Data
   @Local showingChildren: boolean = false;
   @Local refreshFlag: boolean = true;
-  // UI
-  @Param paddingValue: number = 0;
-  @Local isHover: boolean = false;
   // Events
   @Event requestVisit: (item: meowBookmarkItem) => void;
 
   build() {
     Column({ space: standardSpacing * 0.75 }) {
-      Text(this.getLabel()).attributeModifier(new MooTextModifier())
-        .brightness(this.isHover ? (inDarkMode() ? 1.1 : 0.9) : 1)
-        .animation(defaultAnimation())
-        .onHover((isHover) => {
-          if (isHover != this.isHover) {
-            this.isHover = isHover;
-          }
-        })
-        .useEffect(useEffects(), EffectType.WINDOW_EFFECT)
-        .border({ radius: defaultInnerRadius, width: (useEffects() ? 1 : 0), color: $r('sys.color.icon_fourth') })
-        .padding(standardSpacing * 1.25)
-        .backgroundColor(getColor(meowThemeColorType.SECONDARY))
-        .fontColor(getColor(meowThemeColorType.FONT))
-        .onClick(() => {
-          if (this.item.isFolder) {
-            animateToImmediately(defaultAnimation(), () => {
-              this.showingChildren = !this.showingChildren;
-            });
-          } else {
-            this.requestVisit(this.item);
-          }
-        });
+      // Circular icon tile, native-browser style
+      Stack() {
+        if (this.item.isFolder) {
+          SymbolGlyph($r('sys.symbol.folder_fill'))
+            .fontSize(26)
+            .fontColor(['#FF8F1F']);
+        } else {
+          Text(this.getLetter())
+            .fontSize(22)
+            .fontWeight(FontWeight.Medium)
+            .fontColor('#FFFFFF');
+        }
+      }
+      .width(56)
+      .height(56)
+      .borderRadius(28)
+      .backgroundColor(this.item.isFolder ? '#FFF3E0' : this.getTileColor())
+      .hoverEffect(HoverEffect.Highlight)
+      .onClick(() => {
+        if (this.item.isFolder) {
+          animateToImmediately(defaultAnimation(), () => {
+            this.showingChildren = !this.showingChildren;
+          });
+        } else {
+          this.requestVisit(this.item);
+        }
+      });
+
+      // Label
+      Text(this.getDisplayLabel()).attributeModifier(new MooTextModifier())
+        .fontSize(13)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .fontColor(getColorText())
+        .width(64)
+        .textAlign(TextAlign.Center);
 
       // Children of folder
       if (this.item.isFolder && this.showingChildren && this.item.children.length > 0) {
         Repeat(this.getChildren())
           .each((item) => {
-            MeowShortcutItem({ item: item.item, paddingValue: standardSpacing * 2.33, requestVisit: this.requestVisit });
+            MeowShortcutItem({ item: item.item, requestVisit: this.requestVisit });
           });
       }
     }
-    .padding(shortcutsShouldBeOnTheRight() ? { right: this.paddingValue } : { left: this.paddingValue })
-    .alignItems(shortcutsShouldBeOnTheRight() ? HorizontalAlign.End : HorizontalAlign.Start)
-    .animation(defaultAnimation())
-    .width('100%');
+    .width('100%')
+    .animation(defaultAnimation());
   }
 
   /**
-   * Get the item's label (name).
-   * @returns The label of the item.
+   * The single letter shown on the circular tile.
    */
-  getLabel() {
+  getLetter(): string {
     this.refreshFlag;
-    return `${this.item.isFolder ? (this.showingChildren ? '󰃛  ' : '󰃅  ') : ''}${this.item.title}`;
+    const title = this.item.title;
+    if (title.length === 0) {
+      return '?';
+    }
+    // ASCII letter/number takes the first char; otherwise the first CJK char.
+    const first = title.charAt(0);
+    return first.toUpperCase();
+  }
+
+  getDisplayLabel(): string {
+    this.refreshFlag;
+    return this.item.title;
+  }
+
+  /**
+   * Deterministic color per site, so tiles look lively but stable.
+   */
+  getTileColor(): string {
+    this.refreshFlag;
+    const palette = ['#0A59F7', '#00B0B9', '#3C9E4D', '#FF8F1F', '#E53935', '#7B5CD6', '#1E88E5', '#F4511E'];
+    let hash = 0;
+    for (let i = 0; i < this.item.title.length; i++) {
+      hash = (hash * 31 + this.item.title.charCodeAt(i)) >>> 0;
+    }
+    return palette[hash % palette.length];
   }
 
   getChildren() {
@@ -279,8 +326,11 @@ struct MeowShortcutItem {
   }
 }
 
+function getColorText(): ResourceColor {
+  return $r('sys.color.font_primary');
+}
+
 export { MeowNewTabPage };
 
-const fontSizeSearch = 20;
 const searchBarHeight = 56;
-const searchBarMaxWidth = 720;
+const searchBarMaxWidth = 680;

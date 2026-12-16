@@ -59,13 +59,17 @@ struct MeowTabsVertical {
                   }
                 }
                 .direction(sideareaShouldBeOnTheRight() ? Direction.Ltr : Direction.Rtl)
-                .opacity(item.item.isActive ? 1 : 0.5)
+                .opacity(item.item.isActive ? 1 : 0.65)
                 .hoverEffect(HoverEffect.Highlight)
                 .padding(standardSpacing * 0.5)
-                .backgroundColor(useEffects() ? getColor(meowThemeColorType.PRIMARY) : getColor(meowThemeColorType.SECONDARY))
+                // Native-browser tab card: elevated chip when active.
+                .backgroundColor(this.myUi.myTabs.currentTab == item.item
+                  ? $r('app.color.nya_card')
+                  : (useEffects() ? getColor(meowThemeColorType.PRIMARY) : getColor(meowThemeColorType.SECONDARY)))
+                .borderRadius(defaultInnerRadius)
                 .border(this.myUi.myTabs.currentTab == item.item
-                  ? { width: 2, color: getColor(meowThemeColorType.FONT), radius: defaultInnerRadius }
-                  : { width: useEffects() ? 1 : 0, color: $r('sys.color.icon_fourth'), radius: defaultInnerRadius })
+                  ? { width: 1.5, color: $r('app.color.nya_brand'), radius: defaultInnerRadius }
+                  : { width: 0, color: Color.Transparent, radius: defaultInnerRadius })
                 .onClick(() => {
                   // SLEEP
                   if (this.myUi.tabsSelectingSleep) {

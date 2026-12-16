@@ -55,16 +55,23 @@ struct MeowTabsHorizontal {
                     }
                   }
                 }
-                .opacity(item.item.isActive ? 1 : 0.5)
+                .opacity(item.item.isActive ? 1 : 0.65)
                 .height(textInputSlimHeight)
                 .justifyContent(isPreferRightHand() ? FlexAlign.End : FlexAlign.Start)
                 .width(this.widthEachTab - this.mySpacing)
                 .hoverEffect(HoverEffect.Highlight)
                 .padding(this.tight ? 1 : standardSpacing * 0.25)
-                .backgroundColor(getColor(meowThemeColorType.PRIMARY))
+                // Native-browser tab card: elevated white chip when active, quiet surface when not.
+                .backgroundColor(this.myUi.myTabs.currentTab == item.item
+                  ? $r('app.color.nya_card')
+                  : getColor(meowThemeColorType.PRIMARY))
+                .borderRadius(defaultInnerRadius)
+                .shadow(this.myUi.myTabs.currentTab == item.item
+                  ? { radius: 6, color: '#14000000', offsetX: 0, offsetY: 2 }
+                  : { radius: 0, color: Color.Transparent, offsetX: 0, offsetY: 0 })
                 .border(this.myUi.myTabs.currentTab == item.item
-                  ? { width: 2, color: getColor(meowThemeColorType.FONT), radius: defaultInnerRadius }
-                  : { width: useEffects() ? 1 : 0, color: $r('sys.color.icon_fourth'), radius: defaultInnerRadius })
+                  ? { width: 1.5, color: $r('app.color.nya_brand'), radius: defaultInnerRadius }
+                  : { width: 0, color: Color.Transparent, radius: defaultInnerRadius })
                 .onClick(() => {
                   // SLEEP
                   if (this.myUi.tabsSelectingSleep) {

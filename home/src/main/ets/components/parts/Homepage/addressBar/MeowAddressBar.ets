@@ -41,12 +41,19 @@ struct MeowAddressBar {
           Blank().width(standardSpacing * 0.75);
         }
 
-        // Input
-        if (this.myUi.addressBarStatus == AddressBarStatuses.SHIFTED) {
-          this.AddressInputKeyword();
-        } else {
-          this.AddressInputNormal();
+        // Input (pill container: rounded surface behind the text input)
+        Row({ space: 4 }) {
+          if (this.myUi.addressBarStatus == AddressBarStatuses.SHIFTED) {
+            this.AddressInputKeyword();
+          } else {
+            this.AddressInputNormal();
+          }
         }
+        .layoutWeight(1)
+        .height(textInputSlimHeight)
+        .borderRadius(textInputSlimHeight / 2)
+        .padding({ left: useEffects() ? 0 : 2, right: useEffects() ? 0 : 2 })
+        .backgroundColor(useEffects() ? Color.Transparent : $r('app.color.nya_surface'));
 
         if (this.showOnFocusButtons || this.showAlwaysOnButtons) {
           Blank().width(standardSpacing * 0.75);
@@ -193,12 +200,13 @@ export { MeowAddressBar };
 @Extend(TextInput)
 function addressBarProps() {
   .padding(useEffects() ? { left: 16, right: 16, top: 8, bottom: 7 } : { left: 16, right: 16, top: 8, bottom: 8 })
-  .height(useEffects() ? textInputSlimHeight - 1 : textInputSlimHeight)
-  .fontColor(getColor(meowThemeColorType.FONT))
-  .caretColor(getColor(meowThemeColorType.FONT))
-  .selectedBackgroundColor(getColor(meowThemeColorType.FONT))
-  .border(useEffects() ? { width: 1, color: $r('sys.color.icon_fourth') } : { width: 0 })
-  .backgroundColor(useEffects() ? $r('app.color.blur_background_contrast') : getColor(meowThemeColorType.PRIMARY));
+  .height('100%')
+  .fontColor($r('sys.color.font_primary'))
+  .caretColor($r('app.color.nya_brand'))
+  .selectedBackgroundColor($r('sys.color.background_secondary'))
+  // Native-browser style: the input itself is transparent; its parent Row paints the pill.
+  .border({ width: 0 })
+  .backgroundColor(Color.Transparent);
 }
 
 export const addressBarId = 'MeowAddressInput';
