@@ -20,6 +20,7 @@ import lazy { MeowPlaceForDialogs } from '../components/parts/MeowPlaceForDialog
 import lazy { MeowPlaceForKeyShortcuts } from '../components/parts/MeowPlaceForKeyShortcuts';
 import lazy { MeowSidebar } from '../components/parts/Sidebar/MeowSidebar';
 import lazy { MeowTabsHorizontal } from '../components/parts/Tabs/Horizontal';
+import lazy { MeowTabsSheet } from '../components/parts/Tabs/MeowTabsSheet';
 import lazy { MeowTabsVertical } from '../components/parts/Tabs/Vertical';
 import lazy { defaultAnimation, getColor, isPreferRightHand, isTabsStyleVertical, meowButtonsMore, showBottomAvoid, showGiganticWindowTitle, sideareaShouldBeOnTheRight, sideAreaShrinkAuto, sideAreaShrinkExpandNoPush, sidebarButtons, titleBarPositionBottom, useEffects } from '../components/settings';
 import lazy { getMyBoard } from '../hosts/app/scratchingboard/scripts/helpers';
@@ -191,15 +192,11 @@ struct Index {
                 MeowTabsHorizontal({ myUi: this.myUi })
                   .padding(this.myUi.titleTopCanShift && !titleBarPositionBottom() ? titleTopLeftRightMargin : 0);
               }
-              MeowTitleBar(this.myUi); // Title bar
-              if (!this.myUi.myLayout.wideMode) {
-                if (this.myUi.dropHover) {
-                  Text($r('app.string.ScratchingBoard_drop')).attributeModifier(new MooTextModifier()).width('100%').textAlign(TextAlign.Center);
-                } else if (this.myUi.myTabs.currentTab?.url) {
-                  // New tab page already has a big search box; only show the top
-                  // address bar once a real page is loaded (avoid duplicate inputs).
-                  MeowAddressBar({ myUi: this.myUi }); // Address (Non wide mode)
-                }
+              MeowTitleBar(this.myUi); // Title bar (single row: nav buttons + address + tabs/menu)
+              // Note: the address bar is rendered inside MeowTitleBar now, so the
+              // top area stays exactly ONE row in both wide and narrow mode.
+              if (!this.myUi.myLayout.wideMode && this.myUi.dropHover) {
+                Text($r('app.string.ScratchingBoard_drop')).attributeModifier(new MooTextModifier()).width('100%').textAlign(TextAlign.Center);
               }
 
               // Additionals for top title bar
@@ -254,6 +251,32 @@ struct Index {
               translateOptionsMy: { y: -this.searchInPageBarBottomAvoid }
             });
           }
+        }
+
+        // Tab switcher sheet - standalone overlay opened by the tabs button.
+        if (this.myUi.showTabsSheet && this.isNotAnySortOfFullscreen) {
+          Stack({ alignContent: Alignment.Bottom }) {
+            // Tap-to-dismiss backdrop
+            Column()
+              .width('100%')
+              .height('100%')
+              .backgroundColor('#33000000')
+              .onClick(() => {
+                animateToImmediately(defaultAnimation(), () => {
+                  this.myUi.showTabsSheet = false;
+                });
+              });
+            MeowTabsSheet({
+              myUi: this.myUi,
+              closeMe: () => {
+                animateToImmediately(defaultAnimation(), () => {
+                  this.myUi.showTabsSheet = false;
+                });
+              }
+            });
+          }
+          .width('100%')
+          .height('100%');
         }
 
         // Gigantic window title
@@ -650,7 +673,9 @@ struct Index {
     // Title bar
     const unitHeight = textInputSlimHeight + standardSpacing;
     const tabsComp = this.showingHorizontalTab ? unitHeight : 0; // Compensation for tabs.
-    const newTitleHeight = tabsComp + (this.myUi.myLayout.wideMode ? unitHeight : 2 * unitHeight);
+    // Single-row top bar: the address bar is merged INTO the title bar, so no
+    // extra row height is needed even in non-wide (phone) mode.
+    const newTitleHeight = tabsComp + unitHeight;
     if (newTitleHeight != this.myUi.myLayout.heightTitleBar) {
       this.myUi.myLayout.heightTitleBar = newTitleHeight;
     }
@@ -798,6 +823,12 @@ struct Index {
         break;
       case meowAppMessageType.USE_EFFECTS_UPDATED:
         this.myUi.updateWindowBackgroundColor();
+        break;
+      case meowAppMessageType.TABS_SHEET_TOGGLE:
+        // Tabs button toggles the standalone tab switcher sheet.
+        animateToImmediately(defaultAnimation(), () => {
+          this.myUi.showTabsSheet = !this.myUi.showTabsSheet;
+        });
         break;
     }
   }

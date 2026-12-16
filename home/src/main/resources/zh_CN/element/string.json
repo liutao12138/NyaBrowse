@@ -1255,6 +1255,14 @@
     {
       "name": "TitleBar_incognitoOn",
       "value": "无痕模式 · 不会记录历史"
+    },
+    {
+      "name": "TabsSheet_newTab",
+      "value": "新建标签"
+    },
+    {
+      "name": "TabsSheet_incognito",
+      "value": "无痕标签"
     }
   ]
 }

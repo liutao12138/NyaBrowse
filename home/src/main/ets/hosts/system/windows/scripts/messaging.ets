@@ -17,6 +17,7 @@ export enum meowAppMessageType {
   HISTORY_ADDED,
   USE_EFFECTS_UPDATED, // Majorly used to notify background color update.
   ZONES_REFRESH,
+  TABS_SHEET_TOGGLE, // Open / close the standalone tab switcher sheet.
 }
 
 /**

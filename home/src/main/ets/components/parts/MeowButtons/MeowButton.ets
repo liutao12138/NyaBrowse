@@ -7,6 +7,7 @@ import lazy { scanCustom } from '../../../dialogs/public/WoofScan/WoofCustomScan
 import lazy { openDialogRequestType } from '../../../hosts/system/dialogs/classes/meowDialogManager';
 import lazy { requestDialog } from '../../../hosts/system/dialogs/scripts/dialog';
 import lazy { ALL_WINDOW_ORIENTATIONS, meowUiHost } from '../../../hosts/system/windows/classes/meowUiHost';
+import lazy { globalMessage, meowAppMessageType } from '../../../hosts/system/windows/scripts/messaging';
 import lazy { AddressBarStatuses } from '../../../hosts/system/windows/scripts/addressBarStatuses';
 import { getCreateMyApp } from '../../../hosts/system/windows/scripts/helpers';
 import lazy { meowManagedSettings } from '../../../hosts/userdata/settings/classes/meowManagedSettings';
@@ -120,22 +121,9 @@ struct MeowButton {
         });
         break;
       case UnifiedButtonsType.TABS:
-        animateToImmediately(defaultAnimation(), () => {
-          this.myUi.showTabs = !this.myUi.showTabs;
-          if (this.myUi.showTabs) {
-            // OFF => ON
-            if (!this.myUi.myLayout.wideMode && this.myUi.showSidebar && isTabsStyleVertical(this.myUi)) {
-              this.myUi.showSidebar = false;
-              if (this.myUi.showTabs) {
-                this.myUi.sideAreaShrinkExpect = false;
-              }
-            }
-          } else {
-            // ON => OFF
-          }
-        });
-        getMySettings().setByIndex(22, this.myUi.showTabs);
-        getMySettings().setByIndex(82, this.myUi.showSidebar);
+        // Tabs now open as a standalone switcher sheet (Pure-browser style),
+        // instead of expanding the horizontal tabs bar.
+        globalMessage(meowAppMessageType.TABS_SHEET_TOGGLE);
         break;
       case UnifiedButtonsType.SIDEBAR:
         animateToImmediately(defaultAnimation(), () => {
@@ -347,7 +335,8 @@ struct MeowButton {
       case UnifiedButtonsType.MORE:
         return this.myUi.showMore;
       case UnifiedButtonsType.TABS:
-        return this.myUi.showTabs;
+        // Highlight the tabs button while the switcher sheet is open.
+        return this.myUi.showTabsSheet;
       case UnifiedButtonsType.SIDEBAR:
         return this.myUi.showSidebar;
       case UnifiedButtonsType.ADDRESS_KEYWORD_SWITCH:

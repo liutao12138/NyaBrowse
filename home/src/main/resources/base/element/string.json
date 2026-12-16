@@ -817,6 +817,14 @@
       "value": "Incognito on - no history will be recorded"
     },
     {
+      "name": "TabsSheet_newTab",
+      "value": "New tab"
+    },
+    {
+      "name": "TabsSheet_incognito",
+      "value": "Incognito"
+    },
+    {
       "name": "VideoSniffer_found",
       "value": "Videos found on this page"
     },

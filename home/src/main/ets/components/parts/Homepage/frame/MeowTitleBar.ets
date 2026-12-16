@@ -13,36 +13,27 @@ export function MeowTitleBar(myUi: meowUiHost) {
       MeowButtonsSlot(myUi, 76);
     }
 
-    if (myUi.myLayout.wideMode && !myUi.dropHover) {
+    // Compact incognito badge - a small pill with just the eye-slash glyph,
+    // so the single-row bar never overflows on narrow screens.
+    if (myUi.myTabs.currentTab?.isIncognito) {
+      SymbolGlyph($r('sys.symbol.eye_slash'))
+        .fontSize(14)
+        .fontColor([$r('app.color.nya_brand')])
+        .padding(6)
+        .borderRadius(textInputSlimHeight / 2)
+        .backgroundColor($r('app.color.nya_button_active_bg'))
+        .hoverEffect(HoverEffect.None)
+        .hitTestBehavior(HitTestMode.None);
+    }
+
+    // The address bar lives IN the title bar so the whole top area stays ONE row.
+    if (!myUi.dropHover) {
       MeowAddressBar({ myUi: myUi });
     } else {
-      if (myUi.myLayout.wideMode && myUi.dropHover) {
-        Text($r('app.string.ScratchingBoard_drop')).attributeModifier(new MooTextModifier()).layoutWeight(1).textAlign(TextAlign.Center).height(standardComponentHeight);
-      } else {
-        Blank();
-      }
+      Text($r('app.string.ScratchingBoard_drop')).attributeModifier(new MooTextModifier()).layoutWeight(1).textAlign(TextAlign.Center).height(standardComponentHeight);
     }
 
-    // New tab / incognito now live in the more panel (slimmed-down title bar).
-
-    // Prominent incognito status badge - incognito tabs must be obviously distinguishable.
-    if (myUi.myTabs.currentTab?.isIncognito) {
-      Row({ space: standardSpacing * 0.5 }) {
-        SymbolGlyph($r('sys.symbol.eye_slash'))
-          .fontSize(13)
-          .fontColor([$r('app.color.nya_brand')]);
-        Text($r('app.string.TitleBar_incognitoOn'))
-          .fontSize(12)
-          .fontColor($r('app.color.nya_brand'))
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis });
-      }
-      .padding({ left: standardSpacing, right: standardSpacing * 1.25, top: 4, bottom: 4 })
-      .borderRadius(textInputSlimHeight / 2)
-      .backgroundColor($r('app.color.nya_button_active_bg'))
-      .hoverEffect(HoverEffect.None)
-      .hitTestBehavior(HitTestMode.None);
-    }
+    // New tab / incognito live in the tab switcher sheet (tabs button) and the more panel.
 
     if (meowButtonsTitle().length > 0) {
       MeowButtonsSlot(myUi, 79);

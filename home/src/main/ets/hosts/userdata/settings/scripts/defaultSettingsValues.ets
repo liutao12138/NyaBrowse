@@ -69,15 +69,15 @@ export function defaultButtonsTitle() {
 
 /**
  * Returns the default buttons set up for More Panel. Contains no meowButtonsType.EXTENSIONS.
- * Slimmed down to the core actions; everything else is reachable from Settings > Advanced.
+ * Slimmed down to the core actions only; extension-ish buttons (ad blocker, dark mode,
+ * save page) were removed from the UI per user request - they stay reachable from
+ * Settings > Advanced.
  * @returns The set up array.
  */
 export function defaultButtonsMore() {
   return [
-    UnifiedButtonsType.NEW_TAB, UnifiedButtonsType.INCOGNITO, UnifiedButtonsType.REFRESH, UnifiedButtonsType.HOME,
-    UnifiedButtonsType.BOOKMARKS, UnifiedButtonsType.HISTORIES,
-    UnifiedButtonsType.DOWNLOADS, UnifiedButtonsType.SEARCH_IN_PAGE, UnifiedButtonsType.SAVE, UnifiedButtonsType.DARK,
-    UnifiedButtonsType.ADBLOCKER
+    UnifiedButtonsType.NEW_TAB, UnifiedButtonsType.INCOGNITO, UnifiedButtonsType.BOOKMARKS, UnifiedButtonsType.HISTORIES,
+    UnifiedButtonsType.DOWNLOADS, UnifiedButtonsType.SEARCH_IN_PAGE
   ].join('\n');
 }
 

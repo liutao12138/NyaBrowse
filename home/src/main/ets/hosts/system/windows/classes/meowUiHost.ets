@@ -55,6 +55,8 @@ export class meowUiHost {
   // Pure-browser style: the top bar auto-hides while scrolling a real page down,
   // and re-appears when scrolling up. Driven by Web().onScrollEdge.
   @Trace titleBarHidden: boolean = false;
+  // Standalone tab switcher sheet (Pure-browser style). Toggled by the tabs button.
+  @Trace showTabsSheet: boolean = false;
   @Trace sidebarPage: string = UnifiedButtonsType.HISTORIES;
   @Trace showSidebar: boolean = false;
   @Trace sideAreaWidth: number = 0; // The side area includes all things (Vertical tabs, side bar panels)
