@@ -1,17 +1,26 @@
 import { defaultItemRadius } from "../../../../catstypicalframework/utils/ui";
 import { meowUiHost } from "../../../../hosts/system/windows/classes/meowUiHost";
 import { MooTextModifier } from "../../../common/MooTextModifier";
-import { standardComponentHeight, standardSpacing, textInputSlimHeight, titleTopLeftRightMargin } from "../../../constants";
-import { meowButtonsControl, meowButtonsTitle, titleBarPositionBottom } from "../../../settings";
+import { standardComponentHeight, standardSpacing, textInputSlimHeight, titleTopLeftRightMargin, UnifiedButtonsType } from "../../../constants";
+import { titleBarPositionBottom } from "../../../settings";
 import { MeowButtonsSlot } from "../../MeowButtons/MeowButtonsSlot";
 import { MeowAddressBar } from "../addressBar/MeowAddressBar";
+
+// Compact, fixed top-bar button sets. They override persisted button slots so
+// old/extension buttons never sneak back into the single-row bar on a foldable
+// phone (folded or unfolded), while the settings data itself stays untouched.
+const compactControlButtons: string[] = [
+  UnifiedButtonsType.BACKWARD, UnifiedButtonsType.FORWARD,
+  UnifiedButtonsType.REFRESH, UnifiedButtonsType.HOME
+];
+const compactTitleButtons: string[] = [
+  UnifiedButtonsType.TABS, UnifiedButtonsType.MORE
+];
 
 @Builder
 export function MeowTitleBar(myUi: meowUiHost) {
   Row({ space: standardSpacing * 0.125 }) {
-    if (meowButtonsControl().length > 0) {
-      MeowButtonsSlot(myUi, 76);
-    }
+    MeowButtonsSlot(myUi, 76, compactControlButtons);
 
     // Compact incognito badge - a small pill with just the eye-slash glyph,
     // so the single-row bar never overflows on narrow screens.
@@ -35,9 +44,7 @@ export function MeowTitleBar(myUi: meowUiHost) {
 
     // New tab / incognito live in the tab switcher sheet (tabs button) and the more panel.
 
-    if (meowButtonsTitle().length > 0) {
-      MeowButtonsSlot(myUi, 79);
-    }
+    MeowButtonsSlot(myUi, 79, compactTitleButtons);
   }
   .padding(myUi.titleTopCanShift && !titleBarPositionBottom() && (!myUi.showTabs || myUi.showingVerticalTabs) ? titleTopLeftRightMargin : 0)
   .height(textInputSlimHeight)

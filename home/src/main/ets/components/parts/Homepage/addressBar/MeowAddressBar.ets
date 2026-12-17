@@ -73,7 +73,9 @@ struct MeowAddressBar {
         }
       }
     }
-    .layoutWeight(this.myUi.myLayout.wideMode ? 1 : undefined)
+    // Always elastic: in folded (narrow) mode the address pill must shrink to
+    // leave room for the right-side tab/menu buttons instead of pushing them off-screen.
+    .layoutWeight(1)
     .direction(isPreferRightHand() ? Direction.Ltr : Direction.Rtl);
   }
 

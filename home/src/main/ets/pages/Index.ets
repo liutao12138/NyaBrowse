@@ -2,7 +2,7 @@ import lazy { unifiedDataChannel } from '@kit.ArkData';
 import { AppStorageV2 } from '@kit.ArkUI';
 import lazy { meow, meowLevel } from '../catstypicalframework/utils/catsLogger';
 import lazy { copyText } from '../catstypicalframework/utils/clipboard';
-import lazy { defaultInnerRadius, shortModeThreshold, updateNavigationIndicator, wideModeThreshold } from '../catstypicalframework/utils/ui';
+import lazy { defaultInnerRadius, shortModeThreshold, updateAvoid, updateNavigationIndicator, wideModeThreshold } from '../catstypicalframework/utils/ui';
 import lazy { MooProgress } from '../components/common/MooProgress';
 import lazy { MooTextModifier } from '../components/common/MooTextModifier';
 import lazy { defaultSidebarShrunkWidth, defaultSidebarWidth, defaultTabsVerticalShrunkWidth, defaultTabsVerticalWidth, defaultWindowTopDecorHeight, meowThemeColorType, mooTextType, standardSpacing, textInputSlimHeight, titleTopLeftRightMargin, UnifiedButtonsType } from '../components/constants';
@@ -13,7 +13,6 @@ import lazy { MeowOverlays } from '../components/parts/Homepage/frame/MeowOverla
 import lazy { MeowSearchInPage } from '../components/parts/Homepage/frame/MeowSearchInPage';
 import lazy { MeowNewTabPage } from '../components/parts/Homepage/frame/MeowShortcuts';
 import lazy { MeowTitleBar } from '../components/parts/Homepage/frame/MeowTitleBar';
-import lazy { MeowTitleTop } from '../components/parts/Homepage/frame/MeowTitleTop';
 import lazy { MeowPageInfo } from '../components/parts/Homepage/more/MeowPageInfo';
 import lazy { MeowButtonsSlot } from '../components/parts/MeowButtons/MeowButtonsSlot';
 import lazy { MeowPlaceForDialogs } from '../components/parts/MeowPlaceForDialogs';
@@ -22,7 +21,7 @@ import lazy { MeowSidebar } from '../components/parts/Sidebar/MeowSidebar';
 import lazy { MeowTabsHorizontal } from '../components/parts/Tabs/Horizontal';
 import lazy { MeowTabsSheet } from '../components/parts/Tabs/MeowTabsSheet';
 import lazy { MeowTabsVertical } from '../components/parts/Tabs/Vertical';
-import lazy { defaultAnimation, getColor, isPreferRightHand, isTabsStyleVertical, meowButtonsMore, showBottomAvoid, showGiganticWindowTitle, sideareaShouldBeOnTheRight, sideAreaShrinkAuto, sideAreaShrinkExpandNoPush, sidebarButtons, titleBarPositionBottom, useEffects } from '../components/settings';
+import lazy { defaultAnimation, getColor, isPreferRightHand, meowButtonsMore, showBottomAvoid, showGiganticWindowTitle, sideareaShouldBeOnTheRight, sideAreaShrinkAuto, sideAreaShrinkExpandNoPush, sidebarButtons, titleBarPositionBottom, useEffects } from '../components/settings';
 import lazy { getMyBoard } from '../hosts/app/scratchingboard/scripts/helpers';
 import lazy { getMyResource } from '../hosts/system/resources/scripts/helpers';
 import { meowAppHost } from '../hosts/system/windows/classes/meowAppHost';
@@ -237,8 +236,8 @@ struct Index {
           .useEffect(useEffects(), EffectType.WINDOW_EFFECT)
           .backgroundColor(getColor(meowThemeColorType.SECONDARY));
 
-          // Window Top bar
-          MeowTitleTop(this.myUi, this.myApp, this.getUIContext());
+          // Window Top bar removed: the browser keeps exactly ONE top row
+          // (MeowTitleBar) in both folded and unfolded states.
 
           // Bottom bar
           if (this.myUi.inPageSearchShow) {
@@ -361,12 +360,18 @@ struct Index {
       if (wideModeChanged) {
         animateToImmediately(defaultAnimation(), () => {
           this.myUi.myLayout.wideMode = newWideMode;
+          // Fold / unfold changes the status-bar and gesture insets: resync avoid
+          // areas so the single-row bar never overlaps or leaves a gap.
+          if (this.myUi.windowObj) {
+            updateAvoid(this.myUi.windowObj, this.myUi.windowId);
+          }
+          // Always bring the bar back on a fold/unfold transition, and dismiss
+          // overlays whose geometry belonged to the previous window shape.
+          this.myUi.titleBarHidden = false;
+          this.myUi.showTabsSheet = false;
           if (!newWideMode) {
-            // Wide => NonWide
-            if (this.myUi.showSidebar && this.myUi.showTabs && isTabsStyleVertical(this.myUi)) {
-              // Showing both sidebar and vertical tabs
-              this.myUi.showSidebar = false;
-            }
+            // Wide => Folded (narrow): collapse the side panel to keep the page clean.
+            this.myUi.showSidebar = false;
           }
         });
       }
@@ -636,7 +641,9 @@ struct Index {
    * Whether to show horizontal tabs.
    */
   get showingHorizontalTab() {
-    return this.myUi.showTabs && !isTabsStyleVertical(this.myUi);
+    // Tab switching now lives in the standalone MeowTabsSheet overlay, so the
+    // horizontal tab strip must never consume a second row in the top area.
+    return false;
   }
 
   /**
