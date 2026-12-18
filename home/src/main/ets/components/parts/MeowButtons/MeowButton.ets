@@ -236,9 +236,6 @@ struct MeowButton {
       case UnifiedButtonsType.SAVE:
         this.myUi.myTabs.saveCurrent();
         break;
-      case UnifiedButtonsType.ZONES:
-        requestDialog(this.myUi.myDialog, openDialogRequestType.ZONES);
-        break;
       case UnifiedButtonsType.ZOOM_IN:
         await this.myUi.myTabs.zoomInCurrent();
         break;

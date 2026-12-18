@@ -7,7 +7,6 @@ import lazy { WoofHistoryDialog } from '../../dialogs/parts/WoofHistory/WoofHist
 import lazy { WoofScratchingBoardDialog } from '../../dialogs/parts/WoofScratchingBoard/WoofScratchingBoard';
 import lazy { WoofSettingsDialog } from '../../dialogs/parts/WoofSettings/WoofSettings';
 import lazy { WoofUpdatesDialog } from '../../dialogs/parts/WoofUpdates/WoofUpdates';
-import lazy { WoofZonesDialog } from '../../dialogs/parts/WoofZones/WoofZones';
 import lazy { WoofColorPickerDialog } from '../../dialogs/public/WoofColorPicker/WoofColorPicker';
 import lazy { WoofErrorPromptDialog } from '../../dialogs/public/WoofErrorPrompt/WoofErrorPrompt';
 import lazy { WoofKeyShortcutPickerDialog } from '../../dialogs/public/WoofKeyShortcutPicker/WoofKeyShortcutPicker';
@@ -255,13 +254,6 @@ struct MeowPlaceForDialogs {
     alignment: DialogAlignment.Center,
     cornerRadius: defaultRoundedRadius + 4,
   });
-  woofZonesDialogController: CustomDialogController = new CustomDialogController({
-    builder: WoofZonesDialog({ myUi: this.myUi }),
-    alignment: DialogAlignment.Center,
-    width: '95%',
-    height: '95%',
-    cornerRadius: defaultRoundedRadius + 4,
-  });
   woofPinShortcutDialogController: CustomDialogController = new CustomDialogController({
     builder: WoofPinShortcutDialog({ myUi: this.myUi }),
     alignment: DialogAlignment.Center,
@@ -403,9 +395,6 @@ struct MeowPlaceForDialogs {
         break;
       case openDialogRequestType.HTTP_AUTH:
         this.woofHttpAuthDialogController.open();
-        break;
-      case openDialogRequestType.ZONES:
-        this.woofZonesDialogController.open();
         break;
       case openDialogRequestType.PIN_SHORTCUT:
         this.woofPinShortcutDialogController.open();

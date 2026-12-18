@@ -94,10 +94,6 @@ export function MeowPlaceForKeyShortcuts(
       myUi.myTabs.saveCurrent();
       meow(`Save Page!`, `MeowPlaceForShortcuts`, meowLevel.WARN);
     });
-    Blank().keyboardShortcut(myKey.zones.value, myKey.zones.keys, () => {
-      requestDialog(myUi.myDialog, openDialogRequestType.ZONES);
-      meow(`Zones!`, `MeowPlaceForShortcuts`, meowLevel.WARN);
-    });
     Blank().keyboardShortcut(myKey.fullscreenWindowed.value, myKey.fullscreenWindowed.keys, () => {
       myUi.fullscreenWindowed();
       meow(`Windowed Fullscreen!`, `MeowPlaceForShortcuts`, meowLevel.WARN);

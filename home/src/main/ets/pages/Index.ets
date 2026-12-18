@@ -1,7 +1,6 @@
 import lazy { unifiedDataChannel } from '@kit.ArkData';
 import { AppStorageV2 } from '@kit.ArkUI';
 import lazy { meow, meowLevel } from '../catstypicalframework/utils/catsLogger';
-import lazy { copyText } from '../catstypicalframework/utils/clipboard';
 import lazy { defaultInnerRadius, shortModeThreshold, updateAvoid, updateNavigationIndicator, wideModeThreshold } from '../catstypicalframework/utils/ui';
 import lazy { MooProgress } from '../components/common/MooProgress';
 import lazy { MooTextModifier } from '../components/common/MooTextModifier';
@@ -13,7 +12,6 @@ import lazy { MeowOverlays } from '../components/parts/Homepage/frame/MeowOverla
 import lazy { MeowSearchInPage } from '../components/parts/Homepage/frame/MeowSearchInPage';
 import lazy { MeowNewTabPage } from '../components/parts/Homepage/frame/MeowShortcuts';
 import lazy { MeowTitleBar } from '../components/parts/Homepage/frame/MeowTitleBar';
-import lazy { MeowPageInfo } from '../components/parts/Homepage/more/MeowPageInfo';
 import lazy { MeowButtonsSlot } from '../components/parts/MeowButtons/MeowButtonsSlot';
 import lazy { MeowPlaceForDialogs } from '../components/parts/MeowPlaceForDialogs';
 import lazy { MeowPlaceForKeyShortcuts } from '../components/parts/MeowPlaceForKeyShortcuts';
@@ -21,7 +19,7 @@ import lazy { MeowSidebar } from '../components/parts/Sidebar/MeowSidebar';
 import lazy { MeowTabsHorizontal } from '../components/parts/Tabs/Horizontal';
 import lazy { MeowTabsSheet } from '../components/parts/Tabs/MeowTabsSheet';
 import lazy { MeowTabsVertical } from '../components/parts/Tabs/Vertical';
-import lazy { defaultAnimation, getColor, isPreferRightHand, meowButtonsMore, showBottomAvoid, showGiganticWindowTitle, sideareaShouldBeOnTheRight, sideAreaShrinkAuto, sideAreaShrinkExpandNoPush, sidebarButtons, titleBarPositionBottom, useEffects } from '../components/settings';
+import lazy { defaultAnimation, getColor, isPreferRightHand, showBottomAvoid, showGiganticWindowTitle, sideareaShouldBeOnTheRight, sideAreaShrinkAuto, sideAreaShrinkExpandNoPush, sidebarButtons, titleBarPositionBottom, useEffects } from '../components/settings';
 import lazy { getMyBoard } from '../hosts/app/scratchingboard/scripts/helpers';
 import lazy { getMyResource } from '../hosts/system/resources/scripts/helpers';
 import { meowAppHost } from '../hosts/system/windows/classes/meowAppHost';
@@ -30,6 +28,18 @@ import { getCreateMyApp } from '../hosts/system/windows/scripts/helpers';
 import lazy { meowAppMessageType } from '../hosts/system/windows/scripts/messaging';
 import { getLastWindowId } from '../hosts/system/windows/scripts/multiwindows';
 import { meowKeyboardMan } from '../hosts/userdata/keyshortcuts/classes/meowKeyboardMan';
+
+// The fixed, slim More panel button set. It overrides the persisted `buttons_more`
+// slot so old installations never bring back the buttons we dropped, while the
+// settings data itself stays untouched (same trick as MeowTitleBar's compact sets).
+// Everything else a browser needs already has another home:
+//   new tab / incognito -> tab switcher sheet (tabs button) + Ctrl+T
+//   settings -> the settings entry pinned here, reachable from any device
+const compactMoreButtons: string[] = [
+  UnifiedButtonsType.BOOKMARKS, UnifiedButtonsType.HISTORIES,
+  UnifiedButtonsType.DOWNLOADS, UnifiedButtonsType.SEARCH_IN_PAGE,
+  UnifiedButtonsType.SETTINGS
+];
 
 @Entry
 @ComponentV2
@@ -315,24 +325,14 @@ struct Index {
 
   @Builder
   morePanel() {
-    // Info
-    if (this.myUi.myTabs.currentTab?.url) {
-      MeowPageInfo({
-        title: this.myUi.myTabs.currentTab.title, url: this.myUi.myTabs.currentTab.url, requestCopy: (content) => {
-          copyText(content);
-        }
-      });
+    // Basic actions only. The page title/URL block used to live here, but the address
+    // bar already shows the URL and the tab switcher sheet already shows title + URL.
+    Scroll() {
+      MeowButtonsSlot(this.myUi, 80, compactMoreButtons);
     }
-    // Meow buttons
-    if (meowButtonsMore().length > 0) {
-      Scroll() {
-        MeowButtonsSlot(this.myUi, 80);
-      }
-      .scrollBar(BarState.Off)
-      .scrollable(ScrollDirection.Horizontal)
-      .edgeEffect(EdgeEffect.Spring);
-    }
-    // Slimmed-down panel: window alias bar & resource monitor moved to Settings > Advanced.
+    .scrollBar(BarState.Off)
+    .scrollable(ScrollDirection.Horizontal)
+    .edgeEffect(EdgeEffect.Spring);
   }
 
   // Actions

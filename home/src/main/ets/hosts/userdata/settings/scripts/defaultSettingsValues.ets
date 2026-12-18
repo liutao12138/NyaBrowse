@@ -71,13 +71,15 @@ export function defaultButtonsTitle() {
  * Returns the default buttons set up for More Panel. Contains no meowButtonsType.EXTENSIONS.
  * Slimmed down to the core actions only; extension-ish buttons (ad blocker, dark mode,
  * save page) were removed from the UI per user request - they stay reachable from
- * Settings > Advanced.
+ * Settings > Advanced. New tab / incognito are NOT here on purpose: the tab switcher
+ * sheet owns them. NOTE: the rendered panel is fixed by `compactMoreButtons` in
+ * Index.ets (buttonsOverride), so this only feeds new installs and the button manager.
  * @returns The set up array.
  */
 export function defaultButtonsMore() {
   return [
-    UnifiedButtonsType.NEW_TAB, UnifiedButtonsType.INCOGNITO, UnifiedButtonsType.BOOKMARKS, UnifiedButtonsType.HISTORIES,
-    UnifiedButtonsType.DOWNLOADS, UnifiedButtonsType.SEARCH_IN_PAGE
+    UnifiedButtonsType.BOOKMARKS, UnifiedButtonsType.HISTORIES, UnifiedButtonsType.DOWNLOADS,
+    UnifiedButtonsType.SEARCH_IN_PAGE, UnifiedButtonsType.SETTINGS
   ].join('\n');
 }
 

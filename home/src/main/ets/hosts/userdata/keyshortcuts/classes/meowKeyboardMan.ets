@@ -17,7 +17,6 @@ export class meowKeyboardMan {
   @Trace newWindow: meowKeyBind = new meowKeyBind('n', [ModifierKey.CTRL]);
   @Trace pin: meowKeyBind = new meowKeyBind('p', [ModifierKey.ALT]);
   @Trace save: meowKeyBind = new meowKeyBind('s', [ModifierKey.CTRL]);
-  @Trace zones: meowKeyBind = new meowKeyBind('z', [ModifierKey.ALT]);
   @Trace fullscreenWindowed: meowKeyBind = new meowKeyBind(FunctionKey.F11, [ModifierKey.SHIFT]);
   @Trace esc: meowKeyBind = new meowKeyBind(FunctionKey.ESC, []);
   @Trace sidebar: meowKeyBind = new meowKeyBind('z', [ModifierKey.CTRL, ModifierKey.SHIFT]);
@@ -25,10 +24,12 @@ export class meowKeyboardMan {
   applyKeysTimeoutId: number | undefined;
 
   // Put them all in one place
+  // Note: `zones` (Alt+Z) used to live here. It was removed together with the Zones
+  // dialog, so the indices below MUST stay in sync with `shortcutsStrings`.
   @Trace shortcuts: meowKeyBind[] = [
     this.newTab, this.closeTab, this.showTabs, this.focusAddress, this.searchInPage,
     this.fullscreen, this.history, this.refresh, this.print, this.newWindow,
-    this.pin, this.save, this.zones, this.fullscreenWindowed, this.esc,
+    this.pin, this.save, this.fullscreenWindowed, this.esc,
     this.sidebar
   ];
   @Trace shortcutsStrings: ResourceStr[] = [
@@ -44,7 +45,6 @@ export class meowKeyboardMan {
     $r('app.string.KeyShortcuts_newWindow'),
     $r('app.string.KeyShortcuts_pin'),
     $r('app.string.KeyShortcuts_save'),
-    $r('app.string.KeyShortcuts_zones'),
     $r('app.string.KeyShortcuts_fullscreenWindowed'),
     $r('app.string.KeyShortcuts_esc'),
     $r('app.string.KeyShortcuts_showSidebar'),
