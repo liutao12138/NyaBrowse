@@ -283,6 +283,12 @@ export function logOwnScripts(): void {
   }
   meow(`Own scripts: ${OWN_SCRIPTS.count()} first=${first} aliplayer=${hasAli}`,
     'antiHijack][logOwnScripts');
+  // TEMP: dump the whole list so a missing player library is visible.
+  const all: string[] = [];
+  for (let i = 0; i < OWN_SCRIPTS.count(); i++) {
+    all.push(OWN_SCRIPTS.at(i));
+  }
+  meow(`Own list: ${JSON.stringify(all)}`, 'antiHijack][logOwnScripts');
 }
 
 /**

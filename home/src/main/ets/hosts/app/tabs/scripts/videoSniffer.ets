@@ -151,6 +151,121 @@ export function videoSnifferScript(): string {
   // Periodic DOM re-scan (lazy players / SPA content).
   setInterval(scanAll, 3000);
   scanAll();
+
+  // Hook video.play()/pause() to record whether the player actually
+  // tries to play, and whether play() resolves or rejects.
+  try {
+    var _vp = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function() {
+      window.__meowPlayCalls = (window.__meowPlayCalls || 0) + 1;
+      var p = _vp.apply(this, arguments);
+      try {
+        if (p && p.then) {
+          p.then(function() { window.__meowPlayResult = 'resolved'; },
+                 function(e) { window.__meowPlayResult = 'rejected:' + (e && e.name ? e.name : e); });
+        }
+      } catch (e) {}
+      return p;
+    };
+    var _vpa = HTMLMediaElement.prototype.pause;
+    HTMLMediaElement.prototype.pause = function() {
+      window.__meowPauseCalls = (window.__meowPauseCalls || 0) + 1;
+      return _vpa.apply(this, arguments);
+    };
+  } catch (e) {}
+
+  // Auto-rescue: DPlayer's play() promise gets AbortError on ArkWeb (src is
+  // re-set during Hls attach), and its catch() calls pause(), so the video
+  // never starts. Watch for a loaded-but-paused video and retry play() a few
+  // times until it sticks.
+  try {
+    var _rescueTried = 0;
+    setInterval(function() {
+      try {
+        var v = document.querySelector('video');
+        if (!v) return;
+        if (v.paused && v.readyState >= 2 && v.currentTime === 0 && _rescueTried < 12) {
+          _rescueTried++;
+          var p = v.play();
+          if (p && p.catch) p.catch(function() {});
+        }
+      } catch (e) {}
+    }, 1500);
+  } catch (e) {}
+
+  // Debug probe: report MSE / video playback state so the ArkTS side
+  // can log why a video may be stuck.
+  setInterval(function() {
+    try {
+      var v = document.querySelector('video');
+      var info = {
+        hasVideo: !!v,
+        ms: !!(self.MediaSource || self.WebKitMediaSource),
+        hls: !!(window.Hls && window.Hls.isSupported && window.Hls.isSupported()),
+        src: v ? String(v.currentSrc || v.src || '').slice(0, 120) : '',
+        rs: v ? v.readyState : -1,
+        paused: v ? v.paused : null,
+        ct: v ? v.currentTime : -1,
+        dur: v ? v.duration : -1,
+        err: v && v.error ? (v.error.code + ':' + (v.error.message || '')) : null
+      };
+      info.playCalls = window.__meowPlayCalls || 0;
+      info.pauseCalls = window.__meowPauseCalls || 0;
+      info.playResult = window.__meowPlayResult || null;
+      // Dig into the captured Hls instance to read its state.
+      try {
+        var hlsInst = window.__meowHls || null;
+        if (hlsInst) {
+          info.hlsStarted = hlsInst.started;
+          info.hlsManifest = window.__meowHlsManifest || 0;
+          info.hlsLevel = window.__meowHlsLevel || 0;
+          info.hlsFrag = window.__meowHlsFrag || 0;
+          info.hlsErr = window.__meowHlsErr || null;
+          try {
+            var b = hlsInst.media ? hlsInst.media.buffered : null;
+            if (b && b.length) {
+              var out = [];
+              for (var i = 0; i < b.length; i++) out.push(b.start(i).toFixed(1) + '-' + b.end(i).toFixed(1));
+              info.buffered = out.join(',');
+            } else info.buffered = 'empty';
+          } catch (e) { info.buffered = 'ERR'; }
+          try {
+            info.levels = hlsInst.levels ? hlsInst.levels.length : -1;
+            info.curLevel = hlsInst.currentLevel;
+          } catch (e) {}
+        } else {
+          info.hlsInst = 'none';
+        }
+      } catch (e) { info.dpErr = e.message; }
+      window.__meowVideoProbe = JSON.stringify(info);
+    } catch (e) { window.__meowVideoProbe = 'ERR:' + e.message; }
+  }, 2000);
+
+  // Hook window.Hls so we can capture the instance the player creates and
+  // log its events / errors (Hls.js console output doesn't reach hilog).
+  try {
+    var _Hls = window.Hls;
+    if (_Hls) {
+      var Wrapped = function(cfg) {
+        var inst = new _Hls(cfg);
+        window.__meowHls = inst;
+        try {
+          inst.on(_Hls.Events.ERROR, function(_e, data) {
+            window.__meowHlsErr = (data && data.details ? data.details : '?') +
+              ' fatal=' + (data && data.fatal) +
+              ' msg=' + (data && data.reason ? String(data.reason).slice(0, 120) : '');
+          });
+          inst.on(_Hls.Events.MANIFEST_PARSED, function() { window.__meowHlsManifest = 1; });
+          inst.on(_Hls.Events.LEVEL_LOADED, function() { window.__meowHlsLevel = 1; });
+          inst.on(_Hls.Events.FRAG_BUFFERED, function() { window.__meowHlsFrag = 1; });
+        } catch (e) {}
+        return inst;
+      };
+      Wrapped.prototype = _Hls.prototype;
+      Wrapped.isSupported = _Hls.isSupported;
+      window.Hls = Wrapped;
+    }
+  } catch (e) {}
 })();
 `;
 }

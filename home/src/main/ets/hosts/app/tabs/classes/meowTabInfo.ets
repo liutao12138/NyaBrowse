@@ -240,6 +240,21 @@ export class meowTabInfo {
   }
 
   /**
+   * Debug: read the page's video-playback probe (written by videoSnifferScript)
+   * and log it, so a stuck video is easy to diagnose from hilog.
+   */
+  logVideoProbe() {
+    if (!this.controller) return;
+    this.controller.runJavaScript(
+      'window.__meowVideoProbe || ""'
+    ).then((raw: string) => {
+      if (raw) meow(`PROBE video: ${raw}`, 'meowTabInfo][probe', meowLevel.INFO);
+    }).catch((e: Error) => {
+      meow(`PROBE failed: ${e?.message || e}`, 'meowTabInfo][probe', meowLevel.WARN);
+    });
+  }
+
+  /**
    * Uses a JavaScript run to get the REAL navigator.userAgent from the tab.
    * @returns The UA string.
    */
@@ -732,6 +747,30 @@ export class meowTabInfo {
     // The page has reported its own script list by now: log it, so a player
     // that stays silent is easy to spot.
     logOwnScripts();
+
+    // TEMP PROBE: dump what the player area actually contains.
+    setTimeout(() => {
+      this.controller?.runJavaScript(
+        'JSON.stringify({ali: typeof window.Aliplayer, def: typeof window.define, ' +
+        'defAmd: (window.define && window.define.amd) || null, ' +
+        'aliKeys: (window.Aliplayer ? Object.keys(window.Aliplayer).slice(0,8) : null), ' +
+        'prism: document.querySelectorAll("[class*=prism],[id*=prism]").length, ' +
+        'vids: document.querySelectorAll("video").length})'
+      ).then((raw: string) => {
+        meow(`PROBE player: ${raw}`, 'meowTabInfo][probe', meowLevel.INFO);
+      }).catch((e: Error) => {
+        meow(`PROBE failed: ${e?.message || e}`, 'meowTabInfo][probe', meowLevel.WARN);
+      });
+    }, 3000);
+
+    // Video playback probe: repeatedly log the page's video state so a stuck
+    // video (MSE / Hls / error) is visible in hilog.
+    let probeCount = 0;
+    const probeTimer = setInterval(() => {
+      probeCount++;
+      this.logVideoProbe();
+      if (probeCount >= 5) clearInterval(probeTimer);
+    }, 2500);
 
     // Save history & web state
     this.tryPunchHistoryWebState(500, 'theEnd?');
