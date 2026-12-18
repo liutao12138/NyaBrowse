@@ -1,6 +1,6 @@
 import { BuilderNode, FrameNode, NodeController, UIContext } from '@kit.ArkUI';
 import { webview } from '@kit.ArkWeb';
-import lazy { antiHijackScript, isScriptInjection } from '../scripts/antiHijack';
+import lazy { antiHijackDocumentStartScript, isOwnScriptUrl, isScriptInjection } from '../scripts/antiHijack';
 import lazy { videoSnifferScript } from '../scripts/videoSniffer';
 import lazy { MeowVideoPlayer } from '../../../../components/parts/Homepage/frame/MeowVideoPlayer';
 import lazy { meow, meowLevel } from '../../../../catstypicalframework/utils/catsLogger';
@@ -150,12 +150,12 @@ struct MeowWeb {
           this.pk.myUi.titleBarHidden = delta > 0 && y > 60; // Down (and not near the very top)
         })
         .runJavaScriptOnDocumentStart([
-          { script: antiHijackScript(), scriptRules: ['*'] }, // Anti-redirect / anti-hijack guard
+          { script: antiHijackDocumentStartScript(), scriptRules: ['*'] }, // Anti-redirect / anti-hijack guard
           { script: videoSnifferScript(), scriptRules: ['*'] }, // Video resource sniffer
         ])
         .onInterceptRequest((event) => {
           // Block dynamically injected scripts (hijack / redirect scripts).
-          if (isScriptInjection(event.request, this.pk.url || '')) {
+          if (isScriptInjection(event.request, this.pk.url || '', isOwnScriptUrl)) {
             meow(`Blocked injected script: ${event.request.getRequestUrl()}`, 'WebNode][onInterceptRequest');
             const blocked = new WebResourceResponse();
             blocked.setResponseData('');

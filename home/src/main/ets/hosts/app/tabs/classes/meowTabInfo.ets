@@ -22,7 +22,7 @@ import lazy { meowHistoryEntry } from "../../../userdata/history/classes/meowHis
 import lazy { getMyDawn } from "../../downloads/scripts/helper";
 import lazy { disableImages, disableJS, forceDark, viewableSchemes } from "../scripts/helpers";
 import lazy { getCurrentAppUserAgent, intelligentTrackingPrevention, recordNewHistoryFromSettings, useAdBlock, userAgent4Slim, userAgent4SlimEnabled, userAgentRuleList, userHomeUrl, userNewTabUrl } from "../settings";
-import lazy { injectAntiHijackScript } from "../scripts/antiHijack";
+import lazy { injectAntiHijackScript, installAntiHijackBridge, logOwnScripts } from "../scripts/antiHijack";
 import lazy { meowVideoSniffItem, isVideoMimeType, videoLabelFromUrl, isDirectVideoUrl } from "../scripts/videoSniffer";
 import lazy { TabNodeController } from "./WebNode";
 interface getZoomLevelResult {
@@ -729,6 +729,10 @@ export class meowTabInfo {
       this.collectSniffedVideos();
     }, 1000);
 
+    // The page has reported its own script list by now: log it, so a player
+    // that stays silent is easy to spot.
+    logOwnScripts();
+
     // Save history & web state
     this.tryPunchHistoryWebState(500, 'theEnd?');
 
@@ -1148,6 +1152,9 @@ export class meowTabInfo {
   onControllerAttached() {
     // Slim UA
     this.updateSlimOrHostUA();
+
+    // Anti-hijack bridge: the page reports its own <script src> list.
+    installAntiHijackBridge(this.controller!);
 
     // Ad blocker
     if (useAdBlock()) {

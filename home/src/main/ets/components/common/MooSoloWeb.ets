@@ -1,7 +1,7 @@
 import lazy { webview } from '@kit.ArkWeb';
 import lazy { meow, meowLevel } from '../../catstypicalframework/utils/catsLogger';
 import lazy { getMyDawn } from '../../hosts/app/downloads/scripts/helper';
-import lazy { antiHijackScript, isScriptInjection } from '../../hosts/app/tabs/scripts/antiHijack';
+import lazy { antiHijackDocumentStartScript, installAntiHijackBridge, isOwnScriptUrl, isScriptInjection } from '../../hosts/app/tabs/scripts/antiHijack';
 import lazy { disableImages, disableJS, forceDark, viewableSchemes } from '../../hosts/app/tabs/scripts/helpers';
 import lazy { intelligentTrackingPrevention, useAdBlock } from '../../hosts/app/tabs/settings';
 import lazy { openDialogRequestType } from '../../hosts/system/dialogs/classes/meowDialogManager';
@@ -58,10 +58,10 @@ export struct MooSoloWeb {
         }
         return intercept;
       })
-      .runJavaScriptOnDocumentStart([{ script: antiHijackScript(), scriptRules: ['*'] }]) // Anti-redirect / anti-hijack guard
+      .runJavaScriptOnDocumentStart([{ script: antiHijackDocumentStartScript(), scriptRules: ['*'] }]) // Anti-redirect / anti-hijack guard
       .onInterceptRequest((event) => {
         // Block dynamically injected scripts (hijack / redirect scripts).
-        if (isScriptInjection(event.request, this.realUrl)) {
+        if (isScriptInjection(event.request, this.realUrl, isOwnScriptUrl)) {
           meow(`Blocked injected script: ${event.request.getRequestUrl()}`, 'MooSoloWeb][onInterceptRequest');
           const blocked = new WebResourceResponse();
           blocked.setResponseData('');
@@ -86,6 +86,8 @@ export struct MooSoloWeb {
         this.updateUrl();
       })
       .onControllerAttached(() => {
+        // Anti-hijack bridge: the page reports its own <script src> list.
+        installAntiHijackBridge(this.controllerMeow);
         // Set UserAgent
         if (this.userAgent) {
           try {
