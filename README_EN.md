@@ -58,4 +58,4 @@ hdc -t <device> shell aa start -a EntryAbility -b meow.liny.browser.nya
 
 ## Credits
 
-Re-built on top of [awaLiny2333/LinysBrowser_NEXT](https://github.com/awaLiny2333/LinysBrowser_NEXT) (Liny's Nya 2.0) — the upstream architecture and code are the foundation of everything here. Upstream performance benchmarks live in [BENCHMARKS](previews/BENCHMARKS.md).
+Re-built on top of [awaLiny2333/LinysBrowser_NEXT](https://github.com/awaLiny2333/LinysBrowser_NEXT) (Liny's Nya 2.0).

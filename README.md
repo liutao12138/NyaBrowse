@@ -57,4 +57,4 @@ hdc -t <设备> shell aa start -a EntryAbility -b meow.liny.browser.nya
 
 ## 致谢
 
-基于 [awaLiny2333/LinysBrowser_NEXT](https://github.com/awaLiny2333/LinysBrowser_NEXT)（Liny 的喵览 2.0）重构而来 —— 原项目的架构与代码是这一切的基础，上游性能基准见 [BENCHMARKS](previews/BENCHMARKS.md)。
+基于 [awaLiny2333/LinysBrowser_NEXT](https://github.com/awaLiny2333/LinysBrowser_NEXT)（Liny 的喵览 2.0）重构而来。
