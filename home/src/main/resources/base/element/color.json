@@ -18,7 +18,7 @@
     },
     {
       "name": "nya_surface",
-      "value": "#F1F3F4"
+      "value": "#EEF1F5"
     },
     {
       "name": "nya_card",
@@ -47,6 +47,10 @@
     {
       "name": "nya_button_active_bg",
       "value": "#1F0A59F7"
+    },
+    {
+      "name": "nya_ink_on_dark",
+      "value": "#F5F7FA"
     }
   ]
 }

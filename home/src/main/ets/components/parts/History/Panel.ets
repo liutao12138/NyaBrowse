@@ -65,12 +65,10 @@ struct HistoryPanel {
 
   aboutToAppear(): void {
     // Load latest month
-    const startTime = Date.now();
     this.myHistoryChunk = this.myMeowHistorian.getChunk(0);
     this.search().then(() => {
       setTimeout(() => {
-        const duration = Date.now() - startTime;
-        this.refreshInfo(duration);
+        this.refreshInfo();
       }, 1);
     });
   }
@@ -330,8 +328,6 @@ struct HistoryPanel {
         isEnabled: this.selectedTimeStamps.size > 0,
         needDoubleConfirm: true,
         clickAction: () => {
-          const startTime = Date.now();
-
           // Optimistic update.
           animateToImmediately(defaultAnimation(), () => {
             this.myEntries = this.myEntries.filter((entry) => !this.selectedTimeStamps.has(entry.time));
@@ -340,9 +336,7 @@ struct HistoryPanel {
 
           // Real job.
           this.myMeowHistorian.deleteHistory(this.selectedTimeStamps).then(() => {
-            // Report
-            const duration = Date.now() - startTime;
-            this.refreshInfo(duration);
+            this.refreshInfo();
           });
           this.selectedTimeStamps = new Set();
         }
@@ -359,16 +353,13 @@ struct HistoryPanel {
         return; // Do nothing.
       }
       meow(`About to sync.`, 'Panel][WoofHistory', meowLevel.INFO);
-      const startTime = Date.now(); // Sync.
 
       // Optimistic update.
       animateToImmediately(defaultAnimation(), () => {
         this.myEntries = this.myEntries.filter((entry) => !(msg.payload as Set<number>).has(entry.time));
       });
 
-      // Report
-      const duration = Date.now() - startTime;
-      this.refreshInfo(duration);
+      this.refreshInfo();
 
     } else if (msg.type == meowAppMessageType.HISTORY_ADDED) {
       if (this.isSelecting) {
@@ -386,7 +377,6 @@ struct HistoryPanel {
    * Submit search search. Only rely on this.myHistoryChunk.
    */
   async search() {
-    const startTime = Date.now();
     const global = this.myHistoryChunk == undefined;
     this.isSearching = true;
 
@@ -408,13 +398,12 @@ struct HistoryPanel {
       }
     }
 
-    meow(`Looked up history: ["${this.searchKey}", ${Number.MAX_VALUE}], result length ${res.length} (${Date.now() - startTime} ms)`, 'WoofHistory][Panel', meowLevel.WARN);
+    meow(`Looked up history: ["${this.searchKey}", ${Number.MAX_VALUE}], result length ${res.length}`, 'WoofHistory][Panel', meowLevel.WARN);
 
     // this.myEntries = await this.myMeowHistorian.lookUpHistoryEntries(this.searchKey, Number.MAX_VALUE) ?? [];
     this.myEntries = res;
     this.isSearching = false;
-    const duration = Date.now() - startTime;
-    this.refreshInfo(duration);
+    this.refreshInfo();
   }
 
   selectDeselectItem(item: meowHistoryEntry) {
@@ -464,7 +453,7 @@ struct HistoryPanel {
       this.myHistoryChunk = undefined;
       globalMessage(meowAppMessageType.HISTORY_DELETED, new Set<number>([]));
       const duration = Date.now() - startTime;
-      this.refreshInfo(duration);
+      this.refreshInfo();
       meow(`Cleared all history from the panel (${duration} ms)`, 'WoofHistory][Panel', meowLevel.WARN);
     });
   }
@@ -521,16 +510,18 @@ struct HistoryPanel {
 
   /**
    * Refresh info of this month / current display information.
-   * @param duration The duration of the last search process.
    * @returns A string.
    */
-  refreshInfo(duration: number) {
+  refreshInfo() {
+    // The search duration used to be printed here. It told the user nothing
+    // they could act on and made the title look like a debug line, so it went.
+    // The counts stay: they are what tells you whether a deletion missed any.
     if (this.myHistoryChunk == undefined) {
-      const info = `󰀩 (${this.myEntries.length}) (${duration} ms)`;
+      const info = `󰀩 (${this.myEntries.length})`;
       this.requestRefreshTitle(info);
       return info;
     } else {
-      const info = `${this.myHistoryChunk?.year}-${this.myHistoryChunk?.month} (${this.myEntries.length}/${this.myHistoryChunk?.getSize()}) (${duration} ms)`;
+      const info = `${this.myHistoryChunk?.year}-${this.myHistoryChunk?.month} (${this.myEntries.length}/${this.myHistoryChunk?.getSize()})`;
       this.requestRefreshTitle(info);
       return info;
     }

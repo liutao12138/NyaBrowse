@@ -2,18 +2,25 @@ import { MooCapsuleButton } from "../../../../components/common/MooCapsuleButton
 import { MooSwitch } from "../../../../components/common/MooSwitch";
 import { MooTextModifier } from "../../../../components/common/MooTextModifier";
 import { UniContentCard } from "../../../../components/common/UniContentCard";
-import { mooTextType, standardSpacing } from "../../../../components/constants";
+import { defaultInnerRadius } from "../../../../catstypicalframework/utils/ui";
+import { meowFlexOptions, mooTextType, standardSpacing } from "../../../../components/constants";
 import { getMySettings, isTabsStyleVertical } from "../../../../components/settings";
 import { forceWebDarkMode } from "../../../../hosts/app/tabs/settings";
 import { openDialogRequestType } from "../../../../hosts/system/dialogs/classes/meowDialogManager";
 import { requestDialog } from "../../../../hosts/system/dialogs/scripts/dialog";
+import { meowResources, meowBackgroundPreset } from "../../../../hosts/system/resources/classes/meowResources";
+import { getMyResource } from "../../../../hosts/system/resources/scripts/helpers";
 import { meowUiHost } from "../../../../hosts/system/windows/classes/meowUiHost";
 import { globalMessage, meowAppMessageType } from "../../../../hosts/system/windows/scripts/messaging";
 import { meowManagedSettings } from "../../../../hosts/userdata/settings/classes/meowManagedSettings";
 
+/** Side length, in vp, of a backdrop thumbnail. */
+const swatchSize: number = 132;
+
 @ComponentV2
 struct SettingsAppearance {
   @Local mySettings: meowManagedSettings = getMySettings();
+  @Local myResource: meowResources = getMyResource();
   @Param @Require myUi: meowUiHost;
 
   build() {
@@ -86,7 +93,97 @@ struct SettingsAppearance {
           }
         });
       };
+
+      // Backdrop. Thumbnails rather than a list of names: a gradient has to be
+      // seen to be chosen, and this used to be reachable only from the developer
+      // card, which regular installs never open.
+      UniContentCard({ title: $r('app.string.Settings_category_appearance_background'), icon: $r('sys.symbol.dot_grid_2x2') }) {
+        Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+          // None
+          this.backgroundSwatch($r('app.string.Background_none'), undefined, this.myResource.presetIndex == -1 && !this.myResource.isCustomBackground, () => {
+            this.myResource.useNoBackground();
+          });
+          // Bundled presets
+          Repeat(this.myResource.presets)
+            .each((obj: RepeatItem<meowBackgroundPreset>) => {
+              this.backgroundSwatch(obj.item.label, obj.item.source,
+                !this.myResource.isCustomBackground && this.myResource.presetIndex == obj.index,
+                () => {
+                  this.myResource.usePreset(obj.index);
+                });
+            });
+        }.width('100%');
+
+        // The user's own file, if there is one.
+        Flex(meowFlexOptions) {
+          MooCapsuleButton({
+            text: $r('app.string.Settings_category_appearance_background_fromFiles'),
+            clickAction: () => {
+              this.myResource.pickBackgroundImageFromDocuments();
+            }
+          });
+          MooCapsuleButton({
+            text: $r('app.string.Settings_category_appearance_background_fromGallery'),
+            clickAction: () => {
+              this.myResource.pickBackgroundImageFromGallery();
+            }
+          });
+        }
+        if (this.myResource.isCustomBackground) {
+          Text($r('app.string.Settings_category_appearance_background_customActive'))
+            .attributeModifier(new MooTextModifier())
+            .fontSize(13)
+            .opacity(0.5);
+        }
+      };
     };
+  }
+
+  /**
+   * One square in the backdrop picker. `source === undefined` means "no image".
+   */
+  @Builder
+  backgroundSwatch(label: Resource, source: Resource | undefined, isSelected: boolean, onClick: () => void) {
+    Column({ space: standardSpacing * 0.4 }) {
+      Stack() {
+        if (source) {
+          Image(source)
+            .objectFit(ImageFit.Cover)
+            .width(swatchSize)
+            .height(swatchSize * 0.62)
+            .borderRadius(defaultInnerRadius);
+        } else {
+          Row() {
+            Text($r('app.string.Background_none'))
+              .fontSize(11)
+              .opacity(0.45);
+          }
+          .justifyContent(FlexAlign.Center)
+          .width(swatchSize)
+          .height(swatchSize * 0.62)
+          .borderRadius(defaultInnerRadius)
+          .backgroundColor($r('app.color.nya_surface'))
+          .border({ width: 1, color: $r('sys.color.icon_fourth'), radius: defaultInnerRadius });
+        }
+        if (isSelected) {
+          SymbolGlyph($r('sys.symbol.checkmark_circle_fill'))
+            .fontSize(18)
+            .fontColor([$r('app.color.nya_brand')])
+            .offset({ x: swatchSize * 0.5 - 9, y: swatchSize * 0.31 - 9 });
+        }
+      }
+      Text(label)
+        .attributeModifier(new MooTextModifier())
+        .fontSize(12)
+        .opacity(isSelected ? 0.9 : 0.55)
+        .maxLines(1);
+    }
+    .alignItems(HorizontalAlign.Center)
+    .padding(standardSpacing * 0.3)
+    .borderRadius(defaultInnerRadius)
+    .backgroundColor(isSelected ? $r('app.color.nya_button_active_bg') : Color.Transparent)
+    .hoverEffect(HoverEffect.Highlight)
+    .onClick(onClick);
   }
 
   /**

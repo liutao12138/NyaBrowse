@@ -136,4 +136,6 @@ export let defaultSettingsEntries: meowSettingsEntry[] = [
   new meowSettingsEntry('web_permission_settings', meowSettingsEntryType.STRING_ARRAY_PAIR, 'example.com\nDAAPPAA'), // #89, [P]ermit / [D]eny / [A]sk, see enum WebPermissionOption. Order: MIDI, VIDEO, AUDIO, SENSOR, SSL ERROR, GEOLOCATION, SCREEN CAPTURE
   // Title bar (Pure-browser style auto-hide)
   new meowSettingsEntry('title_auto_hide', meowSettingsEntryType.BOOLEAN, 'true'), // #90, hide the top bar on scrolling down, show it on scrolling up
+  // Backdrop
+  new meowSettingsEntry('background_preset', meowSettingsEntryType.STRING, '0'), // #91, index into meowResources.presets, "-1" for no image
 ];

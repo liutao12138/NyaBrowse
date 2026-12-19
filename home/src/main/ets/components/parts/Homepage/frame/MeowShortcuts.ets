@@ -10,6 +10,7 @@ import { requestDialog } from '../../../../hosts/system/dialogs/scripts/dialog';
 import { meowAppHost } from '../../../../hosts/system/windows/classes/meowAppHost';
 import { meowUiHost } from '../../../../hosts/system/windows/classes/meowUiHost';
 import { getCreateMyApp } from '../../../../hosts/system/windows/scripts/helpers';
+import { getMyResource } from '../../../../hosts/system/resources/scripts/helpers';
 import { meowAppMessageType } from '../../../../hosts/system/windows/scripts/messaging';
 import { meowBookmarkItem } from '../../../../hosts/userdata/bookmarks/classes/meowBookmarkItem';
 import { meowBookmarkStash } from '../../../../hosts/userdata/bookmarks/classes/meowBookmarkStash';
@@ -47,7 +48,8 @@ struct MeowNewTabPage {
               .fontColor(getColorText());
             Text($r('app.string.NewTab_welcomeSub'))
               .fontSize(13)
-              .fontColor($r('sys.color.font_secondary'));
+              .fontColor(getMyResource().prefersLightOverlayText ? $r('app.color.nya_ink_on_dark') : $r('sys.color.font_secondary'))
+              .opacity(getMyResource().prefersLightOverlayText ? 0.8 : 1);
           }
           .alignItems(HorizontalAlign.Start);
         }
@@ -326,8 +328,13 @@ struct MeowShortcutItem {
   }
 }
 
+/**
+ * Colour for text that sits directly on the backdrop, with no plate behind it.
+ * The dark presets (night blue) need light text regardless of what the system
+ * theme says — a black greeting on a near-black gradient is unreadable.
+ */
 function getColorText(): ResourceColor {
-  return $r('sys.color.font_primary');
+  return getMyResource().prefersLightOverlayText ? $r('app.color.nya_ink_on_dark') : $r('sys.color.font_primary');
 }
 
 export { MeowNewTabPage };

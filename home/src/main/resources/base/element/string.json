@@ -871,6 +871,38 @@
     {
       "name": "Permission_reason_KEEP_BACKGROUND_RUNNING",
       "value": "Keep NyaBrowse running in the background to download / process files!"
+    },
+    {
+      "name": "Background_none",
+      "value": "None"
+    },
+    {
+      "name": "Background_soft",
+      "value": "Soft Haze"
+    },
+    {
+      "name": "Background_aurora",
+      "value": "Aurora"
+    },
+    {
+      "name": "Background_night",
+      "value": "Night Blue"
+    },
+    {
+      "name": "Settings_category_appearance_background",
+      "value": "Backdrop"
+    },
+    {
+      "name": "Settings_category_appearance_background_fromFiles",
+      "value": "From Files"
+    },
+    {
+      "name": "Settings_category_appearance_background_fromGallery",
+      "value": "From Gallery"
+    },
+    {
+      "name": "Settings_category_appearance_background_customActive",
+      "value": "Your own picture is in use. Picking a preset above brings it back."
     }
   ]
 }

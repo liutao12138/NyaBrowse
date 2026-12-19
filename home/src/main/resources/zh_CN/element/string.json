@@ -871,6 +871,38 @@
     {
       "name": "TabsSheet_incognito",
       "value": "无痕标签"
+    },
+    {
+      "name": "Background_none",
+      "value": "无"
+    },
+    {
+      "name": "Background_soft",
+      "value": "柔雾"
+    },
+    {
+      "name": "Background_aurora",
+      "value": "极光"
+    },
+    {
+      "name": "Background_night",
+      "value": "夜蓝"
+    },
+    {
+      "name": "Settings_category_appearance_background",
+      "value": "背景"
+    },
+    {
+      "name": "Settings_category_appearance_background_fromFiles",
+      "value": "从文件选取"
+    },
+    {
+      "name": "Settings_category_appearance_background_fromGallery",
+      "value": "从图库选取"
+    },
+    {
+      "name": "Settings_category_appearance_background_customActive",
+      "value": "当前使用的是你自己选的图片。点上面的预设可切回来。"
     }
   ]
 }

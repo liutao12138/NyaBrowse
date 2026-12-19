@@ -72,9 +72,17 @@ struct Index {
         Stack({ alignContent: sideareaShouldBeOnTheRight() ? Alignment.End : Alignment.Start }) {
           // Web frame
           Stack() {
-            // Backdrop
-            if (getMyResource().backgroundImage) {
-              Image(getMyResource().backgroundImage).opacity(useEffects() ? 0.5 : 1).grayscale(useEffects() ? 1 : 0).animation(defaultAnimation());
+            // Backdrop.
+            // A bundled preset is a deliberately low-saturation gradient, so it
+            // keeps its colour and only gets a mild fade. A user's own photo is
+            // anything but tame, so that one still goes grey and half-out — the
+            // old single rule treated both alike and washed the presets flat.
+            if (getMyResource().backgroundImage !== undefined) {
+              Image(getMyResource().backgroundImage!)
+                .objectFit(ImageFit.Cover)
+                .opacity(getMyResource().isCustomBackground ? (useEffects() ? 0.5 : 1) : (useEffects() ? 0.8 : 1))
+                .grayscale(getMyResource().isCustomBackground && useEffects() ? 1 : 0)
+                .animation(defaultAnimation());
             }
             // New tab page (big search bar + shortcuts + actions)
             if (!this.myUi.myTabs.currentTab?.url) {
