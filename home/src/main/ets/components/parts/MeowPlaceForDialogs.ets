@@ -32,7 +32,7 @@ import lazy { WoofQuickUADialog } from '../../dialogs/web/settings/WoofQuickUA';
 import lazy { WoofAlertDialog } from '../../dialogs/web/window/WoofAlert';
 import lazy { WoofConfirmDialog } from '../../dialogs/web/window/WoofConfirm';
 import lazy { WoofPromptDialog } from '../../dialogs/web/window/WoofPrompt';
-import { openDialogRequestType } from '../../hosts/system/dialogs/classes/meowDialogManager';
+import { openDialogRequest, openDialogRequestType } from '../../hosts/system/dialogs/classes/meowDialogManager';
 import { meowUiHost } from '../../hosts/system/windows/classes/meowUiHost';
 import lazy { localMessage, meowAppMessageType } from '../../hosts/system/windows/scripts/messaging';
 
@@ -240,6 +240,13 @@ struct MeowPlaceForDialogs {
     cornerRadius: defaultRoundedRadius + 4,
   });
 
+  // The request object each dialog was last opened for. Used to skip a stale
+  // re-trigger: `lastRequest` lives on the per-window meowDialogManager (it
+  // survives tab changes and component re-creation), so a re-mounted or
+  // re-observed MeowPlaceForDialogs would otherwise re-open the dialog of an
+  // old request. Same request reference => nothing new to show.
+  private openedFor: Map<CustomDialogController, openDialogRequest> = new Map();
+
   build() {
     // Nothing
   }
@@ -252,110 +259,125 @@ struct MeowPlaceForDialogs {
     }
     switch (lastRequest.target) {
       case openDialogRequestType.ERROR_PROMPT:
-        this.woofErrorPromptDialogController.open();
+        this.openDialog(this.woofErrorPromptDialogController, lastRequest);
         break;
       case openDialogRequestType.DEV:
-        this.woofCatsDevDialogController.open();
+        this.openDialog(this.woofCatsDevDialogController, lastRequest);
         break;
       case openDialogRequestType.SETTINGS:
-        this.woofSettingsDialogController.open();
+        this.openDialog(this.woofSettingsDialogController, lastRequest);
         break;
       case openDialogRequestType.BOOKMARKS:
-        this.woofBookmarksDialogController.open();
+        this.openDialog(this.woofBookmarksDialogController, lastRequest);
         break;
       case openDialogRequestType.BOOKMARKS_PICKER:
-        this.woofBookmarksPickerDialogController.open();
+        this.openDialog(this.woofBookmarksPickerDialogController, lastRequest);
         break;
       case openDialogRequestType.ADBLOCKER:
-        this.woofAdBlockerDialogController.open();
+        this.openDialog(this.woofAdBlockerDialogController, lastRequest);
         break;
       case openDialogRequestType.WEB_IMAGES:
-        this.woofWebImagesDialogController.open();
+        this.openDialog(this.woofWebImagesDialogController, lastRequest);
         break;
       case openDialogRequestType.WEB_JAVASCRIPTS:
-        this.woofJavaScriptsDialogController.open();
+        this.openDialog(this.woofJavaScriptsDialogController, lastRequest);
         break;
       case openDialogRequestType.DARK:
-        this.woofDarkDialogController.open();
+        this.openDialog(this.woofDarkDialogController, lastRequest);
         break;
       case openDialogRequestType.KEY_SHORTCUTS:
-        this.woofKeyShortcutsDialogController.open();
+        this.openDialog(this.woofKeyShortcutsDialogController, lastRequest);
         break;
       case openDialogRequestType.KEY_SHORTCUTS_PICKER:
-        this.woofKeyShortcutsPickerDialogController.open();
+        this.openDialog(this.woofKeyShortcutsPickerDialogController, lastRequest);
         break;
       case openDialogRequestType.HISTORY:
-        this.woofHistoryDialogController.open();
+        this.openDialog(this.woofHistoryDialogController, lastRequest);
         break;
       case openDialogRequestType.COOKIES:
-        this.woofCookiesDialogController.open();
+        this.openDialog(this.woofCookiesDialogController, lastRequest);
         break;
       case openDialogRequestType.UPDATES:
-        this.woofUpdatesDialogController.open();
+        this.openDialog(this.woofUpdatesDialogController, lastRequest);
         break;
       case openDialogRequestType.QR:
-        this.woofQRDialogController.open();
+        this.openDialog(this.woofQRDialogController, lastRequest);
         break;
       case openDialogRequestType.QUICK_UA:
-        this.woofQuickUADialogController.open();
+        this.openDialog(this.woofQuickUADialogController, lastRequest);
         break;
       case openDialogRequestType.QUICK_SE:
-        this.woofQuickSEDialogController.open();
+        this.openDialog(this.woofQuickSEDialogController, lastRequest);
         break;
       case openDialogRequestType.CREDITS:
-        this.woofCreditsDialogController.open();
+        this.openDialog(this.woofCreditsDialogController, lastRequest);
         break;
       case openDialogRequestType.SCRATCHING_BOARD:
-        this.woofScratchingBoardDialogController.open();
+        this.openDialog(this.woofScratchingBoardDialogController, lastRequest);
         break;
       case openDialogRequestType.DOWNLOADS:
-        this.woofDownloadsDialogController.open();
+        this.openDialog(this.woofDownloadsDialogController, lastRequest);
         break;
       case openDialogRequestType.DOWNLOAD_ASK:
-        this.woofDownloadAskDialogController.open();
+        this.openDialog(this.woofDownloadAskDialogController, lastRequest);
         break;
       case openDialogRequestType.JUMP:
-        this.woofJumpDialogController.open();
+        this.openDialog(this.woofJumpDialogController, lastRequest);
         break;
       case openDialogRequestType.ALERT:
-        this.woofAlertDialogController.open();
+        this.openDialog(this.woofAlertDialogController, lastRequest);
         break;
       case openDialogRequestType.CONFIRM:
-        this.woofConfirmDialogController.open();
+        this.openDialog(this.woofConfirmDialogController, lastRequest);
         break;
       case openDialogRequestType.PROMPT:
-        this.woofPromptDialogController.open();
+        this.openDialog(this.woofPromptDialogController, lastRequest);
         break;
       case openDialogRequestType.SSL_ERROR:
-        this.woofSslErrorDialogController.open();
+        this.openDialog(this.woofSslErrorDialogController, lastRequest);
         break;
       case openDialogRequestType.WEB_PERMISSIONS:
-        this.woofPermissionsDialogController.open();
+        this.openDialog(this.woofPermissionsDialogController, lastRequest);
         break;
       case openDialogRequestType.SCREEN_CAPTURE:
-        this.woofRequestScreenCaptureDialogController.open();
+        this.openDialog(this.woofRequestScreenCaptureDialogController, lastRequest);
         break;
       case openDialogRequestType.WEB_GEOLOCATION:
-        this.woofWebGeolocationDialogController.open();
+        this.openDialog(this.woofWebGeolocationDialogController, lastRequest);
         break;
       case openDialogRequestType.HTTP_AUTH:
-        this.woofHttpAuthDialogController.open();
+        this.openDialog(this.woofHttpAuthDialogController, lastRequest);
         break;
       case openDialogRequestType.PIN_SHORTCUT:
-        this.woofPinShortcutDialogController.open();
+        this.openDialog(this.woofPinShortcutDialogController, lastRequest);
         break;
       case openDialogRequestType.WEB_STORAGE:
-        this.woofWebStorageDialogController.open();
+        this.openDialog(this.woofWebStorageDialogController, lastRequest);
         break;
       case openDialogRequestType.SCAN:
-        this.woofCustomScanDialogController.open();
+        this.openDialog(this.woofCustomScanDialogController, lastRequest);
         break;
       case openDialogRequestType.PERMISSIONS_MANAGE:
-        this.woofPermissionSettingsDialogController.open();
+        this.openDialog(this.woofPermissionSettingsDialogController, lastRequest);
         break;
       default:
         break;
     }
+  }
+
+  /**
+   * Opens a dialog for a request, unless this very controller was already
+   * opened for that same request object. A re-trigger carrying the same
+   * request reference (stale `lastRequest` re-observed after a tab change or
+   * component re-creation) is ignored, so an old dialog is never re-shown on
+   * its own. A genuinely new request is a different object and always opens.
+   */
+  private openDialog(controller: CustomDialogController, request: openDialogRequest) {
+    if (this.openedFor.get(controller) === request) {
+      return;
+    }
+    this.openedFor.set(controller, request);
+    controller.open();
   }
 }
 
