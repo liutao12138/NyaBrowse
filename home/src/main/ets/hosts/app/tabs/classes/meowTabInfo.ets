@@ -37,6 +37,15 @@ interface SniffResult {
   kind: string;
 }
 
+/**
+ * The media state published by videoMediaBridgeScript (see `window.__meowMediaState`).
+ */
+interface PlayerMediaState {
+  t: number; // currentTime, seconds
+  d: number; // duration, seconds (0 when unknown / live)
+  p: boolean; // paused
+}
+
 @ObservedV2
 export class meowTabInfo {
   @Trace myUi: meowUiHost; // NOTE: Should be updated once this tab is sent to other window!
@@ -106,6 +115,19 @@ export class meowTabInfo {
   @Trace showVideoSniffPrompt: boolean = false;
   @Trace videoPlayerUrl: string = '';
   @Trace videoPlayerTitle: string = '';
+  // In-page video player state, mirrored from the page's <video> element
+  // by the media bridge script (videoMediaBridgeScript). Drives the custom
+  // progress bar / play-pause controls drawn by MeowVideoPlayer.
+  @Trace playerTime: number = 0;
+  @Trace playerDuration: number = 0;
+  @Trace playerPaused: boolean = true;
+  playerPollingTimerId: number | undefined = undefined;
+  // The overlay's own Web controller, handed over by MeowVideoPlayer so this
+  // class can poll / seek without owning the Web component itself.
+  playerMediaController: webview.WebviewController | undefined = undefined;
+  // Whether the custom slider is being dragged. While true, the poller keeps
+  // its hands off playerTime so the thumb does not snap back mid-drag.
+  playerSeeking: boolean = false;
   sniffSeenUrls: Set<string> = new Set<string>();
   // Redirect guard (abnormal-redirect / loop / chain detection)
   @Trace redirectChainLength: number = 0; // Length of the current navigation chain, for UI / logs.
@@ -180,6 +202,10 @@ export class meowTabInfo {
   playSniffedVideo(url: string, title?: string) {
     this.videoPlayerUrl = url;
     this.videoPlayerTitle = title || this.title || '';
+    this.playerTime = 0;
+    this.playerDuration = 0;
+    this.playerPaused = true;
+    this.playerSeeking = false;
     animateToImmediately(defaultAnimation(), () => {
       this.showVideoSniffPrompt = false;
     });
@@ -192,6 +218,77 @@ export class meowTabInfo {
     animateToImmediately(defaultAnimation(), () => {
       this.videoPlayerUrl = '';
       this.videoPlayerTitle = '';
+      this.playerTime = 0;
+      this.playerDuration = 0;
+      this.playerPaused = true;
+      this.playerSeeking = false;
+    });
+  }
+
+  /**
+   * Poll the player overlay's media state while it is open, so the custom
+   * progress bar tracks playback. Started from MeowVideoPlayer's Web
+   * onAppear; the page side is videoMediaBridgeScript, which publishes
+   * `window.__meowMediaState`.
+   */
+  startPlayerMediaPolling() {
+    if (this.playerPollingTimerId != undefined) return;
+    this.playerPollingTimerId = setInterval(() => {
+      this.pollPlayerMediaState();
+    }, 250);
+  }
+
+  stopPlayerMediaPolling() {
+    if (this.playerPollingTimerId == undefined) return;
+    clearInterval(this.playerPollingTimerId);
+    this.playerPollingTimerId = undefined;
+  }
+
+  /**
+   * Read the media state the overlay's own Web published. The player Web has
+   * its OWN controller (MeowVideoPlayer.playerController), so this polls
+   * through that controller — the tab's `controller` points at the page web.
+   */
+  private pollPlayerMediaState() {
+    if (!this.playerMediaController || !this.videoPlayerUrl) return;
+    this.playerMediaController.runJavaScript('window.__meowMediaState || "";').then((raw: string) => {
+      if (!raw) return;
+      try {
+        const s = JSON.parse(raw) as PlayerMediaState;
+        this.playerDuration = s.d || 0;
+        this.playerPaused = !!s.p;
+        // Do not overwrite the position while the user is dragging the slider.
+        if (!this.playerSeeking) this.playerTime = s.t || 0;
+      } catch (e) {
+        meow(`player media state parse failed: ${e} (raw=${raw})`, 'meowTabInfo][player', meowLevel.WARN);
+      }
+    }).catch((e: Error) => {
+      meow(`pollPlayerMediaState failed: ${e?.message || e}`, 'meowTabInfo][player', meowLevel.WARN);
+    });
+  }
+
+  /**
+   * Seek the player overlay's video to `seconds`.
+   */
+  seekPlayerVideo(seconds: number) {
+    if (!this.playerMediaController) return;
+    this.playerTime = seconds;
+    this.playerMediaController.runJavaScript(
+      `(window.__meowMediaSeek ? window.__meowMediaSeek(${seconds}) : false);`
+    ).catch((e: Error) => {
+      meow(`seekPlayerVideo failed: ${e?.message || e}`, 'meowTabInfo][player', meowLevel.WARN);
+    });
+  }
+
+  /**
+   * Toggle play / pause of the player overlay's video.
+   */
+  togglePlayerVideo() {
+    if (!this.playerMediaController) return;
+    this.playerMediaController.runJavaScript(
+      '(window.__meowMediaToggle ? window.__meowMediaToggle() : false);'
+    ).catch((e: Error) => {
+      meow(`togglePlayerVideo failed: ${e?.message || e}`, 'meowTabInfo][player', meowLevel.WARN);
     });
   }
 
@@ -204,6 +301,10 @@ export class meowTabInfo {
     this.showVideoSniffPrompt = false;
     this.videoPlayerUrl = '';
     this.videoPlayerTitle = '';
+    this.playerTime = 0;
+    this.playerDuration = 0;
+    this.playerPaused = true;
+    this.playerSeeking = false;
   }
 
   /**

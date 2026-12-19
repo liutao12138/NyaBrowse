@@ -366,7 +366,7 @@ struct MeowWeb {
       // Video player overlay (opened by clicking a sniffed video).
       if (this.pk.videoPlayerUrl) {
         MeowVideoPlayer({
-          myUi: this.pk.myUi,
+          pk: this.pk,
           videoUrl: this.pk.videoPlayerUrl,
           videoTitle: this.pk.videoPlayerTitle,
           onClose: () => {

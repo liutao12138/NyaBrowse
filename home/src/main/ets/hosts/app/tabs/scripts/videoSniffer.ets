@@ -271,6 +271,81 @@ export function videoSnifferScript(): string {
 }
 
 /**
+ * The media bridge injected into the in-page video player's own Web.
+ *
+ * The player overlay is a plain `Web({ src: mediaUrl })`: ArkWeb builds a
+ * native video control around it, whose progress bar can be clicked anywhere
+ * but barely follows a finger drag. So the overlay draws its own slider and
+ * this script keeps it in sync with the real <video> element:
+ *  - polls currentTime / duration / paused (250ms) and publishes them to
+ *    `window.__meowMediaState`, which the ArkTS side reads via runJavaScript;
+ *  - exposes `window.__meowMediaSeek(t)` so a slider drag can jump instantly
+ *    (sets currentTime right away, then reports back).
+ *
+ * NOTE: only the FIRST <video> in the document is used. The player Web loads
+ * a bare media URL, so there is exactly one video element in practice.
+ */
+export function videoMediaBridgeScript(): string {
+  return `
+(function() {
+  if (window.__meowMediaBridgeInstalled) return;
+  window.__meowMediaBridgeInstalled = true;
+
+  function getVideo() {
+    try { return document.querySelector('video'); } catch (e) { return null; }
+  }
+
+  function publish() {
+    try {
+      var v = getVideo();
+      // Return the OBJECT, not JSON.stringify: ArkWeb serializes objects
+      // natively, and a pre-stringified string arrives double-quoted, which
+      // makes the ArkTS-side JSON.parse fail silently.
+      window.__meowMediaState = {
+        t: v ? v.currentTime : 0,
+        d: v && isFinite(v.duration) ? v.duration : 0,
+        p: v ? v.paused : true
+      };
+    } catch (e) {
+      window.__meowMediaState = { t: 0, d: 0, p: true };
+    }
+  }
+
+  window.__meowMediaSeek = function(t) {
+    try {
+      var v = getVideo();
+      if (!v) return false;
+      v.currentTime = t;
+      publish();
+      return true;
+    } catch (e) { return false; }
+  };
+
+  window.__meowMediaToggle = function() {
+    try {
+      var v = getVideo();
+      if (!v) return false;
+      if (v.paused) {
+        var p = v.play();
+        if (p && p.catch) p.catch(function() {});
+      } else {
+        v.pause();
+      }
+      publish();
+      return true;
+    } catch (e) { return false; }
+  };
+
+  // A plain timer covers every case: duration arriving late (HLS / progressive
+  // download), seeks made from the NATIVE control bar, and play/pause made
+  // from it. Event listeners would miss the native bar entirely.
+  setInterval(publish, 250);
+  publish();
+})();
+`;
+}
+
+/**
  * A sniffer finding: one media resource URL.
  */
 export class meowVideoSniffItem {
