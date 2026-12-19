@@ -1,88 +1,57 @@
-# Liny's Nya (Brand New Re-imagined)！
+# Nya Browser
+
+A HarmonyOS browser, re-built on top of [awaLiny2333/LinysBrowser_NEXT](https://github.com/awaLiny2333/LinysBrowser_NEXT) (Liny's Nya 2.0).
 
 ![Icon](home/src/main/resources/base/media/startIcon.png)
 
 [中文](README.md) | [English](README_EN.md)
 
-## Things to consider when migrating to 2.0
+## About This Repository
 
-All v1.x codes are archived to the v1 tag.
-The App itself can be directly installed and updated, but because some file structures have changed, Nya 2.0 cannot directly inherit all previous data.
+This repository is a personal fork of Liny's Nya, carrying a large set of local enhancements on top of upstream 2.0:
 
-1. The history index needs to be rebuilt manually.
-2. All previously opened web pages not in Zones will be lost.
-3. EasyList may need to be deleted and re-added, or it may not.
+- **Rebrand**: the app is now **Nya / 喵览** (bundle name `meow.liny.browser.nya`).
+- **UI overhaul**: native Huawei-browser style — a single-row title bar, card-style tabs, scroll-driven top-bar auto-hide, and a new-tab page with a large search box plus round icon tiles.
+- **Video sniffer**: DOM/XHR/fetch hooks sniff page videos and play them inline via the `MeowVideoPlayer` overlay; fixes DPlayer's AbortError on ArkWeb (a play() retry watchdog) and adds a playback probe for easier diagnosis.
+- **Redirect guard**: `redirectGuard` intercepts loop redirects (same URL within 3s), long redirect chains (more than 6 navigations in 12s), and external schemes (mailto/tel/intent...), asking "网页尝试跳转！" before a page silently hijacks the tab.
+- **Slimmed UI**: the More panel keeps only Bookmarks / History / Downloads / Find in Page / Settings; tab switching has its own sheet; the address bar can be focused or always-visible.
+- **Incognito fixes**: incognito flag set at tab construction (effective from the first onPageBegin), no sniffed videos recorded in incognito tabs, third-party cookies disabled while any incognito tab exists, and webstate files purged on close.
+- **Foldable support**: a single top row in both folded and unfolded states; the address bar stays elastic so buttons are never pushed off-screen when narrow.
 
-Function enhancements:
+## Tech Stack
 
-1. Customizable buttons in the UI!
-2. Customizable sidebar!
-3. Better overall user experience!
+- **ArkTS + ArkUI** with state management V2 (`@ObservedV2` / `@Trace` / `AppStorageV2`)
+- Single-page architecture: everything is dialogs (`Woof*`) and tabs (`meowTabsBunch`) — no router pages
+- Internal `CatsTypicalFramework`: lifecycle orchestration, state wiring, utilities
+- TaskPool / fastbuffer for bookmark and history I/O, keeping the main thread free
+- Multi-window support (2in1 / free-form windows)
 
-Features missing:
+Development conventions and architecture details live in [AGENTS.md](AGENTS.md).
 
-1. HarmonyOS-specific connectivity features (continuation, grab and share...) are not yet complete.
-2. Some in-app features (not critical) are not yet complete.
+## Build
 
-## Completely restructured?!
+Requirements: DevEco Studio + HarmonyOS SDK (target API 26).
 
-Based on all the legacies, we decided to rebuild Nya based on the modern HarmonyOS environment!
+```bash
+# Environment variables
+DEVECO_SDK_HOME=<SDK path>
+JAVA_HOME=<DevEco Studio>/jbr   # with jbr/bin on PATH
 
-This project combines the new technologies that Liny has mastered over the past three years, 
-such as ArkUI and ArkTS (such as state management V2)
-to reconstruct the new user interface (UI) and underlying systems (management cats) for the browser:
+# Build a debug HAP
+# Output: home/build/default/outputs/default/home-default-signed.hap
+hvigorw clean assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
+```
 
-1. History Management (meowHistorian):
-    a. Index rebuild time - 24.7%;
-    b. Index file space usage — 22.0%;
-    c. Used block indexing, loading time - 99.9% (pre-loading is no longer needed, 
-    because fastbuffer ensures efficiency & allows on-demand loading during queries)
+> ⚠️ Two product flavors: `default` (HarmonyOS) and `ohos` (OpenHarmony), one module `home`.
+> Changing the bundle name or building for the first time requires re-generating the auto-signing profile in DevEco.
 
-2. Settings Management (MeowManagedSettings):
-    a. Using the @ObservedV2 decorator allows direct perception of changes 
-    without intermediate state variables to communicate with the UI, 
-    improving development efficiency and performance (slightly);
+## Relationship to Upstream
 
-3. Bookmark Management (meowBookmarkStash):
-    a. With the help of experts like ChatGLM, a faster and safer HTML parser is rebuilt.
-    b. With optimized data structures, loading time - 86.0%;
-    c. Bookmark reading and writing uses TaskPool, which does not block the main thread 
-    (it is slightly slower by a few milliseconds :P).
+- Upstream: [awaLiny2333/LinysBrowser_NEXT](https://github.com/awaLiny2333/LinysBrowser_NEXT) (the original README, 2.0 migration notes and performance benchmarks live there)
+- Performance comparison: [BENCHMARKS](previews/BENCHMARKS.md) (measured by upstream's author)
+- All local changes after upstream's latest commit (2026-12-11) live on `master` in this repository.
 
-Also, due to the use of TaskPool, time taken from onCreate to Index render completion - 17.4% 
-(though not very noticeable) - is almost on par with an empty project.
+## Credits
 
-*Test data was generated by Liny's own high-intensity use of the surfing cat for nearly a year.
-The comparison is between version 1.8.1 and the newly refactored version.
-It is only for reference and cannot be used as an absolute performance benchmark*
-
-## Something originally to be Meowed Beforehand...
-
-The original purpose of this project is to make a decent browser for Liny catself to drive daily
-after upgrading to HarmonyOS NEXT.
-But later after realizing that a lot of people out there may also need such an app,
-this project is made completely opensource for every body to use.
-
-However, due to the time and stuff scheduling issues due by Liny catself,
-issues may not be checked and updates may not be pushed so in time.
-In most cases plenty is lagging behind, so, thank you for your kind understanding!!
-
-If you see that the last commit was made quite a lot of weeks, or even months ago,
-please don't consider this project dead so easily, since
-Liny may be messing with some _new_ stuffs for a period of time.
-
-Therefore, the best solution to this problem is to **open an issue** so that
-Liny would feel so anxious that the update of this project would be selected to be prioritized.
-
-Let's say: _Thank you, issues!_
-
-:3
-
-## Previews
-
-![Settings in normal mode](previews/Settings-normal.jpg)
-![Settings in advanced effects](previews/Settings-effects.jpg)
-
-## Benchmarks
-
-[BENCHMARKS](previews/BENCHMARKS.md)
+- **Liny** (awaLiny2333) and the upstream project — the foundation of everything here.
+- Upstream benchmark data was produced by Liny on a MateBook Fold.

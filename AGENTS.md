@@ -99,6 +99,16 @@ struct WoofSomeDialog {
 - **`MeowPlaceForDialogs`** (`components/parts/MeowPlaceForDialogs.ets`) — holds ~30 `CustomDialogController` fields. Dialogs are requested by writing to `myUi.myDialog.lastRequest` (triggers `@Monitor`).
 - Dialogs register/unregister with `meowDialogManager` in `aboutToAppear()`/`aboutToDisappear()`. `goBackUni()` checks `this.myDialog.isEmpty()` first.
 
+## Abnormal-Redirect Guard
+
+`hosts/app/tabs/scripts/redirectGuard.ets` stops sites that endlessly chain navigations (ad-page hops, meta-refresh loops, `mailto:`/`intent:` jumps). Decisions are made in `meowTabInfo.requestLoad`:
+
+- **Repeat**: the same URL requested again within `LOOP_WINDOW_MS` (3s) → blocked.
+- **Chain**: more than `MAX_CHAIN_LENGTH` (6) navigations within `CHAIN_WINDOW_MS` (12s) → blocked.
+- **External scheme**: anything not viewable in-tab (`mailto:`, `intent:`, ...) → JUMP dialog asking the user.
+
+Blocked requests open the `WoofJump` dialog; confirming replays via `tab.onRedirectPassed()`. The chain is **not cleared on `onPageBegin`** — it is only cleared by user-initiated navigation (`meowTabsBunch.loadOnCurrentTab`), so it accumulates across pages.
+
 ## Multi-Window Lifecycle
 
 - `earlyOnCreate()` runs for **every** window.

@@ -1,78 +1,56 @@
-# Liny 的喵览（全新重构）！
+# Nya / 喵览
+
+一个鸿蒙（HarmonyOS）浏览器，基于 [awaLiny2333/LinysBrowser_NEXT](https://github.com/awaLiny2333/LinysBrowser_NEXT)（Liny 的喵览 2.0）重构而来。
 
 ![图标](home/src/main/resources/base/media/startIcon.png)
 
 [中文](README.md) | [English](README_EN.md)
 
-## 迁移到 2.0 的注意事项
+## 关于本仓库
 
-所有 1.x 版本的代码已经归档到 Git 的 v1 Tag。
-App 本身可以覆盖安装并更新，由于一些文件结构发生改变，2.0 无法直接继承所有以前的数据。
+本仓库是上游 Liny 版喵览的个人分支（fork），在上游 2.0 的基础上做了大量本地化改造：
 
-1. 历史记录索引需要重新手动构建。
-2. 工作区以外的上次打开的网页会全部丢失。
-3. EasyList 可能需要删掉重新添加，也可能不需要。
+- **重命名**：App 更名为 **Nya / 喵览**（包名 `meow.liny.browser.nya`）。
+- **UI 全面重构**：原生华为浏览器风格——单行标题栏、卡片式标签页、滚动自动隐藏顶栏、新标签页大搜索框 + 圆形图标磁贴。
+- **视频嗅探**：DOM/XHR/fetch 钩子嗅探页面视频，`MeowVideoPlayer` 浮层内直接播放；修复 DPlayer 在 ArkWeb 上的 AbortError（play() 自动重试看门狗），并新增播放探测日志便于排查。
+- **异常跳转守卫**：`redirectGuard` 拦截循环重定向（3 秒内重复 URL）、长链跳转（12 秒内超 6 次）、外部 scheme（mailto/tel/intent 等），弹出「网页尝试跳转！」对话框由用户决定，不再静默劫持标签页。
+- **精简界面**：MORE 面板只保留书签 / 历史 / 下载 / 页内搜索 / 设置五项；标签切换独立弹层；地址栏聚焦/常驻可配置。
+- **无痕模式修复**：构造时即打无痕标记（首个 onPageBegin 就生效）、无痕标签不记录嗅探视频、存在无痕标签时禁用第三方 Cookie、关闭时清理 webstate 残留。
+- **折叠屏适配**：单行标题栏在折叠/展开两种状态下保持一致，折叠时地址栏弹性布局防止按钮被挤出屏幕。
 
-功能增修：
+## 技术栈
 
-1. 自定义界面里的按钮！
-2. 可以自定义页面的侧边栏！
-3. 更好的整体交互！
+- **ArkTS + ArkUI**（状态管理 V2：`@ObservedV2` / `@Trace` / `AppStorageV2`）
+- 单页架构：全部功能通过对话框（`Woof*`）与标签页（`meowTabsBunch`）实现，无路由页面
+- 内部框架 `CatsTypicalFramework`：生命周期编排、状态接线、工具集
+- TaskPool / fastbuffer 承载书签与历史读写，不阻塞主线程
+- 多窗口支持（2in1 / 自由窗口）
 
-功能缺失：
+开发约定与架构细节见 [AGENTS.md](AGENTS.md)。
 
-1. HarmonyOS 特有的互联（接续、抓起来分享……）目前还没有补全。
-2. 部分应用内功能（无关紧要的）目前还没有补全。
+## 构建
 
-## 全新重构？！
+环境：DevEco Studio + HarmonyOS SDK（目标 API 26）。
 
-基于一切的历史遗产，我们决定基于现代的 HarmonyOS 环境重构喵览！
+```bash
+# 需要设置环境变量
+DEVECO_SDK_HOME=<SDK 路径>
+JAVA_HOME=<DevEco Studio>/jbr   # jbr/bin 加入 PATH
 
-这项工程（将）结合 Liny 三年来陆续掌握的 ArkUI 和 ArkTS 新技术（比如状态管理 V2）
-重构喵览的用户界面（UI）基础系统（管理喵）们：
+# 构建 debug HAP（产物 home/build/default/outputs/default/home-default-signed.hap）
+hvigorw clean assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
+```
 
-1. 历史管理（meowHistorian）：
-    a. 索引重构用时 - 24.7%；
-    b. 索引文件占地 - 22.0%；
-    c. 用了分块索引，载入用时 - 99.9%（其实是不用提前载入了，因为使用 fastbuffer 保证了效率，可以在查询时按需加载）
+> ⚠️ 两个产品形态：`default`（HarmonyOS）与 `ohos`（OpenHarmony），单模块 `home`。
+> 改包名或首次构建需在 DevEco 重新生成自动签名 profile。
 
-2. 设置管理（MeowManagedSettings）：
-    a. 使用 @ObservedV2 装饰，可以直接感知设置项变化，不需要中间层状态变量来沟通 UI 了，提高开发效率和性能（轻微）；
+## 与上游的关系
 
-3. 书签管理（meowBookmarkStash）：
-    a. 在 ChatGLM 等一众高手的协助下，重新构建了更快速、更安全的 HTML 解析器。
-    b. 配合优化的数据结构，载入用时 - 86.0%；
-    c. 书签的读写使用 TaskPool，不会阻塞主线程（会稍微慢几毫秒 :P）。
+- 上游主分支：[awaLiny2333/LinysBrowser_NEXT](https://github.com/awaLiny2333/LinysBrowser_NEXT)（原项目说明、2.0 迁移注意事项与性能基准见其 README）
+- 性能对比参考：[BENCHMARKS](previews/BENCHMARKS.md)（上游作者实测）
+- 上游最新提交（2026-12-11）之后的本地改动均在本仓库 `master` 分支。
 
-以及，由于 TaskPool 的运用，应用从 onCreate 到 Index 加载完成的用时 - 17.4%（尽管感知不强），几乎追平空项目。
+## 致谢
 
-*测试数据由 Liny 自己近一年的喵览高强度使用产生，比较对象为 1.8.1 版本和全新重构版。
-仅供参考，不能作为绝对的性能基准预期*
-
-## 原先的一些前话……
-
-这个项目的诞生起初的目的是为 Liny 自己升级 HarmonyOS NEXT 之后创造一个容身之处，
-但是发现似乎大家都需要这么一个玩意，于是就开源出来给大家用了。
-
-但是由于 Liny 自己事务安排的缘故，查看 Issue、更新可能都不太及时，
-很多事情有时候都比较滞后，还请各位见谅。
-
-如果你见到上一个 Commit 是在好几个星期、甚至几个月前，
-也请不要轻易地认为这个项目死掉了，
-因为 Liny 可能正好在这段时间潜心研究某些 _新东西_。
-
-然后，解决拖更问题的最好办法其实是给这个项目 **交一个 Issue**，
-这样 Liny 就会感到十分焦虑，就会决定先来更新了。
-
-让我们一起说：谢谢 Issue！
-
-:3
-
-## 预览
-
-![普通模式下的设置](previews/Settings-normal.jpg)
-![高级效果下的设置](previews/Settings-effects.jpg)
-
-## 测试
-
-[BENCHMARKS](previews/BENCHMARKS.md)
+- 原作者 **Liny**（awaLiny2333）及其上游项目——本仓库的一切基础。
+- 上游性能数据与基准测试由 Liny 在 MateBook Fold 上产生。
