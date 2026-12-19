@@ -97,7 +97,11 @@ struct SettingsAppearance {
       // Backdrop. Thumbnails rather than a list of names: a gradient has to be
       // seen to be chosen, and this used to be reachable only from the developer
       // card, which regular installs never open.
-      UniContentCard({ title: $r('app.string.Settings_category_appearance_background'), icon: $r('sys.symbol.dot_grid_2x2') }) {
+      //
+      // `expanded: true` on purpose: this card is the only place to pick the
+      // backdrop. Leaving it collapsed (the component default for titled cards)
+      // hid the picker behind a title tap, which read as "nothing changed".
+      UniContentCard({ title: $r('app.string.Settings_category_appearance_background'), icon: $r('sys.symbol.dot_grid_2x2'), expanded: true }) {
         Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
           // None
           this.backgroundSwatch($r('app.string.Background_none'), undefined, this.myResource.presetIndex == -1 && !this.myResource.isCustomBackground, () => {
