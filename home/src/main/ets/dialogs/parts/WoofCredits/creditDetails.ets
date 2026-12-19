@@ -20,7 +20,7 @@ export interface CreditDetails {
  * Credit sites.
  */
 export enum CSites {
-  GITHUB = 'https://github.com/awaLiny2333/LinysBrowser_NEXT/issues/%s'
+  GITHUB = 'https://github.com/liutao12138/NyaBrowse/issues/%s'
 }
 
 const c2: Contribution = { id: 2, tags: [CTag.FEAT], desc: 'Horizontal Tabs & Custom UA', site: CSites.GITHUB };

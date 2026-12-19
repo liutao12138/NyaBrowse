@@ -1,4 +1,4 @@
-# Nya Browser
+# NyaBrowse
 
 A HarmonyOS browser — single-page architecture, native feel, on-page video sniffing, running on phone / tablet / 2in1.
 

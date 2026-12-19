@@ -42,7 +42,7 @@ struct SettingsAbout {
             }, 2000);
           }); // Version info
 
-        Text(`Built @ ${BuildProfile.LINYS_BUILD_TIME}`).attributeModifier(new MooTextModifier()).opacity(0.75); // Build time
+        Text(`Built @ ${BuildProfile.NYAB_BUILD_TIME}`).attributeModifier(new MooTextModifier()).opacity(0.75); // Build time
         Text(`${BuildProfile.BUNDLE_NAME}`).attributeModifier(new MooTextModifier()).opacity(0.5); // Bundle name
 
         // Contacts

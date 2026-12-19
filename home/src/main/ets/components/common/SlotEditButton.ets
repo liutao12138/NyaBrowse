@@ -131,7 +131,7 @@ export { SlotEditButton };
 
 /**
  * Available pre-set options for link icons in the menu.
- * Selected based on Liny's personal interests! ┐(￣ヮ￣)┌
+ * Curated set of link-icon presets.
  */
 export const symbolIconOptions: string[] = [
   'link', 'checkmark', 'xmark', 'pawprint', 'lock',

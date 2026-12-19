@@ -1,7 +1,7 @@
 {
   "app": {
     "bundleName": "meow.liny.browser.nya",
-    "vendor": "Linys Workshop of Cats and Catzardry",
+    "vendor": "NyaBrowse",
     "versionCode": 1000033,
     "versionName": "2.2.0",
     "icon": "$media:layered_image",

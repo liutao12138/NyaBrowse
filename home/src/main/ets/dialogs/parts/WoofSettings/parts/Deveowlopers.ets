@@ -19,7 +19,7 @@ struct SettingsDeveowlopers {
   // Information
   @Local versionName: string = "Version Name";
   @Local versionNo: number = 0;
-  @Local buildTime: string = BuildProfile.LINYS_BUILD_TIME;
+  @Local buildTime: string = BuildProfile.NYAB_BUILD_TIME;
   // Local
   timeoutToTurnOff: number | undefined = undefined;
 

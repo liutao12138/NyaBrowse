@@ -9,7 +9,7 @@ export default {
         buildOption: {
           arkOptions: {
             buildProfileFields: {
-              LINYS_BUILD_TIME: (new Date().toString()),
+              NYAB_BUILD_TIME: (new Date().toString()),
             }
           }
         }

@@ -8,7 +8,7 @@
     },
     "arkOptions": {
       "buildProfileFields": {
-        "LINYS_BUILD_TIME": "0"
+        "NYAB_BUILD_TIME": "0"
       }
     }
   },
