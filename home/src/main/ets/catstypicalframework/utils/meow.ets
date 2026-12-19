@@ -31,7 +31,6 @@ export function getRandomEmoticon() {
  * The meowy links.
  */
 export enum MeowLinks {
-  BILI = 'https://space.bilibili.com/678438347',
   GITHUB = 'https://github.com/liutao12138/NyaBrowse',
   UPSTREAM = 'https://github.com/awaLiny2333/LinysBrowser_NEXT'
 }

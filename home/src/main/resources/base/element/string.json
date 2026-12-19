@@ -122,7 +122,7 @@
     },
     {
       "name": "ErrorPrompt_contact",
-      "value": "Nya~ if u think this is a bug or not your fault, please contact Liny to repurrt it or get heowp!"
+      "value": "Think this is a bug, or not your fault at all? Open an issue and let's sort it out!"
     },
     {
       "name": "Settings",
@@ -431,10 +431,6 @@
     {
       "name": "Settings_category_about",
       "value": "About"
-    },
-    {
-      "name": "Settings_category_about_site_bilibili",
-      "value": "Liny's bilibili page  󰃭"
     },
     {
       "name": "Settings_category_about_site_upstream",
@@ -758,67 +754,67 @@
     },
     {
       "name": "Permission_reason_INTERNET",
-      "value": "Let Nya visit the web!"
+      "value": "Let NyaBrowse visit the web!"
     },
     {
       "name": "Permission_reason_DETECT_GESTURES",
-      "value": "Let Nya know what hand you are using and help Nya optimize layout!"
+      "value": "Let NyaBrowse know what hand you are using and help NyaBrowse optimize layout!"
     },
     {
       "name": "Permission_reason_WINDOW_TOPMOST",
-      "value": "Show Nya on top of other things!"
+      "value": "Show NyaBrowse on top of other things!"
     },
     {
       "name": "Permission_reason_CAMERA",
-      "value": "Let web pages in Nya access the camera!"
+      "value": "Let web pages in NyaBrowse access the camera!"
     },
     {
       "name": "Permission_reason_MICROPHONE",
-      "value": "Let web pages in Nya access the microphone!"
+      "value": "Let web pages in NyaBrowse access the microphone!"
     },
     {
       "name": "Permission_reason_ACCELEROMETER",
-      "value": "Let web pages in Nya access the accelerometer!"
+      "value": "Let web pages in NyaBrowse access the accelerometer!"
     },
     {
       "name": "Permission_reason_GYROSCOPE",
-      "value": "Let web pages in Nya access the gyroscope!"
+      "value": "Let web pages in NyaBrowse access the gyroscope!"
     },
     {
       "name": "Permission_reason_SHORT_TERM_WRITE_IMAGEVIDEO",
-      "value": "Let web pages in Nya save files!"
+      "value": "Let web pages in NyaBrowse save files!"
     },
     {
       "name": "Permission_reason_ACCESS_FIDO2_ONLINEAUTH",
-      "value": "Let web pages in Nya utilize the FIDO2 online authentication!"
+      "value": "Let web pages in NyaBrowse utilize the FIDO2 online authentication!"
     },
     {
       "name": "Permission_reason_ACCESS_CERT_MANAGER",
-      "value": "Let web pages in Nya access the device certificate manager and pass online authentications!"
+      "value": "Let web pages in NyaBrowse access the device certificate manager and pass online authentications!"
     },
     {
       "name": "Permission_reason_READ_PASTEBOARD",
-      "value": "Let web pages in Nya read the pasteboard!"
+      "value": "Let web pages in NyaBrowse read the pasteboard!"
     },
     {
       "name": "Permission_reason_LOCATION",
-      "value": "Let web pages in Nya access your precise location!"
+      "value": "Let web pages in NyaBrowse access your precise location!"
     },
     {
       "name": "Permission_reason_APPROXIMATELY_LOCATION",
-      "value": "Let web pages in Nya access your approximate location!"
+      "value": "Let web pages in NyaBrowse access your approximate location!"
     },
     {
       "name": "Permission_reason_LOCK_WINDOW_CURSOR",
-      "value": "Let web pages in Nya lock the window cursor!"
+      "value": "Let web pages in NyaBrowse lock the window cursor!"
     },
     {
       "name": "Permission_reason_PRINT",
-      "value": "Let web pages in Nya use the printers!"
+      "value": "Let web pages in NyaBrowse use the printers!"
     },
     {
       "name": "Permission_reason_KEEP_BACKGROUND_RUNNING",
-      "value": "Keep Nya running in the background to download / process files!"
+      "value": "Keep NyaBrowse running in the background to download / process files!"
     }
   ]
 }

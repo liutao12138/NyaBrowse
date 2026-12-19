@@ -47,13 +47,6 @@ struct SettingsAbout {
 
         // Contacts
         MooCapsuleButton({
-          text: $r('app.string.Settings_category_about_site_bilibili'),
-          clickAction: () => {
-            this.myUi.openUrlAuto(MeowLinks.BILI);
-            this.myUi.myDialog.closeAll();
-          }
-        });
-        MooCapsuleButton({
           text: $r('app.string.Settings_category_about_site_github'),
           clickAction: () => {
             this.myUi.openUrlAuto(MeowLinks.GITHUB);

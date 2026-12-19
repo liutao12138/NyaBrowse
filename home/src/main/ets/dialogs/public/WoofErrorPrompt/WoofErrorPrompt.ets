@@ -76,13 +76,6 @@ struct WoofPrompt {
             UniContentCard({ roundedRadius: this.myDefaultRadius }) {
               Text($r('app.string.ErrorPrompt_contact')).attributeModifier(new MooTextModifier()).padding({ bottom: standardSpacing * 0.5 }).width('100%');
               MooCapsuleButton({
-                text: $r('app.string.Settings_category_about_site_bilibili'),
-                clickAction: () => {
-                  this.myUi.openUrlAuto(MeowLinks.BILI);
-                  this.myUi.myDialog.closeAll();
-                }
-              });
-              MooCapsuleButton({
                 text: $r('app.string.Settings_category_about_site_github'),
                 clickAction: () => {
                   this.myUi.openUrlAuto(MeowLinks.GITHUB);
