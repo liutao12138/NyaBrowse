@@ -13,6 +13,7 @@ import lazy { getCreateMyApp } from "../../../system/windows/scripts/helpers";
 import lazy { getAllWindowIds } from "../../../system/windows/scripts/multiwindows";
 import { applyAdBlockerExceptions } from "../scripts/adBlocker";
 import { applyThirdPartyCookies } from "../scripts/cookies";
+import { countIncognitoTabs, enterIncognitoCookies, scrubIncognitoTraces } from "../scripts/incognito";
 import lazy { redirectGuardClear } from "../scripts/redirectGuard";
 import lazy { applyUserAgentFromSettings } from "../scripts/userAgents";
 import { meowTabInfo } from "./meowTabInfo";
@@ -31,6 +32,12 @@ export class meowTabsBunch {
   static initialized: boolean = false;
   @Trace tabs: meowTabInfo[] = [];
   @Trace currentTab: meowTabInfo | undefined = undefined;
+  /**
+   * Whether the most recently closed / active tab was a private one.
+   * Lets a new tab keep the user's browsing mode after they closed their last
+   * private tab and then typed a URL. Reset as soon as a normal tab is created.
+   */
+  lastSeenIncognito: boolean = false;
   // Promise lock
   private static initPromise: Promise<void> | undefined = undefined;
 
@@ -274,7 +281,13 @@ export class meowTabsBunch {
    */
   private async ensureTheresOneTab(overwriteUrl?: string) {
     if (this.tabs.length == 0) {
-      await this.newTabWrapped(overwriteUrl);
+      // The last tab was private, so the user is still browsing privately:
+      // typing a URL must not silently resurrect a normal, recording tab.
+      if (this.lastSeenIncognito) {
+        await this.newIncognitoTabWrapped(overwriteUrl);
+      } else {
+        await this.newTabWrapped(overwriteUrl);
+      }
       this.switchTo(0);
       return true;
     }
@@ -328,11 +341,7 @@ export class meowTabsBunch {
       await meowTabsBunch.init();
     }
     const newTab = this.newTabBare(overwriteUrl, undefined, false, true);
-    try {
-      webview.WebCookieManager.putAcceptThirdPartyCookieEnabled(false);
-    } catch (e) {
-      meow(`newIncognitoTabWrapped: disable 3rd-party cookies failed: ${e}`, 'meowTabsBunch][newIncognitoTabWrapped', meowLevel.ERROR);
-    }
+    enterIncognitoCookies();
     return newTab;
   }
 
@@ -346,6 +355,7 @@ export class meowTabsBunch {
    */
   newTabBare(overwriteUrl?: string, controller?: WebviewController, delaySwitch: boolean = false, incognito: boolean = false) {
     const newTab = new meowTabInfo(this.myUi, undefined, incognito);
+    this.lastSeenIncognito = incognito; // Whatever mode we just settled on.
     newTab.controller = controller || new webview.WebviewController();
     if (overwriteUrl) {
       newTab.url = overwriteUrl;
@@ -389,9 +399,19 @@ export class meowTabsBunch {
 
     this.tabs.splice(idx, 1);
 
-    // If no incognito tab is left, restore the global third-party cookie policy.
-    if (closedTab?.isIncognito && !this.tabs.some(tab => tab.isIncognito)) {
-      applyThirdPartyCookies();
+    // Remember the mode of the tab the user just left, so a later "new tab"
+    // keeps browsing privately instead of silently recording history again.
+    if (closedTab?.isIncognito) {
+      this.lastSeenIncognito = true;
+    }
+
+    // If no incognito tab is left ANYWHERE in the app, wipe the session traces
+    // (session cookies + HTML5 storage) and restore the cookie policy.
+    // Note: this used to only look at `this.tabs`, so a private tab in another
+    // window would have made the last one "not the last one" and the traces
+    // leaked. Counting app-wide fixes that.
+    if (closedTab?.isIncognito && countIncognitoTabs() == 0) {
+      scrubIncognitoTraces();
     }
 
     // Delete web state

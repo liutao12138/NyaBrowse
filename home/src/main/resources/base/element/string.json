@@ -609,6 +609,62 @@
       "value": "Full  󰊮"
     },
     {
+      "name": "History_clearAll",
+      "value": "Clear all  󰃒"
+    },
+    {
+      "name": "History_clearAll_hint",
+      "value": "Remove every recorded page. This cannot be undone."
+    },
+    {
+      "name": "History_today",
+      "value": "Today"
+    },
+    {
+      "name": "History_yesterday",
+      "value": "Yesterday"
+    },
+    {
+      "name": "History_justNow",
+      "value": "Just now"
+    },
+    {
+      "name": "History_minAgo",
+      "value": "%d min ago"
+    },
+    {
+      "name": "History_allMonths",
+      "value": "All time"
+    },
+    {
+      "name": "History_weekday_0",
+      "value": "Sun"
+    },
+    {
+      "name": "History_weekday_1",
+      "value": "Mon"
+    },
+    {
+      "name": "History_weekday_2",
+      "value": "Tue"
+    },
+    {
+      "name": "History_weekday_3",
+      "value": "Wed"
+    },
+    {
+      "name": "History_weekday_4",
+      "value": "Thu"
+    },
+    {
+      "name": "History_weekday_5",
+      "value": "Fri"
+    },
+    {
+      "name": "History_weekday_6",
+      "value": "Sat"
+    },
+    {
       "name": "Cookies",
       "value": "Cookies"
     },

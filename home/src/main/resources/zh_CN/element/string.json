@@ -585,6 +585,62 @@
       "value": "细搜  󰊮"
     },
     {
+      "name": "History_clearAll",
+      "value": "全部清空  󰃒"
+    },
+    {
+      "name": "History_clearAll_hint",
+      "value": "删除所有浏览记录，不可撤销。"
+    },
+    {
+      "name": "History_today",
+      "value": "今天"
+    },
+    {
+      "name": "History_yesterday",
+      "value": "昨天"
+    },
+    {
+      "name": "History_justNow",
+      "value": "刚刚"
+    },
+    {
+      "name": "History_minAgo",
+      "value": "%d 分钟前"
+    },
+    {
+      "name": "History_allMonths",
+      "value": "全部时间"
+    },
+    {
+      "name": "History_weekday_0",
+      "value": "周日"
+    },
+    {
+      "name": "History_weekday_1",
+      "value": "周一"
+    },
+    {
+      "name": "History_weekday_2",
+      "value": "周二"
+    },
+    {
+      "name": "History_weekday_3",
+      "value": "周三"
+    },
+    {
+      "name": "History_weekday_4",
+      "value": "周四"
+    },
+    {
+      "name": "History_weekday_5",
+      "value": "周五"
+    },
+    {
+      "name": "History_weekday_6",
+      "value": "周六"
+    },
+    {
       "name": "Cookies",
       "value": "曲奇饼干（Cookies）"
     },

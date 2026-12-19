@@ -20,6 +20,7 @@ import lazy { globalMessage, meowAppMessageType } from "../../../system/windows/
 import lazy { meowHistorian } from "../../../userdata/history/classes/meowHistorian";
 import lazy { meowHistoryEntry } from "../../../userdata/history/classes/meowHistoryEntry";
 import lazy { getMyDawn } from "../../downloads/scripts/helper";
+import lazy { enterIncognitoCookies } from "../scripts/incognito";
 import lazy { disableImages, disableJS, forceDark, viewableSchemes } from "../scripts/helpers";
 import lazy { getCurrentAppUserAgent, intelligentTrackingPrevention, recordNewHistoryFromSettings, useAdBlock, userAgent4Slim, userAgent4SlimEnabled, userAgentRuleList, userHomeUrl, userNewTabUrl } from "../settings";
 import lazy { injectAntiHijackScript, installAntiHijackBridge, logOwnScripts } from "../scripts/antiHijack";
@@ -1369,7 +1370,13 @@ export class meowTabInfo {
 
   requestNewTab(url: string, controller: WebviewController, delaySwitch: boolean = false) {
     animateToImmediately(defaultAnimation(), () => {
-      this.myUi.myTabs.newTabBare(url, controller, delaySwitch);
+      // A window opened from a private tab is private too, otherwise the
+      // popup would silently start recording history and web states.
+      const incognito = this.isIncognito;
+      this.myUi.myTabs.newTabBare(url, controller, delaySwitch, incognito);
+      if (incognito) {
+        enterIncognitoCookies();
+      }
     });
   }
 

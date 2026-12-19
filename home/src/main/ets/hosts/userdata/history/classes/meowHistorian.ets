@@ -223,6 +223,52 @@ export class meowHistorian {
     }
   }
 
+  /**
+   * Empties the whole history: deletes every chunk file together with its index
+   * files, drops the in-memory chunks and rewinds `lastUpdate`.
+   *
+   * Cheaper than deleteHistory(all timestamps): it never parses the chunks, it
+   * just removes the files. After this the Historian is ready to accept new
+   * entries again — `lastUpdate` goes back to 0 so nothing gets rejected as
+   * "older than the last entry".
+   * @returns true if the storage was cleared (or was already empty).
+   */
+  async clearAll(): Promise<boolean> {
+    if (!this.tryLock()) {
+      meow(`Busy. Rejected clearAll.`, 'meowHistorian][clearAll', meowLevel.WARN);
+      return false;
+    }
+    try {
+      const startTime = Date.now();
+      const removed = this.chunks.length;
+
+      // 1. Delete the chunk files and their index / data files.
+      await clearDirectory(this.chunkBasePath);
+      await clearDirectory(this.indexBasePath);
+
+      // 2. Drop the in-memory state.
+      this.chunks = [];
+      this.lastUpdate = 0;
+
+      meow(`Cleared ALL history: ${removed} chunk(s) removed (${Date.now() - startTime} ms)`, 'meowHistorian][clearAll', meowLevel.WARN);
+      return true;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /**
+   * The number of entries recorded in every loaded chunk.
+   * 0 when nothing is loaded yet — cheap to call, does not touch the disk.
+   */
+  countAll(): number {
+    let n = 0;
+    for (const chunk of this.chunks) {
+      n += chunk.getSize();
+    }
+    return n;
+  }
+
   // Accessors
 
   getChunk(index: number) {

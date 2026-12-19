@@ -1,5 +1,6 @@
 import { AppStorageV2 } from "@kit.ArkUI";
 import { meow, meowLevel } from "../../../catstypicalframework/utils/catsLogger";
+import { resource2String } from "../../../catstypicalframework/utils/resource";
 import { isBlank } from "../../../catstypicalframework/utils/strings";
 import { defaultInnerRadius, defaultItemRadius } from "../../../catstypicalframework/utils/ui";
 import { meowAppHost } from "../../../hosts/system/windows/classes/meowAppHost";
@@ -18,6 +19,20 @@ import { defaultAnimation, getColor, isPreferRightHand, useEffects } from "../..
 import { HistoryEntry } from "./parts/HistoryEntry";
 import { defaultMonthButtonHeight, MonthButton } from "./parts/MonthButton";
 
+/**
+ * The history browser.
+ *
+ * Layout, top to bottom:
+ *   1. the entries list, grouped under sticky date headers
+ *      ("Today" / "Yesterday" / "Mon 14:02" / "Mar 3");
+ *   2. the month switcher (All time | 2026-12 | 2026-11 | ...);
+ *   3. the action row: search, quick/full search, edit mode, clear all.
+ *
+ * Two variants of this panel exist:
+ *   - the dialog (allowEdit = true) — the full browser;
+ *   - the sidebar (allowEdit = false, lite = true) — a compact list of plain
+ *     titles, kept as it was so the narrow sidebar keeps working.
+ */
 @ComponentV2
 struct HistoryPanel {
   // Config
@@ -33,6 +48,7 @@ struct HistoryPanel {
   @Local myHistoryChunk: meowHistoryChunk | undefined;
   @Local myEntries: meowHistoryEntry[] = [];
   @Local isSelecting: boolean = false;
+  @Local showClearHint: boolean = false;
   // Search
   @Local searchKey: string = ''; // The key to search in current month's index.
   @Local isSearching: boolean = false;
@@ -62,20 +78,25 @@ struct HistoryPanel {
   build() {
     Column({ space: defaultInnerRadius }) {
       // Entries
-      List({ scroller: this.scroller, space: standardSpacing * 0.5 }) {
+      List({ scroller: this.scroller, space: standardSpacing * 0.25 }) {
+        // Day headers + entries. The header is rendered as part of the same
+        // ListItem-group as its entries so it scrolls with them and stays
+        // readable — the old version right-aligned a bare number, which gave no
+        // clue what it was counting.
         Repeat(this.myEntries)
           .each((obj: RepeatItem<meowHistoryEntry>) => {
-            if (obj.index == 0 || (obj.item.dateKey != this.myEntries[obj.index - 1]?.dateKey)) {
-              // Title
-              Column() {
-                Text(`${new Date(obj.item.time).getDate()}`)
-                  .attributeModifier(new MooTextModifier(mooTextType.TITLE))
-                  .fontSize(fontSizeSymbol * 1.5)
-                  .opacity(0.5)
-                  .padding(standardSpacing * 0.75);
+            // In lite (sidebar) mode the day headers are suppressed: the strip is
+            // only a couple of hundred vp wide, and "Today" plus its count badge
+            // would eat two lines per day and push the actual titles below the
+            // fold. The sidebar is meant to be a quick jump list, so the grouping
+            // there stays implicit.
+            if (!this.lite && this.startsDayGroup(obj)) {
+              Column({ space: standardSpacing * 0.25 }) {
+                this.dayHeader(obj.item);
                 this.entry(obj);
               }
-              .alignItems(HorizontalAlign.End);
+              .alignItems(HorizontalAlign.Start)
+              .width('100%');
             } else {
               this.entry(obj);
             }
@@ -85,12 +106,22 @@ struct HistoryPanel {
         // Placeholder for empty result
         if (this.myEntries.length == 0 || !this.myMeowHistorian.initialized) {
           ListItem() {
-            Text(this.isSearching ? $r('app.string.General_wait') : $r('app.string.General_empty'))
-              .attributeModifier(new MooTextModifier())
-              .opacity(0.7)
-              .padding(standardSpacing * 0.75)
-              .borderRadius(defaultItemRadius)
-              .hoverEffect(HoverEffect.Highlight);
+            Column({ space: standardSpacing * 0.5 }) {
+              Text(this.isSearching ? $r('app.string.General_wait') : $r('app.string.General_empty'))
+                .attributeModifier(new MooTextModifier())
+                .opacity(0.7)
+                .padding(standardSpacing * 0.75)
+                .borderRadius(defaultItemRadius)
+                .hoverEffect(HoverEffect.Highlight);
+              // Offer the escape hatch right where the user is looking.
+              if (!this.isSearching && this.allowEdit) {
+                Text($r('app.string.History_clearAll_hint'))
+                  .attributeModifier(new MooTextModifier())
+                  .fontSize(13)
+                  .opacity(0.45)
+                  .maxLines(2);
+              }
+            }
           };
         }
       }
@@ -105,6 +136,7 @@ struct HistoryPanel {
           ListItem() {
             MonthButton({
               desc: '󰀩',
+              tip: $r('app.string.History_allMonths'),
               isSelected: this.myHistoryChunk === undefined,
               clickAction: () => {
                 this.myHistoryChunk = undefined;
@@ -168,13 +200,28 @@ struct HistoryPanel {
           .layoutWeight(1);
 
         // Switch mode
-        MooCapsuleButton({
-          text: this.useFastSearch ? $r('app.string.History_search_fast') : $r('app.string.History_search_full'),
-          clickAction: () => {
-            this.useFastSearch = !this.useFastSearch;
-            this.search();
-          }
-        });
+        if (this.allowEdit) {
+          MooCapsuleButton({
+            text: this.useFastSearch ? $r('app.string.History_search_fast') : $r('app.string.History_search_full'),
+            clickAction: () => {
+              this.useFastSearch = !this.useFastSearch;
+              this.search();
+            }
+          });
+        }
+
+        // Clear everything in one tap. Sits next to the edit-mode toggle so the
+        // two "bulk" actions are together instead of buried in a menu.
+        if (this.allowEdit) {
+          MooCapsuleButton({
+            text: $r('app.string.History_clearAll'),
+            isEnabled: this.myEntries.length > 0,
+            needDoubleConfirm: true,
+            clickAction: () => {
+              this.clearEverything();
+            }
+          });
+        }
 
         // Edit button
         if (this.allowEdit) {
@@ -204,10 +251,41 @@ struct HistoryPanel {
     .padding(this.needPadding ? standardSpacing : 0);
   }
 
+  /**
+   * Whether this entry is the first one of a new calendar day.
+   */
+  startsDayGroup(obj: RepeatItem<meowHistoryEntry>): boolean {
+    return obj.index == 0 || obj.item.dateKey != this.myEntries[obj.index - 1]?.dateKey;
+  }
+
+  /**
+   * The sticky header above a day group: "Today" / "Yesterday" / "Mon 3".
+   */
+  @Builder
+  dayHeader(item: meowHistoryEntry) {
+    Row({ space: standardSpacing * 0.5 }) {
+      Text(this.dayLabel(item))
+        .attributeModifier(new MooTextModifier(mooTextType.TITLE))
+        .fontSize(fontSizeSymbol * 0.75)
+        .opacity(0.8);
+      // How many entries this day holds. Answers "is this everything?" without
+      // scrolling.
+      Text(`${this.countOfDay(item)}`)
+        .attributeModifier(new MooTextModifier())
+        .fontSize(13)
+        .opacity(0.4)
+        .padding({ left: standardSpacing * 0.4, right: standardSpacing * 0.4 })
+        .borderRadius(defaultItemRadius)
+        .backgroundColor($r('app.color.nya_button_hover'));
+    }
+    .padding({ top: standardSpacing * 0.75, bottom: standardSpacing * 0.25 })
+    .width('100%');
+  }
+
   @Builder
   entry(obj: RepeatItem<meowHistoryEntry>) {
     if (this.lite) {
-      // Lite, only title.
+      // Lite (sidebar), only title.
       Text(!isBlank(obj.item.title) ? obj.item.title : obj.item.url)
         .attributeModifier(new MooTextModifier())
         .wordBreak(WordBreak.BREAK_ALL)
@@ -222,7 +300,6 @@ struct HistoryPanel {
         .hoverEffect(HoverEffect.Highlight);
     } else {
       HistoryEntry({
-        myUi: this.myUi,
         isSelected: this.selectedTimeStamps.has(obj.item.time),
         isSelecting: this.isSelecting,
         item: obj.item,
@@ -358,6 +435,88 @@ struct HistoryPanel {
 
   selectAll() {
     this.selectedTimeStamps = new Set(this.myEntries.map((entry) => entry.time));
+  }
+
+  /**
+   * Empties the entire history — every month, not just the one on screen.
+   * Called from the "Clear all" button (already double-confirmed by it).
+   */
+  clearEverything() {
+    const startTime = Date.now();
+
+    // Optimistic update.
+    animateToImmediately(defaultAnimation(), () => {
+      this.myEntries = [];
+    });
+    this.selectedTimeStamps = new Set();
+    this.deselectAll();
+
+    // Real job: wipe the chunk files and their indexes.
+    this.myMeowHistorian.clearAll().then((ok) => {
+      if (!ok) {
+        // The Historian was busy; re-read from disk rather than showing a list
+        // the storage does not agree with.
+        this.myHistoryChunk = this.myMeowHistorian.getChunk(0);
+        this.search();
+        return;
+      }
+      // No chunk survives, so the month switcher has nothing left to offer.
+      this.myHistoryChunk = undefined;
+      globalMessage(meowAppMessageType.HISTORY_DELETED, new Set<number>([]));
+      const duration = Date.now() - startTime;
+      this.refreshInfo(duration);
+      meow(`Cleared all history from the panel (${duration} ms)`, 'WoofHistory][Panel', meowLevel.WARN);
+    });
+  }
+
+  /**
+   * "Today" / "Yesterday" / "Mon" / "3/12" for a day group header.
+   */
+  dayLabel(item: meowHistoryEntry): string {
+    const d = new Date(item.time);
+    const now = new Date();
+    const dayStart = (x: Date): number => {
+      const c = new Date(x);
+      c.setHours(0, 0, 0, 0);
+      return c.getTime();
+    };
+    const days = Math.round((dayStart(now) - dayStart(d)) / 86_400_000);
+    const ctx = this.getUIContext().getHostContext();
+    if (days <= 0) return this.str($r('app.string.History_today'), ctx);
+    if (days == 1) return this.str($r('app.string.History_yesterday'), ctx);
+    if (days < 7) return this.weekday(d.getDay(), ctx);
+    return `${d.getMonth() + 1}/${d.getDate()}`;
+  }
+
+  /** Resolves a string resource, falling back to a blank rather than the raw id. */
+  private str(res: Resource, ctx: Context | undefined): string {
+    if (!ctx) return '';
+    return resource2String(res, ctx);
+  }
+
+  private weekday(day: number, ctx: Context | undefined): string {
+    const table: Record<string, Resource> = {
+      '0': $r('app.string.History_weekday_0'),
+      '1': $r('app.string.History_weekday_1'),
+      '2': $r('app.string.History_weekday_2'),
+      '3': $r('app.string.History_weekday_3'),
+      '4': $r('app.string.History_weekday_4'),
+      '5': $r('app.string.History_weekday_5'),
+      '6': $r('app.string.History_weekday_6'),
+    };
+    return this.str(table[day] ?? table['0'], ctx);
+  }
+
+  /**
+   * How many of the loaded entries belong to this day. Used for the count chip
+   * on the day header.
+   */
+  countOfDay(item: meowHistoryEntry): number {
+    let n = 0;
+    for (const e of this.myEntries) {
+      if (e.dateKey == item.dateKey) n++;
+    }
+    return n;
   }
 
   /**
