@@ -10,7 +10,7 @@
     },
     {
       "name": "EntryAbility_label",
-      "value": "Nya"
+      "value": "NyaBrowse"
     },
     {
       "name": "General_new",
@@ -437,12 +437,12 @@
       "value": "Liny's bilibili page  󰃭"
     },
     {
-      "name": "Settings_category_about_site_github",
-      "value": "Github repo  󰇶"
+      "name": "Settings_category_about_site_upstream",
+      "value": "Upstream repo  󰇶"
     },
     {
-      "name": "Settings_category_about_site_gitee",
-      "value": "Gitee repo  󰮰"
+      "name": "Settings_category_about_site_github",
+      "value": "Github repo  󰇶"
     },
     {
       "name": "Settings_category_about_thank",
@@ -530,7 +530,7 @@
     },
     {
       "name": "NewTab_welcome",
-      "value": "Nya Browser"
+      "value": "NyaBrowse"
     },
     {
       "name": "NewTab_welcomeSub",

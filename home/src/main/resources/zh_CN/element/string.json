@@ -10,7 +10,7 @@
     },
     {
       "name": "EntryAbility_label",
-      "value": "喵览"
+      "value": "NyaBrowse"
     },
     {
       "name": "General_new",
@@ -441,8 +441,8 @@
       "value": "Github 仓库  󰇶"
     },
     {
-      "name": "Settings_category_about_site_gitee",
-      "value": "Gitee 仓库  󰮰"
+      "name": "Settings_category_about_site_upstream",
+      "value": "上游仓库  󰇶"
     },
     {
       "name": "Settings_category_about_thank",

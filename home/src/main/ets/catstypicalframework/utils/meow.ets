@@ -32,6 +32,6 @@ export function getRandomEmoticon() {
  */
 export enum MeowLinks {
   BILI = 'https://space.bilibili.com/678438347',
-  GITHUB = 'https://github.com/awaLiny2333/LinysBrowser_NEXT',
-  GITEE = 'https://gitee.com/awa_Liny/LinysBrowser_NEXT'
+  GITHUB = 'https://github.com/liutao12138/NyaBrowse',
+  UPSTREAM = 'https://github.com/awaLiny2333/LinysBrowser_NEXT'
 }

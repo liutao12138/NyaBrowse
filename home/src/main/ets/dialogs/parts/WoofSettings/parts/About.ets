@@ -61,9 +61,9 @@ struct SettingsAbout {
           }
         });
         MooCapsuleButton({
-          text: $r('app.string.Settings_category_about_site_gitee'),
+          text: $r('app.string.Settings_category_about_site_upstream'),
           clickAction: () => {
-            this.myUi.openUrlAuto(MeowLinks.GITEE);
+            this.myUi.openUrlAuto(MeowLinks.UPSTREAM);
             this.myUi.myDialog.closeAll();
           }
         });
