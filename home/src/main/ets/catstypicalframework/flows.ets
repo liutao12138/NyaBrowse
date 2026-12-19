@@ -118,7 +118,7 @@ export function earlyOnCreate(context: Context, launchWant: Want) {
     AppStorageV2.connect(meowBookmarkStash, () => new meowBookmarkStash(`${filesDir}/html_bookmarks.html`))!;
     AppStorageV2.connect(meowHistorian, () => new meowHistorian(`${filesDir}`))!;
     AppStorageV2.connect(meowKeyboardMan, () => new meowKeyboardMan())!;
-    AppStorageV2.connect(meowManagedSettings, () => new meowManagedSettings(`${filesDir}/settings.json.browsercatsettings.txt`))!;
+    AppStorageV2.connect(meowManagedSettings, () => new meowManagedSettings(`${filesDir}/settings.json.nyabrowsesettings.txt`))!;
     AppStorageV2.connect(meowBoardHolder, () => new meowBoardHolder());
     AppStorageV2.connect(meowDawnloada, () => new meowDawnloada());
     const myResources = AppStorageV2.connect(meowResources, () => new meowResources(`${filesDir}/homepage_background_arrayBuffer`))!;
@@ -162,7 +162,7 @@ export async function earlyOnWindowStageCreate(context: Context) {
 
   // Ensure directory
   await Promise.all([
-    getMySettings().initFrom(`${filesDir}/settings.json.browsercatsettings.txt`), // This can ONLY be initialized here as it requires async - await processing.
+    getMySettings().initFrom(`${filesDir}/settings.json.nyabrowsesettings.txt`), // This can ONLY be initialized here as it requires async - await processing.
     ensureDirectoryExist(`${filesDir}/easylist`), // Ad blocker rules
     ensureDirectoryExist(`${filesDir}/faultlogs`), // fault logs
     ensureDirectoryExist(`${filesDir}/history`), // History chunk files

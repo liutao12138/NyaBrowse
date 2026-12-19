@@ -20,7 +20,7 @@ export enum importResult {
 const filesToImport = [
   'homepage_background_arrayBuffer',
   'html_bookmarks.html',
-  'settings.json.browsercatsettings.txt'
+  'settings.json.nyabrowsesettings.txt'
 ];
 
 const dirsToImport = [
@@ -45,7 +45,7 @@ export interface importEverythingResult {
  */
 export async function exportSettings() {
   const jsonContents = getMySettings().toString();
-  await fileDocumentPickSave(`settings.json.${BuildProfile.VERSION_NAME}.browsercatsettings`, jsonContents);
+  await fileDocumentPickSave(`settings.json.${BuildProfile.VERSION_NAME}.nyabrowsesettings`, jsonContents);
 }
 
 /**
@@ -54,7 +54,7 @@ export async function exportSettings() {
  */
 export async function importSettings(): Promise<meowManagedSettingsInitResult> {
   const mySettings = getMySettings();
-  const result = await fileDocumentPick2Path(['browsercatsettings'], 1);
+  const result = await fileDocumentPick2Path(['nyabrowsesettings'], 1);
   if (result.succeed) {
     const path = result.sourcePaths![0];
     const r = await mySettings.initFrom(path);
@@ -77,7 +77,7 @@ export async function importSettings(): Promise<meowManagedSettingsInitResult> {
 export async function exportEverything(context: Context): Promise<boolean> {
   const filesDir = context.filesDir;
   const tempDir = context.tempDir;
-  const fileName = `profile.zip.${BuildProfile.VERSION_NAME}.browsercatprofile`;
+  const fileName = `profile.zip.${BuildProfile.VERSION_NAME}.nyabrowseprofile`;
   const zipPath: string = `${tempDir}/${fileName}.zip`;
 
   // Zip everything in sandbox to tempdir.
@@ -107,7 +107,7 @@ export async function exportEverything(context: Context): Promise<boolean> {
  * @returns The result.
  */
 export async function importEverything(context: Context): Promise<importEverythingResult> {
-  const result = await fileDocumentPick2Path(['browsercatprofile'], 1);
+  const result = await fileDocumentPick2Path(['nyabrowseprofile'], 1);
   if (!result.succeed) {
     return { result: importResult.PICK_FAIL, importedFiles: [], importedDirs: [], failedFiles: [], failedDirs: [] };
   }

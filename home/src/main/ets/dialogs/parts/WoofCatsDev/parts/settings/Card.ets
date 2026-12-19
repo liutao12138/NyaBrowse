@@ -26,7 +26,7 @@ struct SettingsDevCard {
       Flex(meowFlexOptions) {
         Button('(Re) Load from Disk')
           .onClick(() => {
-            this.mySettings?.initFrom(`${this.context.filesDir}/settings.json.browsercatsettings.txt`);
+            this.mySettings?.initFrom(`${this.context.filesDir}/settings.json.nyabrowsesettings.txt`);
           });
         Button('Save Instantly')
           .onClick(() => {

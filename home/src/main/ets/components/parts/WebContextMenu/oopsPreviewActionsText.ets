@@ -40,7 +40,7 @@ export struct oopsPreviewActionsText {
             try {
               jumpExternalUri(link);
             } catch (e) {
-              console.error(`[linysPreviewTextActions] Search ${link} in dictionary openlink failed: ${e}`);
+              console.error(`[NyaBrowsePreviewTextActions] Search ${link} in dictionary openlink failed: ${e}`);
             }
             this.requestCloseMenu();
           }
