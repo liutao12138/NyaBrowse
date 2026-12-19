@@ -73,24 +73,12 @@
       "value": "Block listed  󰖿"
     },
     {
-      "name": "General_expand",
-      "value": "Expand  󰃛"
-    },
-    {
-      "name": "General_collapse",
-      "value": "Collapse  󰃘"
-    },
-    {
       "name": "General_next",
       "value": "Next  󰃛"
     },
     {
       "name": "General_last",
       "value": "Last  󰃘"
-    },
-    {
-      "name": "General_export",
-      "value": "Export  󰃕"
     },
     {
       "name": "General_copyLink",
@@ -177,14 +165,6 @@
       "value": "User-agents"
     },
     {
-      "name": "Settings_category_general_surf_userAgent_domain_rules",
-      "value": "Domain user-agent rules"
-    },
-    {
-      "name": "Settings_category_general_surf_userAgent_non_widemode",
-      "value": "Specific UA for slim windows / phones"
-    },
-    {
       "name": "Settings_category_general_surf_searchEngine",
       "value": "Search engines"
     },
@@ -197,128 +177,32 @@
       "value": "Home URL"
     },
     {
-      "name": "Settings_category_general_homepage",
-      "value": "Cat's Homepage"
-    },
-    {
-      "name": "Settings_category_general_homepage_customize",
-      "value": "Customize  󰦜"
-    },
-    {
       "name": "Settings_category_experience",
       "value": "Experience"
-    },
-    {
-      "name": "Settings_category_experience_contextMenu",
-      "value": "Context Menu"
-    },
-    {
-      "name": "Settings_category_experience_contextMenu_enable",
-      "value": "Enable context menu"
-    },
-    {
-      "name": "Settings_category_experience_contextMenu_trimTexts",
-      "value": "Trim / strip texts"
-    },
-    {
-      "name": "Settings_category_experience_contextMenu_imagePreview",
-      "value": "Image preview"
-    },
-    {
-      "name": "Settings_category_experience_contextMenu_imageWidth",
-      "value": "Image width"
-    },
-    {
-      "name": "Settings_category_experience_contextMenu_webPreview",
-      "value": "Web preview"
-    },
-    {
-      "name": "Settings_category_experience_contextMenu_webPreviewHeight",
-      "value": "Web height"
     },
     {
       "name": "Settings_category_experience_downloads",
       "value": "Downloads"
     },
     {
-      "name": "Settings_category_experience_downloads_directSave",
-      "value": "Save to 󰃅 Downloads"
-    },
-    {
       "name": "Settings_category_experience_downloads_openOnFinish",
       "value": "View on finish"
-    },
-    {
-      "name": "Settings_category_experience_continuation",
-      "value": "Continuation"
-    },
-    {
-      "name": "Settings_category_experience_continuation_closeApp",
-      "value": "Close app after continuation"
-    },
-    {
-      "name": "Settings_category_experience_continuation_closeTab",
-      "value": "Close tab after continuation"
-    },
-    {
-      "name": "Settings_category_experience_suggestions",
-      "value": "Suggestions"
-    },
-    {
-      "name": "Settings_category_experience_suggestions_maxBookmark",
-      "value": "Max bookmarks suggestions"
-    },
-    {
-      "name": "Settings_category_experience_suggestions_maxHistory",
-      "value": "Max history suggestions"
     },
     {
       "name": "Settings_category_experience_advanced",
       "value": "Advanced"
     },
     {
-      "name": "Settings_category_experience_advanced_adblocker",
-      "value": "Ad blocker"
-    },
-    {
       "name": "Settings_category_experience_advanced_adblocker_manage",
       "value": "Manage ad blocker  󰯊"
-    },
-    {
-      "name": "Settings_category_experience_advanced_adblocker_rules",
-      "value": "Manage block rules  󰖿"
-    },
-    {
-      "name": "Settings_category_experience_advanced_webImages",
-      "value": "Web images manager"
     },
     {
       "name": "Settings_category_experience_advanced_webImages_manage",
       "value": "Manage web images  󰢪"
     },
     {
-      "name": "Settings_category_experience_advanced_Js",
-      "value": "JavaScript manager"
-    },
-    {
-      "name": "Settings_category_experience_zoom_control_access",
-      "value": "Allow web zoom"
-    },
-    {
       "name": "Settings_category_experience_advanced_Js_manage",
       "value": "Manage JavaScript  󰄪"
-    },
-    {
-      "name": "Settings_advanced_resourceMonitor",
-      "value": "Resource monitor"
-    },
-    {
-      "name": "Settings_advanced_windowAlias",
-      "value": "Window alias"
-    },
-    {
-      "name": "Settings_advanced_windowAlias_save",
-      "value": "Save  󰄪"
     },
     {
       "name": "Settings_category_accessibility",
@@ -331,26 +215,6 @@
     {
       "name": "Settings_category_accessibility_webKeys",
       "value": "Key shortcuts backward in web"
-    },
-    {
-      "name": "Settings_category_accessibility_singleHand",
-      "value": "Single hand use"
-    },
-    {
-      "name": "Settings_category_accessibility_singleHand_reverseSideMenus",
-      "value": "Reverse side menus 󰎥 / 󰎩"
-    },
-    {
-      "name": "Settings_category_accessibility_singleHand_reverseSideBars",
-      "value": "Reverse side bars"
-    },
-    {
-      "name": "Settings_category_accessibility_singleHand_reverseHomeShortcuts",
-      "value": "Reverse homepage shortcuts"
-    },
-    {
-      "name": "Settings_category_accessibility_singleHand_smartReachability",
-      "value": "Smart reachability 󰎵"
     },
     {
       "name": "Settings_category_accessibility_keyShortcuts",
@@ -377,22 +241,6 @@
       "value": "Layout"
     },
     {
-      "name": "Settings_category_appearance_layout_editButtons",
-      "value": "Manage buttons  󰗘"
-    },
-    {
-      "name": "Settings_category_appearance_layout_titleBarPosition",
-      "value": "Title bar position"
-    },
-    {
-      "name": "Settings_category_appearance_layout_tabsStyle_wide",
-      "value": "Tabs style 󰎥 / 󰎩"
-    },
-    {
-      "name": "Settings_category_appearance_layout_tabsStyle_slim",
-      "value": "Tabs style 󰎵"
-    },
-    {
       "name": "Settings_category_appearance_layout_shrinkSideAreaButton",
       "value": "Shrink side area button"
     },
@@ -405,84 +253,12 @@
       "value": "No-push expansion"
     },
     {
-      "name": "Settings_category_appearance_windows",
-      "value": "Windows"
-    },
-    {
-      "name": "Settings_category_appearance_windows_windowTitle_wide",
-      "value": "Show window title 󰎥 / 󰎩"
-    },
-    {
-      "name": "Settings_category_appearance_windows_windowTitle_slim",
-      "value": "Show window title 󰎵"
-    },
-    {
-      "name": "Settings_category_appearance_windows_windowTitlePosition",
-      "value": "Title position"
-    },
-    {
-      "name": "Settings_category_appearance_windows_windowTitle_gigantic",
-      "value": "Gigantic title when no focus"
-    },
-    {
-      "name": "Settings_category_appearance_animation",
-      "value": "Animation"
-    },
-    {
-      "name": "Settings_category_appearance_animation_response",
-      "value": "Animation response"
-    },
-    {
-      "name": "Settings_category_appearance_animation_elasticity",
-      "value": "Animation elasticity"
-    },
-    {
-      "name": "Settings_category_appearance_animation_reset",
-      "value": "Reset animation  󰃈"
-    },
-    {
-      "name": "Settings_category_appearance_colors",
-      "value": "Colors"
-    },
-    {
-      "name": "Settings_category_appearance_colors_effects",
-      "value": "Advanced effects"
-    },
-    {
-      "name": "Settings_category_appearance_colors_light",
-      "value": "Light theme"
-    },
-    {
-      "name": "Settings_category_appearance_colors_dark",
-      "value": "Dark theme"
-    },
-    {
-      "name": "Settings_category_appearance_colors_reset",
-      "value": "Reset colors  󰃈"
-    },
-    {
       "name": "Settings_category_appearance_colors_forceDarkMode",
       "value": "Force web dark mode"
     },
     {
       "name": "Settings_category_appearance_colors_forceDarkMode_manage",
       "value": "Manage web dark mode  󰓶"
-    },
-    {
-      "name": "Settings_category_appearance_colors_picker_hue",
-      "value": "Hue"
-    },
-    {
-      "name": "Settings_category_appearance_colors_picker_saturation",
-      "value": "Saturation"
-    },
-    {
-      "name": "Settings_category_appearance_colors_picker_value",
-      "value": "Value (Brightness)"
-    },
-    {
-      "name": "Settings_category_appearance_colors_picker_code",
-      "value": "Color code"
     },
     {
       "name": "Settings_category_history",
@@ -597,18 +373,6 @@
       "value": "Cardboard Box"
     },
     {
-      "name": "Settings_category_cardboardBox_debug",
-      "value": "Debug"
-    },
-    {
-      "name": "Settings_category_cardboardBox_debug_resourceMonitor",
-      "value": "Resource monitor"
-    },
-    {
-      "name": "Settings_category_cardboardBox_debug_faultLogs",
-      "value": "Fault logs  󰀩"
-    },
-    {
       "name": "Settings_category_cardboardBox_backup",
       "value": "Backup"
     },
@@ -721,44 +485,12 @@
       "value": "Drop to add / move into this folder!"
     },
     {
-      "name": "Homepage",
-      "value": "Cat's Home Page"
-    },
-    {
-      "name": "Homepage_backdrop",
-      "value": "Backdrop"
-    },
-    {
-      "name": "Homepage_backdrop_selectFromFiles",
-      "value": "Select from Files  󰃅"
-    },
-    {
-      "name": "Homepage_backdrop_selectFromGallery",
-      "value": "Select from Gallery  󰓥"
-    },
-    {
-      "name": "Homepage_shortcuts",
-      "value": "Bookmark Shortcuts"
-    },
-    {
-      "name": "Homepage_shortcuts_initialHeight",
-      "value": "Initial height of shortcuts list"
-    },
-    {
       "name": "AdBlocker",
       "value": "Ad Blocker"
     },
     {
       "name": "AdBlocker_tutorial",
       "value": "Once ad blocking is on, these domains get a paw-don from the Great Filter! You can also turn this whole feature off at the bottom."
-    },
-    {
-      "name": "AdBlocker_rules",
-      "value": "Ad Blocker Rules"
-    },
-    {
-      "name": "AdBlocker_rules_tutorial",
-      "value": "Only accepts EasyList rules ／(=∵=)＼"
     },
     {
       "name": "WebImages",
@@ -805,10 +537,6 @@
       "value": "Fast · Clean · Private"
     },
     {
-      "name": "TitleBar_incognitoOn",
-      "value": "Incognito on - no history will be recorded"
-    },
-    {
       "name": "TabsSheet_newTab",
       "value": "New tab"
     },
@@ -831,10 +559,6 @@
     {
       "name": "KeyShortcuts_focusAddress",
       "value": "󰁱  Focus address bar"
-    },
-    {
-      "name": "KeyShortcuts_searchInPage",
-      "value": "󰖳  Find in page"
     },
     {
       "name": "KeyShortcuts_fullscreen",
@@ -877,34 +601,6 @@
       "value": "󰨴  Show sidebar"
     },
     {
-      "name": "Buttons",
-      "value": "Manage Buttons"
-    },
-    {
-      "name": "Buttons_control",
-      "value": "Control area (left)"
-    },
-    {
-      "name": "Buttons_addressBarOnFocus",
-      "value": "Address bar (show on focus)"
-    },
-    {
-      "name": "Buttons_addressBar",
-      "value": "Address bar"
-    },
-    {
-      "name": "Buttons_title",
-      "value": "Title area (right)"
-    },
-    {
-      "name": "Buttons_more",
-      "value": "More"
-    },
-    {
-      "name": "Buttons_notice",
-      "value": "You should keep at least one Settings 󰀠 button on any of the slots!"
-    },
-    {
       "name": "History",
       "value": "󰏕"
     },
@@ -915,10 +611,6 @@
     {
       "name": "History_search_full",
       "value": "Full  󰊮"
-    },
-    {
-      "name": "FaultLogs",
-      "value": "Fault Logs"
     },
     {
       "name": "Cookies",
@@ -937,108 +629,8 @@
       "value": "Clear ALL storage of ALL domains  󰀁"
     },
     {
-      "name": "ResMonitor_CPU",
-      "value": "CPU"
-    },
-    {
-      "name": "ResMonitor_VRAM",
-      "value": "VRAM"
-    },
-    {
-      "name": "ResMonitor_PSS",
-      "value": "Physical"
-    },
-    {
-      "name": "ResMonitor_VSS",
-      "value": "Virtual"
-    },
-    {
-      "name": "ResMonitor_nativeHeap",
-      "value": "Native Heap"
-    },
-    {
-      "name": "ResMonitor_sharedDirty",
-      "value": "Shared Dirty"
-    },
-    {
-      "name": "ResMonitor_privateDirty",
-      "value": "Private Dirty"
-    },
-    {
       "name": "Updates",
       "value": "Update History"
-    },
-    {
-      "name": "Orientation_select_0",
-      "value": "UNSPECIFIED / x Control Center"
-    },
-    {
-      "name": "Orientation_select_1",
-      "value": "PORTRAIT"
-    },
-    {
-      "name": "Orientation_select_2",
-      "value": "LANDSCAPE"
-    },
-    {
-      "name": "Orientation_select_3",
-      "value": "PORTRAIT INVERTED"
-    },
-    {
-      "name": "Orientation_select_4",
-      "value": "LANDSCAPE INVERTED"
-    },
-    {
-      "name": "Orientation_select_5",
-      "value": "AUTO / x Control Center"
-    },
-    {
-      "name": "Orientation_select_6",
-      "value": "AUTO PORTRAIT / x Control Center"
-    },
-    {
-      "name": "Orientation_select_7",
-      "value": "AUTO LANDSCAPE / x Control Center"
-    },
-    {
-      "name": "Orientation_select_8",
-      "value": "AUTO / √ Control Center / x System Limits"
-    },
-    {
-      "name": "Orientation_select_9",
-      "value": "AUTO PORTRAIT / √ Control Center"
-    },
-    {
-      "name": "Orientation_select_10",
-      "value": "AUTO LANDSCAPE / √ Control Center"
-    },
-    {
-      "name": "Orientation_select_11",
-      "value": "LOCKED"
-    },
-    {
-      "name": "Orientation_select_12",
-      "value": "AUTO / √ Control Center / √ System Limits"
-    },
-    {
-      "name": "Orientation_select_13",
-      "value": "TEMP PORTRAIT"
-    },
-    {
-      "name": "Orientation_select_14",
-      "value": "TEMP LANDSCAPE"
-    },
-    {
-      "name": "Orientation_select_15",
-      "value": "TEMP PORTRAIT INVERTED"
-    },
-    {
-      "name": "Orientation_select_16",
-      "value": "TEMP LANDSCAPE INVERTED"
-    },
-    {
-      "name": "Orientation_select_17",
-      "value": "FOLLOW DESKTOP"
     },
     {
       "name": "Fullscreen_full",
@@ -1079,10 +671,6 @@
     {
       "name": "Jump_title",
       "value": "Jump?"
-    },
-    {
-      "name": "Jump_from",
-      "value": "From "
     },
     {
       "name": "SslError_title",
@@ -1163,10 +751,6 @@
     {
       "name": "Downloads_state_unknown",
       "value": "󰄀  Unknown"
-    },
-    {
-      "name": "SearchInPage_noTab",
-      "value": "No page opened... ┐(￣ヮ￣)┌"
     },
     {
       "name": "WindowAlias_illegalChars",

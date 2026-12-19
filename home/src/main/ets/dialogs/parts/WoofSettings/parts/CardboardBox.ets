@@ -1,5 +1,4 @@
 import { MooCapsuleButton } from '../../../../components/common/MooCapsuleButton';
-import { MooSwitch } from '../../../../components/common/MooSwitch';
 import { MooTextModifier } from '../../../../components/common/MooTextModifier';
 import { UniContentCard } from '../../../../components/common/UniContentCard';
 import { mooTextType, standardSpacing } from '../../../../components/constants';
@@ -24,24 +23,8 @@ struct SettingsCardboardBox {
         .opacity(0.8)
         .padding({ left: standardSpacing / 2 });
 
-      // Debug
-      UniContentCard({ title: $r('app.string.Settings_category_cardboardBox_debug'), icon: $r('sys.symbol.pawprint') }) {
-        MooSwitch({
-          text: $r('app.string.Settings_category_cardboardBox_debug_resourceMonitor'),
-          isOn: this.mySettings.settingsData[75].value as boolean,
-          onChange: (r) => {
-            this.mySettings.setByIndex(75, r);
-          }
-        });
-        MooCapsuleButton({
-          text: $r('app.string.Settings_category_cardboardBox_debug_faultLogs'),
-          clickAction: () => {
-            requestDialog(this.myUi.myDialog, openDialogRequestType.FAULTLOGS, undefined, true);
-          }
-        });
-      };
-
-      // Backup
+      // Backup. (The debug card - resource monitor & fault logs - was removed:
+      // the resource monitor panel itself is already gone.)
       UniContentCard({ title: $r('app.string.Settings_category_cardboardBox_backup'), icon: $r('sys.symbol.save') }) {
         // Settings
         Text($r('app.string.Settings_category_cardboardBox_backup_settings_desc')).attributeModifier(new MooTextModifier());

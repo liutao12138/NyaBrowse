@@ -54,7 +54,7 @@ export struct MooSoloWeb {
           intercept = true;
           // Ask for decision from the user to jump or not.
           meow(`Jump to [${url}]?`, 'MooSoloWeb][requestload');
-          requestDialog(this.myUi.myDialog, openDialogRequestType.JUMP, [this.url, event.data.getRequestUrl()], true);
+          requestDialog(this.myUi.myDialog, openDialogRequestType.JUMP, [this.url, url], true);
         }
         return intercept;
       })

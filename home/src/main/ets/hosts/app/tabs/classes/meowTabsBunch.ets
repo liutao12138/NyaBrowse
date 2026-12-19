@@ -13,6 +13,7 @@ import lazy { getCreateMyApp } from "../../../system/windows/scripts/helpers";
 import lazy { getAllWindowIds } from "../../../system/windows/scripts/multiwindows";
 import { applyAdBlockerExceptions } from "../scripts/adBlocker";
 import { applyThirdPartyCookies } from "../scripts/cookies";
+import lazy { redirectGuardClear } from "../scripts/redirectGuard";
 import lazy { applyUserAgentFromSettings } from "../scripts/userAgents";
 import { meowTabInfo } from "./meowTabInfo";
 import lazy { TabNodeController } from "./WebNode";
@@ -292,6 +293,11 @@ export class meowTabsBunch {
       try {
         if (this.currentTab?.controller) {
           this.currentTab.restoringWebState = false;
+          // A user-driven navigation is a fresh start for the redirect guard:
+          // drop the old chain so a later A → B → A loop is not counted
+          // against the previous page's navigations.
+          redirectGuardClear(this.currentTab);
+          this.currentTab.redirectChainLength = 0;
           this.currentTab.controller.loadUrl(url);
         }
       } catch (e) {
@@ -459,12 +465,6 @@ export class meowTabsBunch {
     if (this.currentNode) {
       this.currentNode.attachWeb();
       this.currentNode.rebuild();
-      // Show search in page bar
-      if (this.currentTab.isSearching && !this.myUi.inPageSearchShow) {
-        animateToImmediately(defaultAnimation(), () => {
-          this.myUi.inPageSearchShow = true;
-        });
-      }
       // Update addressbar overlay
       this.myUi.requestShowAddressBarOverlay();
       this.updateSaveStat();
@@ -611,102 +611,4 @@ export class meowTabsBunch {
     return this.currentTab?.canForw;
   }
 
-  /**
-   * Gets the current tab search total result count.
-   */
-  get currentTabSearchResultCount() {
-    return this.currentTab?.searchResultCount;
-  }
-
-  /**
-   * Gets the current search result index.
-   */
-  get currentTabSearchIdx() {
-    return this.currentTab?.currentSearchResultIdx;
-  }
-
-  /**
-   * Gets the current tab search is done.
-   */
-  get currentTabSearchIsDone() {
-    return this.currentTab?.searchIsDone;
-  }
-
-  /**
-   * Gets the current tab search is in search mode.
-   */
-  get currentTabSearchIsSearching() {
-    return this.currentTab?.isSearching;
-  }
-
-  /**
-   * Gets the current tab search key in the input field.
-   */
-  get currentTabSearchInputKey() {
-    return this.currentTab?.inputSearchKey;
-  }
-
-  /**
-   * Gets the current tab search key that is searched last time.
-   */
-  get currentTabSearchSearchedKey() {
-    return this.currentTab?.searchedSearchKey;
-  }
-
-  // IN-PAGE SEARCH
-
-  /**
-   * Sets the current tab search key.
-   */
-  currentTabSearchSetKey(searchKey: string) {
-    if (this.currentTab) {
-      this.currentTab.inputSearchKey = searchKey;
-    } else {
-      meow(`No current tab found!`, 'meowTabBunch][setCurrentTabSearchKey', meowLevel.WARN);
-    }
-  }
-
-  /**
-   * Submits the search on current tab.
-   */
-  currentTabSearchSubmit() {
-    if (!this.currentTab) {
-      meow(`No current tab found!`, 'meowTabBunch][submitCurrentTabSearchKey', meowLevel.WARN);
-      return;
-    }
-    this.currentTab.searchInPage();
-  }
-
-  /**
-   * Go to last search result on current tab.
-   */
-  currentTabSearchLast() {
-    if (!this.currentTab) {
-      meow(`No current tab found!`, 'meowTabBunch][currentTabSearchLast', meowLevel.WARN);
-      return;
-    }
-    this.currentTab.searchLast();
-  }
-
-  /**
-   * Go to next search result on current tab.
-   */
-  currentTabSearchNext() {
-    if (!this.currentTab) {
-      meow(`No current tab found!`, 'meowTabBunch][currentTabSearchNext', meowLevel.WARN);
-      return;
-    }
-    this.currentTab.searchNext();
-  }
-
-  /**
-   * Cancel search on current tab.
-   */
-  currentTabSearchCancel() {
-    if (!this.currentTab) {
-      meow(`No current tab found!`, 'meowTabBunch][currentTabSearchCancel', meowLevel.WARN);
-      return;
-    }
-    this.currentTab.searchCancel();
-  }
 }

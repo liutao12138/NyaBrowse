@@ -9,7 +9,6 @@ import lazy { MeowAddressBar } from '../components/parts/Homepage/addressBar/Meo
 import lazy { MeowDestination } from '../components/parts/Homepage/addressBar/MeowDestination';
 import lazy { MeowSuggestions } from '../components/parts/Homepage/addressBar/MeowSuggestions';
 import lazy { MeowOverlays } from '../components/parts/Homepage/frame/MeowOverlays';
-import lazy { MeowSearchInPage } from '../components/parts/Homepage/frame/MeowSearchInPage';
 import lazy { MeowNewTabPage } from '../components/parts/Homepage/frame/MeowShortcuts';
 import lazy { MeowTitleBar } from '../components/parts/Homepage/frame/MeowTitleBar';
 import lazy { MeowButtonsSlot } from '../components/parts/MeowButtons/MeowButtonsSlot';
@@ -37,8 +36,7 @@ import { meowKeyboardMan } from '../hosts/userdata/keyshortcuts/classes/meowKeyb
 //   settings -> the settings entry pinned here, reachable from any device
 const compactMoreButtons: string[] = [
   UnifiedButtonsType.BOOKMARKS, UnifiedButtonsType.HISTORIES,
-  UnifiedButtonsType.DOWNLOADS, UnifiedButtonsType.SEARCH_IN_PAGE,
-  UnifiedButtonsType.SETTINGS
+  UnifiedButtonsType.DOWNLOADS, UnifiedButtonsType.SETTINGS
 ];
 
 @Entry
@@ -236,7 +234,7 @@ struct Index {
           .scrollBar(BarState.Off)
           .translate({
             y: titleBarPositionBottom()
-              ? -(this.myUi.inPageSearchShow ? this.searchInPageBarHeight + standardSpacing : this.bottomAvoidHeight)
+              ? -this.bottomAvoidHeight
               : (this.myUi.titleTopCanShift ? standardSpacing : this.topAvoidHeight)
             // : this.topAvoidHeight
           }) // Bottom avoid.
@@ -248,18 +246,8 @@ struct Index {
 
           // Window Top bar removed: the browser keeps exactly ONE top row
           // (MeowTitleBar) in both folded and unfolded states.
-
-          // Bottom bar
-          if (this.myUi.inPageSearchShow) {
-            MeowSearchInPage({
-              myUi: this.myUi,
-              alignRulesMy: {
-                bottom: { anchor: '__container__', align: VerticalAlign.Bottom },
-                middle: { anchor: '__container__', align: HorizontalAlign.Center }
-              },
-              translateOptionsMy: { y: -this.searchInPageBarBottomAvoid }
-            });
-          }
+          // The bottom search-in-page bar is gone too - find-in-page never worked
+          // reliably on ArkWeb, and Ctrl+F / the menu already cover it.
         }
 
         // Tab switcher sheet - standalone overlay opened by the tabs button.
@@ -692,22 +680,6 @@ struct Index {
   }
 
   /**
-   * Includes the height from the bottom of the physical window / screen,
-   * to the exact top of the search in page bar (no top padding).
-   * So it includes the bottom avoid of the screen.
-   */
-  get searchInPageBarHeight() {
-    return textInputSlimHeight - (useEffects() ? 2 : 0) + this.searchInPageBarBottomAvoid;
-  }
-
-  /**
-   * The maximum between this.myUi.myAvoid.bottom and a standardSpacing.
-   */
-  get searchInPageBarBottomAvoid() {
-    return Math.max(this.myUi.myAvoid.bottom, standardSpacing);
-  }
-
-  /**
    * The space between the outer window border and the main frame.
    */
   get outerFrameSpace(): Margin | number {
@@ -723,13 +695,6 @@ struct Index {
       const freeWindowCompensation = (this.myApp.freeWindow ? standardSpacing : 0);
       top = this.myUi.myAvoid.top;
       bottom = this.myUi.myAvoid.bottom + freeWindowCompensation + this.myUi.myLayout.heightTitleBar + 1; // + 1 is for the 1vp border of the main frame when effects are on.
-      if (this.myUi.inPageSearchShow) {
-        // searchInPageBarHeight includes bottomAvoidHeight,
-        // and bottomAvoidHeight is in the bottom value already when title bar is on BOTTOM edge,
-        // so we need to exclude it.
-        bottom += this.searchInPageBarHeight - this.bottomAvoidHeight + standardSpacing;
-        // And an extra standardSpacing is required to separate the search in page bar and the base address bar.
-      }
     } else {
       // Top
       const bottomAvoid = showBottomAvoid() ? this.myUi.myAvoid.bottom : 0;
@@ -747,17 +712,6 @@ struct Index {
       if (useEffects()) {
         if (bottomAvoid == 0) {
           bottom += standardSpacing; // Only add the bottom edge space for the rounded frame if we have no bottom avoid.
-        }
-      }
-      if (this.myUi.inPageSearchShow) {
-        // When title bar is on TOP edge,
-        // The bottom part has only bare bottom avoid.
-        // Then we just add the searchInPageBarHeight into it.
-        // This searchInPageBarHeight contains no top / bottom padding, so we need an extra standardSpacing for non effects mode.
-        bottom += this.searchInPageBarHeight + (useEffects() ? 0 : standardSpacing);
-        if (bottomAvoid != 0) {
-          bottom += useEffects() ? standardSpacing : 0; // One unit spacing.
-          bottom -= bottomAvoid; // Bottom avoid is already included.
         }
       }
     }

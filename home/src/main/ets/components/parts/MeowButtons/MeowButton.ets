@@ -225,11 +225,6 @@ struct MeowButton {
       case UnifiedButtonsType.HOME:
         this.myUi.myTabs.goHomeCurrent();
         break;
-      case UnifiedButtonsType.SEARCH_IN_PAGE:
-        animateToImmediately(defaultAnimation(), () => {
-          this.myUi.inPageSearchShow = !this.myUi.inPageSearchShow;
-        });
-        break;
       case UnifiedButtonsType.PRINT:
         this.myUi.myTabs.printCurrent();
         break;
@@ -338,8 +333,6 @@ struct MeowButton {
         return this.myUi.showSidebar;
       case UnifiedButtonsType.ADDRESS_KEYWORD_SWITCH:
         return true;
-      case UnifiedButtonsType.SEARCH_IN_PAGE:
-        return this.myUi.inPageSearchShow;
       case UnifiedButtonsType.ZOOM_IN:
         return (this.myUi.myTabs.currentTab?.zoomLevel || 100) > 100;
       case UnifiedButtonsType.ZOOM_OUT:

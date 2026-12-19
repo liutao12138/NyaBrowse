@@ -72,7 +72,6 @@ export enum UnifiedButtonsType {
   PRINT = 'PRT',
   SAVE = 'SAV',
   ORIENTATION = 'ORN',
-  SEARCH_IN_PAGE = 'SIP',
   ZOOM_IN = 'ZIN',
   ZOOM_OUT = 'ZOU',
   PIN_SHORTCUT = 'SCT',
@@ -117,7 +116,6 @@ unifiedButtonIconMatches.set(UnifiedButtonsType.DARK, $r('sys.symbol.star_2_moon
 unifiedButtonIconMatches.set(UnifiedButtonsType.PRINT, $r('sys.symbol.printer'));
 unifiedButtonIconMatches.set(UnifiedButtonsType.SAVE, $r('sys.symbol.save'));
 unifiedButtonIconMatches.set(UnifiedButtonsType.ORIENTATION, $r('sys.symbol.rectangle_portrait_rotate'));
-unifiedButtonIconMatches.set(UnifiedButtonsType.SEARCH_IN_PAGE, $r('sys.symbol.doc_text_badge_magnifyingglass'));
 unifiedButtonIconMatches.set(UnifiedButtonsType.ZOOM_IN, $r('sys.symbol.plus'));
 unifiedButtonIconMatches.set(UnifiedButtonsType.ZOOM_OUT, $r('sys.symbol.minus'));
 unifiedButtonIconMatches.set(UnifiedButtonsType.PIN_SHORTCUT, $r('sys.symbol.plus_viewfinder'));
@@ -193,10 +191,6 @@ export const sidebarContentIconArray: string[] = [
 ];
 
 export const sidebarContentIconSet = new Set(sidebarContentIconArray);
-
-// Search in page
-
-export const searchInPageInputId = `MeowSearchInPage_input`;
 
 // Title bar & Window top
 

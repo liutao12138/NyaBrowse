@@ -1,12 +1,10 @@
-import { makeFilenameLegal } from "../../../../catstypicalframework/utils/storage";
 import { MooCapsuleButton } from "../../../../components/common/MooCapsuleButton";
-import { MooSlider } from "../../../../components/common/MooSlider";
 import { MooSwitch } from "../../../../components/common/MooSwitch";
 import { MooTextModifier } from "../../../../components/common/MooTextModifier";
-import { MooTextInputV2 } from "../../../../components/common/MooTextInputV2";
 import { UniContentCard } from "../../../../components/common/UniContentCard";
 import { mooTextType, standardSpacing } from "../../../../components/constants";
 import { getMySettings } from "../../../../components/settings";
+import { domainOf } from "../../../../catstypicalframework/utils/url";
 import { openDialogRequestType } from "../../../../hosts/system/dialogs/classes/meowDialogManager";
 import { requestDialog } from "../../../../hosts/system/dialogs/scripts/dialog";
 import { meowUiHost } from "../../../../hosts/system/windows/classes/meowUiHost";
@@ -16,7 +14,6 @@ import { meowManagedSettings } from "../../../../hosts/userdata/settings/classes
 struct SettingsExperience {
   @Param @Require myUi: meowUiHost;
   @Local mySettings: meowManagedSettings = getMySettings();
-  @Local windowAliasEditing: string = this.myUi.windowAlias;
 
   build() {
     Column({ space: standardSpacing }) {
@@ -26,62 +23,7 @@ struct SettingsExperience {
         .opacity(0.8)
         .padding({ left: standardSpacing / 2 });
 
-      UniContentCard({ title: $r('app.string.Settings_category_experience_contextMenu'), icon: $r('sys.symbol.list_square') }) {
-        // Text
-        MooSwitch({
-          text: $r('app.string.Settings_category_experience_contextMenu_enable'),
-          isOn: this.mySettings.settingsData[16].value as boolean,
-          onChange: (r) => {
-            this.mySettings.setByIndex(16, r);
-          }
-        });
-        MooSwitch({
-          text: $r('app.string.Settings_category_experience_contextMenu_trimTexts'),
-          isOn: this.mySettings.settingsData[21].value as boolean,
-          onChange: (r) => {
-            this.mySettings.setByIndex(21, r);
-          }
-        });
-
-        // Image preview
-        MooSwitch({
-          text: $r('app.string.Settings_category_experience_contextMenu_imagePreview'),
-          isOn: this.mySettings.settingsData[17].value as boolean,
-          onChange: (r) => {
-            this.mySettings.setByIndex(17, r);
-          }
-        });
-        Text($r('app.string.Settings_category_experience_contextMenu_imageWidth')).attributeModifier(new MooTextModifier());
-        MooSlider({
-          value: this.mySettings.settingsData[19].value as number,
-          min: 100,
-          max: 600,
-          step: 1,
-          onChange: (r) => {
-            this.mySettings.setByIndex(19, r);
-          }
-        });
-
-        // Web preview
-        MooSwitch({
-          text: $r('app.string.Settings_category_experience_contextMenu_webPreview'),
-          isOn: this.mySettings.settingsData[18].value as boolean,
-          onChange: (r) => {
-            this.mySettings.setByIndex(18, r);
-          }
-        });
-        Text($r('app.string.Settings_category_experience_contextMenu_webPreviewHeight')).attributeModifier(new MooTextModifier());
-        MooSlider({
-          value: this.mySettings.settingsData[20].value as number,
-          min: 100,
-          max: 600,
-          step: 1,
-          onChange: (r) => {
-            this.mySettings.setByIndex(20, r);
-          }
-        });
-      };
-
+      // Downloads
       UniContentCard({ title: $r('app.string.Settings_category_experience_downloads'), icon: $r('sys.symbol.download') }) {
         MooSwitch({
           text: $r('app.string.Settings_category_experience_downloads_openOnFinish'),
@@ -92,149 +34,29 @@ struct SettingsExperience {
         });
       };
 
-      // UniContentCard({ title: $r('app.string.Settings_category_experience_continuation'), icon: $r('sys.symbol.screen_witching') }) {
-      //   MooSwitch({
-      //     text: $r('app.string.Settings_category_experience_continuation_closeApp'),
-      //     isOn: this.mySettings.settingsData[27].value as boolean,
-      //     onChange: (r) => {
-      //       this.mySettings.setByIndex(27, r);
-      //     }
-      //   });
-      //   MooSwitch({
-      //     text: $r('app.string.Settings_category_experience_continuation_closeTab'),
-      //     isOn: this.mySettings.settingsData[28].value as boolean,
-      //     onChange: (r) => {
-      //       this.mySettings.setByIndex(28, r);
-      //     }
-      //   });
-      // };
-
-      UniContentCard({ title: $r('app.string.Settings_category_experience_suggestions'), icon: $r('sys.symbol.star_message') }) {
-        Text($r('app.string.Settings_category_experience_suggestions_maxBookmark')).attributeModifier(new MooTextModifier());
-        MooSlider({
-          value: this.mySettings.settingsData[12].value as number,
-          min: 0,
-          max: 20,
-          step: 1,
-          onChange: (r) => {
-            this.mySettings.setByIndex(12, r);
-          }
-        });
-        Text($r('app.string.Settings_category_experience_suggestions_maxHistory')).attributeModifier(new MooTextModifier());
-        MooSlider({
-          value: this.mySettings.settingsData[13].value as number,
-          min: 0,
-          max: 20,
-          step: 1,
-          onChange: (r) => {
-            this.mySettings.setByIndex(13, r);
-          }
-        });
-      };
-
+      // Advanced (per-site lists). The per-site dialogs are reachable without
+      // settings too, via the per-tab action menu - this is just the short way in.
       UniContentCard({ title: $r('app.string.Settings_category_experience_advanced'), icon: $r('sys.symbol.fast') }) {
-        MooSwitch({
-          text: $r('app.string.Settings_category_experience_advanced_adblocker'),
-          isOn: this.mySettings.settingsData[52].value as boolean,
-          onChange: (r) => {
-            this.mySettings.setByIndex(52, r);
-          }
-        });
         MooCapsuleButton({
           text: $r('app.string.Settings_category_experience_advanced_adblocker_manage'),
           clickAction: () => {
-            requestDialog(this.myUi.myDialog, openDialogRequestType.ADBLOCKER, undefined, true);
-          }
-        });
-        MooCapsuleButton({
-          text: $r('app.string.Settings_category_experience_advanced_adblocker_rules'),
-          clickAction: () => {
-            requestDialog(this.myUi.myDialog, openDialogRequestType.ADBLOCKER_RULES, undefined, true);
-          }
-        });
-        MooSwitch({
-          text: $r('app.string.Settings_category_experience_advanced_webImages'),
-          isOn: this.mySettings.settingsData[57].value as boolean,
-          onChange: (r) => {
-            this.mySettings.setByIndex(57, r);
+            requestDialog(this.myUi.myDialog, openDialogRequestType.ADBLOCKER, domainOf(this.myUi.myTabs.currentTab?.url), true);
           }
         });
         MooCapsuleButton({
           text: $r('app.string.Settings_category_experience_advanced_webImages_manage'),
           clickAction: () => {
-            requestDialog(this.myUi.myDialog, openDialogRequestType.WEB_IMAGES, undefined, true);
-          }
-        });
-        MooSwitch({
-          text: $r('app.string.Settings_category_experience_advanced_Js'),
-          isOn: this.mySettings.settingsData[54].value as boolean,
-          onChange: (r) => {
-            this.mySettings.setByIndex(54, r);
+            requestDialog(this.myUi.myDialog, openDialogRequestType.WEB_IMAGES, domainOf(this.myUi.myTabs.currentTab?.url), true);
           }
         });
         MooCapsuleButton({
           text: $r('app.string.Settings_category_experience_advanced_Js_manage'),
           clickAction: () => {
-            requestDialog(this.myUi.myDialog, openDialogRequestType.WEB_JAVASCRIPTS, undefined, true);
+            requestDialog(this.myUi.myDialog, openDialogRequestType.WEB_JAVASCRIPTS, domainOf(this.myUi.myTabs.currentTab?.url), true);
           }
         });
-        MooSwitch({
-          text: $r('app.string.Settings_category_experience_zoom_control_access'),
-          isOn: this.mySettings.settingsData[87].value as boolean,
-          onChange: (r) => {
-            this.mySettings.setByIndex(87, r);
-          }
-        });
-        // Resource monitor (moved out of the more panel to keep it slim).
-        MooSwitch({
-          text: $r('app.string.Settings_advanced_resourceMonitor'),
-          isOn: this.mySettings.settingsData[75].value as boolean,
-          onChange: (r) => {
-            this.mySettings.setByIndex(75, r);
-          }
-        });
-      };
-
-      // Window alias (moved out of the more panel to keep it slim).
-      UniContentCard({ title: $r('app.string.Settings_advanced_windowAlias'), icon: $r('sys.symbol.textformat') }) {
-        this.windowAliasEditor();
       };
     };
-  }
-
-  @Builder
-  windowAliasEditor() {
-    Row({ space: standardSpacing }) {
-      MooTextInputV2({
-        icon: $r('sys.symbol.textformat'),
-        text: this.myUi.windowAlias,
-        placeholder: $r('app.string.Settings_advanced_windowAlias'),
-        onChange: (c: string) => {
-          this.windowAliasEditing = c;
-        },
-        onSubmit: () => {
-          this.saveWindowAlias();
-        }
-      })
-        .layoutWeight(1);
-      MooCapsuleButton({
-        text: $r('app.string.Settings_advanced_windowAlias_save'),
-        clickAction: () => {
-          this.saveWindowAlias();
-        }
-      });
-    }
-    .width('100%')
-    .alignItems(VerticalAlign.Center);
-  }
-
-  saveWindowAlias() {
-    const finalName = makeFilenameLegal(this.windowAliasEditing, '');
-    if (finalName.length == 0) {
-      return;
-    }
-    this.myUi.setWindowAlias(finalName);
-    getMySettings().setByIndex(26, finalName);
   }
 }
 

@@ -7,20 +7,15 @@ import lazy { WoofHistoryDialog } from '../../dialogs/parts/WoofHistory/WoofHist
 import lazy { WoofScratchingBoardDialog } from '../../dialogs/parts/WoofScratchingBoard/WoofScratchingBoard';
 import lazy { WoofSettingsDialog } from '../../dialogs/parts/WoofSettings/WoofSettings';
 import lazy { WoofUpdatesDialog } from '../../dialogs/parts/WoofUpdates/WoofUpdates';
-import lazy { WoofColorPickerDialog } from '../../dialogs/public/WoofColorPicker/WoofColorPicker';
 import lazy { WoofErrorPromptDialog } from '../../dialogs/public/WoofErrorPrompt/WoofErrorPrompt';
 import lazy { WoofKeyShortcutPickerDialog } from '../../dialogs/public/WoofKeyShortcutPicker/WoofKeyShortcutPicker';
 import lazy { WoofQRDialog } from '../../dialogs/public/WoofQR/WoofQR';
 import lazy { WoofCustomScanDialog } from '../../dialogs/public/WoofScan/WoofCustomScan';
 import lazy { WoofAdBlockerDialog } from '../../dialogs/settings/WoofAdBlocker/WoofAdBlocker';
-import lazy { WoofAdBlockerRulesDialog } from '../../dialogs/settings/WoofAdBlocker/WoofAdBlockerRules';
 import lazy { WoofCookiesDialog } from '../../dialogs/settings/WoofCookies/WoofCookies';
 import lazy { WoofDarkDialog } from '../../dialogs/settings/WoofDark/WoofDark';
-import lazy { WoofFaultLogsDialog } from '../../dialogs/settings/WoofFaultLogs/WoofFaultLogs';
-import lazy { WoofHomepageDialog } from '../../dialogs/settings/WoofHomepage/WoofHomepage';
 import lazy { WoofJavaScriptsDialog } from '../../dialogs/settings/WoofJavaScripts/WoofJavaScripts';
 import lazy { WoofKeyShortcutsDialog } from '../../dialogs/settings/WoofKeyShortcuts/WoofKeyShortcuts';
-import lazy { WoofButtonsDialog } from '../../dialogs/settings/WoofMeowButtons/ButtonsManager';
 import lazy { WoofPermissionSettingsDialog } from '../../dialogs/settings/WoofPermissionSettings/WoofPermissionSettings';
 import lazy { WoofWebImagesDialog } from '../../dialogs/settings/WoofWebImages/WoofWebImages';
 import lazy { WoofWebStorageDialog } from '../../dialogs/settings/WoofWebStorage/WoofWebStorage';
@@ -66,20 +61,6 @@ struct MeowPlaceForDialogs {
     width: '95%',
     cornerRadius: defaultRoundedRadius + 4,
   });
-  woofColorPickerController: CustomDialogController = new CustomDialogController({
-    builder: WoofColorPickerDialog({
-      myUi: this.myUi,
-      onConfirm: (hex) => {
-        localMessage(this.myUi, meowAppMessageType.COLOR_PICKED, hex);
-      }
-    }),
-    alignment: DialogAlignment.Center,
-    width: '95%',
-    cornerRadius: defaultRoundedRadius + 4,
-    onDidDisappear: () => {
-      localMessage(this.myUi, meowAppMessageType.COLOR_PICKER_CLOSED);
-    }
-  });
   woofBookmarksDialogController: CustomDialogController = new CustomDialogController({
     builder: WoofBookmarksDialog({ myUi: this.myUi, selectMode: false }),
     alignment: DialogAlignment.Center,
@@ -97,18 +78,8 @@ struct MeowPlaceForDialogs {
     width: '95%',
     cornerRadius: defaultRoundedRadius + 4,
   });
-  woofHomepageDialogController: CustomDialogController = new CustomDialogController({
-    builder: WoofHomepageDialog({ myUi: this.myUi }),
-    alignment: DialogAlignment.Center,
-    cornerRadius: defaultRoundedRadius + 4,
-  });
   woofAdBlockerDialogController: CustomDialogController = new CustomDialogController({
     builder: WoofAdBlockerDialog({ myUi: this.myUi }),
-    alignment: DialogAlignment.Center,
-    cornerRadius: defaultRoundedRadius + 4,
-  });
-  woofAdBlockerRulesDialogController: CustomDialogController = new CustomDialogController({
-    builder: WoofAdBlockerRulesDialog({ myUi: this.myUi }),
     alignment: DialogAlignment.Center,
     cornerRadius: defaultRoundedRadius + 4,
   });
@@ -142,11 +113,6 @@ struct MeowPlaceForDialogs {
     width: '95%',
     cornerRadius: defaultRoundedRadius + 4,
   });
-  woofButtonsDialogController: CustomDialogController = new CustomDialogController({
-    builder: WoofButtonsDialog({ myUi: this.myUi }),
-    alignment: DialogAlignment.Center,
-    cornerRadius: defaultRoundedRadius + 4,
-  });
   woofHistoryDialogController: CustomDialogController = new CustomDialogController({
     builder: WoofHistoryDialog({ myUi: this.myUi }),
     alignment: DialogAlignment.Center,
@@ -155,12 +121,6 @@ struct MeowPlaceForDialogs {
   });
   woofCookiesDialogController: CustomDialogController = new CustomDialogController({
     builder: WoofCookiesDialog({ myUi: this.myUi }),
-    alignment: DialogAlignment.Center,
-    width: '95%',
-    cornerRadius: defaultRoundedRadius + 4,
-  });
-  woofFaultLogsDialogController: CustomDialogController = new CustomDialogController({
-    builder: WoofFaultLogsDialog({ myUi: this.myUi }),
     alignment: DialogAlignment.Center,
     width: '95%',
     cornerRadius: defaultRoundedRadius + 4,
@@ -300,23 +260,14 @@ struct MeowPlaceForDialogs {
       case openDialogRequestType.SETTINGS:
         this.woofSettingsDialogController.open();
         break;
-      case openDialogRequestType.COLOR_PICKER:
-        this.woofColorPickerController.open();
-        break;
       case openDialogRequestType.BOOKMARKS:
         this.woofBookmarksDialogController.open();
         break;
       case openDialogRequestType.BOOKMARKS_PICKER:
         this.woofBookmarksPickerDialogController.open();
         break;
-      case openDialogRequestType.HOMEPAGE:
-        this.woofHomepageDialogController.open();
-        break;
       case openDialogRequestType.ADBLOCKER:
         this.woofAdBlockerDialogController.open();
-        break;
-      case openDialogRequestType.ADBLOCKER_RULES:
-        this.woofAdBlockerRulesDialogController.open();
         break;
       case openDialogRequestType.WEB_IMAGES:
         this.woofWebImagesDialogController.open();
@@ -333,17 +284,11 @@ struct MeowPlaceForDialogs {
       case openDialogRequestType.KEY_SHORTCUTS_PICKER:
         this.woofKeyShortcutsPickerDialogController.open();
         break;
-      case openDialogRequestType.BUTTONS:
-        this.woofButtonsDialogController.open();
-        break;
       case openDialogRequestType.HISTORY:
         this.woofHistoryDialogController.open();
         break;
       case openDialogRequestType.COOKIES:
         this.woofCookiesDialogController.open();
-        break;
-      case openDialogRequestType.FAULTLOGS:
-        this.woofFaultLogsDialogController.open();
         break;
       case openDialogRequestType.UPDATES:
         this.woofUpdatesDialogController.open();

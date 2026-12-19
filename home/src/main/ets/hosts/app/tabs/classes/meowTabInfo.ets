@@ -24,6 +24,7 @@ import lazy { disableImages, disableJS, forceDark, viewableSchemes } from "../sc
 import lazy { getCurrentAppUserAgent, intelligentTrackingPrevention, recordNewHistoryFromSettings, useAdBlock, userAgent4Slim, userAgent4SlimEnabled, userAgentRuleList, userHomeUrl, userNewTabUrl } from "../settings";
 import lazy { injectAntiHijackScript, installAntiHijackBridge, logOwnScripts } from "../scripts/antiHijack";
 import lazy { meowVideoSniffItem, isVideoMimeType, videoLabelFromUrl, isDirectVideoUrl } from "../scripts/videoSniffer";
+import lazy { describeRedirectChain, isFullPageUrl, redirectChainOf, redirectGuardClear, redirectGuardVerdict } from "../scripts/redirectGuard";
 import lazy { TabNodeController } from "./WebNode";
 interface getZoomLevelResult {
   code: string,
@@ -78,13 +79,6 @@ export class meowTabInfo {
   // History
   @Trace saveHistoryTimeoutId: number | undefined;
   lastSavedHistoryEntries: meowHistoryEntry[] = [];
-  // Search in page
-  @Trace inputSearchKey: string = '';
-  @Trace searchedSearchKey: string = '';
-  @Trace isSearching: boolean = false;
-  @Trace searchIsDone: boolean = true;
-  @Trace currentSearchResultIdx: number = -1;
-  @Trace searchResultCount: number = 0;
   // Context menu UI
   @Trace offsetX: number = 0;
   @Trace offsetY: number = 0;
@@ -113,6 +107,9 @@ export class meowTabInfo {
   @Trace videoPlayerUrl: string = '';
   @Trace videoPlayerTitle: string = '';
   sniffSeenUrls: Set<string> = new Set<string>();
+  // Redirect guard (abnormal-redirect / loop / chain detection)
+  @Trace redirectChainLength: number = 0; // Length of the current navigation chain, for UI / logs.
+  pendingRedirectUrl: string = ''; // A blocked navigation the user may still load (JUMP dialog → OK).
 
   constructor(myUi: meowUiHost, controller?: WebviewController, incognito: boolean = false) {
     this.myUi = myUi;
@@ -356,6 +353,7 @@ export class meowTabInfo {
   onClose() {
     clearTimeout(this.saveHistoryTimeoutId);
     clearTimeout(this.wsBackupReqTmId);
+    redirectGuardClear(this);
     // Always purge the on-disk state files: an incognito tab may have written
     // some before being flagged, and normal tabs must leave no trace either.
     this.deleteWebState();
@@ -693,6 +691,15 @@ export class meowTabInfo {
 
     // Reset the video sniffer for the new page.
     this.resetVideoSniffer();
+
+    // NOTE: the redirect guard chain is intentionally NOT cleared here. A new
+    // page usually means the previous redirect was followed, so clearing on
+    // every onPageBegin would reset the chain and the loop/chain detection
+    // (which counts navigations across pages) would never fire. The chain
+    // expires by itself after CHAIN_WINDOW_MS; it is explicitly cleared when
+    // the user starts a brand new navigation (meowTabsBunch.loadOnCurrentTab)
+    // or closes the tab (onClose).
+    this.redirectChainLength = redirectChainOf(this).urls().length;
 
     // If the browser is navigating directly to a video URL (e.g. .mp4),
     // ArkWeb renders it natively and the injected JS script does NOT run.
@@ -1115,59 +1122,6 @@ export class meowTabInfo {
     }
   }
 
-  /**
-   * Search in page.
-   */
-  searchInPage() {
-    try {
-      this.controller?.searchAllAsync(this.inputSearchKey);
-      this.isSearching = true;
-      this.searchedSearchKey = this.inputSearchKey || '';
-      meow(`Submit in-page search for [${this.inputSearchKey}]!`, 'meowTabInfo][searchInPage', meowLevel.INFO);
-    } catch (e) {
-      meow(`Failed to submit in-page search for [${this.inputSearchKey}]: ${e}`, 'meowTabInfo][searchInPage', meowLevel.ERROR);
-    }
-  }
-
-  /**
-   * Search last.
-   */
-  searchLast() {
-    try {
-      this.controller?.searchNext(false);
-    } catch (e) {
-      meow(`Failed to search last for [${this.searchedSearchKey}]: ${e}`, 'meowTabInfo][currentTabSearchLast', meowLevel.ERROR);
-    }
-  }
-
-  /**
-   * Search next.
-   */
-  searchNext() {
-    try {
-      this.controller?.searchNext(true);
-    } catch (e) {
-      meow(`Failed to search next for [${this.searchedSearchKey}]: ${e}`, 'meowTabInfo][currentTabSearchNext', meowLevel.ERROR);
-    }
-  }
-
-  /**
-   * Cancel current search.
-   */
-  searchCancel() {
-    try {
-      this.controller?.clearMatches();
-      this.isSearching = false;
-      this.inputSearchKey = '';
-      this.searchedSearchKey = '';
-      this.searchResultCount = 0;
-      this.currentSearchResultIdx = 0;
-      this.searchIsDone = true;
-    } catch (e) {
-      meow(`Failed to cancel for [${this.searchedSearchKey}]: ${e}`, 'meowTabInfo][currentTabSearchCancel', meowLevel.ERROR);
-    }
-  }
-
   // Web settings
 
   /**
@@ -1253,11 +1207,46 @@ export class meowTabInfo {
     const scheme = url.split(':')[0];
     if (!viewableSchemes.includes(scheme)) {
       intercept = true;
-      // Ask for decision from the user to jump or not.
+      // Ask for decision from the user to jump or not. Confirm → replay this
+      // URL inside the tab; the tab is passed as the third param.
       meow(`Jump to [${url}]?`, 'meowTabInfo][requestload');
-      requestDialog(this.myUi.myDialog, openDialogRequestType.JUMP, [this.url, event.data.getRequestUrl()], true);
+      requestDialog(this.myUi.myDialog, openDialogRequestType.JUMP, [this.url, url, this, url], true);
+    } else if (isFullPageUrl(url)) {
+      // Abnormal-redirect guard: detect loops (the same page requested again
+      // within a short window) and endless chains (too many navigations in a
+      // row). A blocked URL is remembered and replayed when the user lets the
+      // page pass (see onRedirectPassed).
+      const verdict = redirectGuardVerdict(this, url);
+      if (verdict !== 'none') {
+        const chain = redirectChainOf(this);
+        intercept = true;
+        this.pendingRedirectUrl = url;
+        this.redirectChainLength = chain.urls().length;
+        meow(`Blocked redirect [${verdict}] → [${url}] (${describeRedirectChain(chain)})`, 'meowTabInfo][requestload');
+        // Ask the user whether to load it anyway.
+        requestDialog(this.myUi.myDialog, openDialogRequestType.JUMP, [this.url, url, this, url], true);
+      } else {
+        this.redirectChainLength = redirectChainOf(this).urls().length;
+      }
     }
     return intercept;
+  }
+
+  /**
+   * Called after the user confirmed a blocked navigation (JUMP dialog → OK).
+   * Loads the remembered URL inside this tab.
+   */
+  onRedirectPassed() {
+    const pending = this.pendingRedirectUrl;
+    this.pendingRedirectUrl = '';
+    if (!pending) {
+      return;
+    }
+    try {
+      this.controller?.loadUrl(pending);
+    } catch (e) {
+      meow(`Replay blocked redirect [${pending}] failed: ${e}`, 'meowTabInfo][onRedirectPassed', meowLevel.ERROR);
+    }
   }
 
   requestActivateContent() {
@@ -1451,14 +1440,5 @@ export class meowTabInfo {
     }
 
     requestDialog(this.myUi.myDialog, openDialogRequestType.HTTP_AUTH, event, true);
-  }
-
-  receiveSearchResult(result: OnSearchResultReceiveEvent) {
-    if (!this.isSearching) {
-      return;
-    }
-    this.currentSearchResultIdx = result.activeMatchOrdinal;
-    this.searchResultCount = result.numberOfMatches;
-    this.searchIsDone = result.isDoneCounting;
   }
 }

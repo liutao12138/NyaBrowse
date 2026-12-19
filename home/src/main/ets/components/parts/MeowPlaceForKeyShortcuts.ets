@@ -5,7 +5,6 @@ import lazy { requestDialog } from '../../hosts/system/dialogs/scripts/dialog';
 import { meowUiGoBackSource, meowUiHost } from '../../hosts/system/windows/classes/meowUiHost';
 import lazy { newOrCallWindow } from '../../hosts/system/windows/scripts/multiwindows';
 import { meowKeyboardMan } from '../../hosts/userdata/keyshortcuts/classes/meowKeyboardMan';
-import { searchInPageInputId } from '../constants';
 import lazy { defaultAnimation, getMySettings } from '../settings';
 
 @Builder
@@ -54,17 +53,6 @@ export function MeowPlaceForKeyShortcuts(
       } catch (e) {
         meow(`Focus Address Failed: ${e}`, `MeowPlaceForShortcuts`, meowLevel.WARN);
       }
-    });
-    Blank().keyboardShortcut(myKey.searchInPage.value, myKey.searchInPage.keys, () => {
-      if (!myUi.inPageSearchShow) {
-        animateToImmediately(defaultAnimation(), () => {
-          myUi.inPageSearchShow = true;
-        });
-      } else {
-        // Focus
-        focusControl.requestFocus(searchInPageInputId);
-      }
-      meow(`Search in Page!`, `MeowPlaceForShortcuts`, meowLevel.WARN);
     });
     Blank().keyboardShortcut(myKey.fullscreen.value, myKey.fullscreen.keys, () => {
       myUi.fullscreenFull();

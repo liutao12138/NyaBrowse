@@ -177,9 +177,6 @@ struct MeowWeb {
           this.pk.requestHttpAuth(event);
           return true;
         })
-        .onSearchResultReceive((result) => {
-          this.pk.receiveSearchResult(result);
-        })
         .onActivateContent(() => {
           this.pk.requestActivateContent();
         })
