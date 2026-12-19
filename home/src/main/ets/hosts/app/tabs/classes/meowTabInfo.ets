@@ -218,8 +218,13 @@ export class meowTabInfo {
   collectSniffedVideos() {
     if (!this.controller) return;
     meow('Collecting sniffed videos via runJavaScript.', 'meowTabInfo][collectSniffedVideos', meowLevel.INFO);
+    // NOTE: a single expression on purpose. runJavaScript returns the
+    // completion value of the LAST statement, so `JSON.stringify(...); arr = []`
+    // would yield the reassigned (empty) array, not the JSON string.
+    // Return the OBJECT (not JSON.stringify) — ArkWeb serializes objects
+    // natively; returning a pre-stringified string gets double-quoted.
     this.controller.runJavaScript(
-      'JSON.stringify(window.__meowVideoSnifferResults || []); window.__meowVideoSnifferResults = [];'
+      '(function(){ var r = window.__meowVideoSnifferResults || []; window.__meowVideoSnifferResults = []; return r; })();'
     ).then((raw: string) => {
       if (!raw) return;
       try {
