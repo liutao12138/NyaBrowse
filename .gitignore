@@ -9,3 +9,7 @@
 /.appanalyzer
 /.bitfun
 /.idea
+
+# Icon exports, fully reproducible from previews/icons/*.svg
+# via `node previews/icons/build_icons.js`.
+/previews/icons/out/

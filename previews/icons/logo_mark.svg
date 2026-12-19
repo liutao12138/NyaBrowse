@@ -1,0 +1,52 @@
+<!--
+  logo_mark.svg — the icon mark WITHOUT the squircle background.
+
+  This is the foreground layer of the HarmonyOS layered icon
+  (AppScope/resources/base/media/foreground.png and the home module copy).
+  The canvas is a full-bleed 1024x1024 transparent square; the mark is scaled
+  down to ~62% and centred so that the launcher's mask keeps it inside the
+  safe zone instead of clipping the ears or the redirect arrow.
+
+  Theme: a blocked redirect (orange arrow cut by the guard bar) leaping out of
+  the top gate of a guard ring, with quick-shortcut bars for ease of use.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="ring" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#F4F8F5"/>
+      <stop offset="1" stop-color="#D6E3DA"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#FF5F45"/>
+      <stop offset="1" stop-color="#FFA05C"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(256 256) scale(0.62) translate(-256 -256)">
+    <!-- cat ears -->
+    <path d="M150 236 L170 120 L250 196 Z" fill="url(#ring)"/>
+    <path d="M362 236 L342 120 L262 196 Z" fill="url(#ring)"/>
+    <!-- inner ears -->
+    <path d="M178 218 L188 154 L224 190 Z" fill="#1B2E23" fill-opacity="0.9"/>
+    <path d="M334 218 L324 154 L288 190 Z" fill="#1B2E23" fill-opacity="0.9"/>
+
+    <!-- guard ring, gap (the gate) at the top -->
+    <circle cx="256" cy="292" r="150" fill="none" stroke="url(#ring)" stroke-width="40"
+            stroke-linecap="round"
+            stroke-dasharray="838 104"
+            transform="rotate(-64 256 292)"/>
+
+    <!-- blocked redirect: arrow leaping up-right, cut by the guard bar -->
+    <path d="M232 150 L312 70" fill="none" stroke="url(#accent)" stroke-width="34" stroke-linecap="round"/>
+    <path d="M326 56 L330 130 L256 126 Z" fill="url(#accent)"/>
+    <path d="M238 84 L300 146" fill="none" stroke="#18291F" stroke-width="46" stroke-linecap="round"/>
+    <path d="M238 84 L300 146" fill="none" stroke="url(#accent)" stroke-width="26" stroke-linecap="round"/>
+
+    <!-- ease-of-use: three quick-shortcut bars -->
+    <g stroke="#FF6B4A" stroke-width="17" stroke-linecap="round">
+      <line x1="40" y1="256" x2="92" y2="256" stroke-opacity="0.92"/>
+      <line x1="40" y1="302" x2="92" y2="302" stroke-opacity="0.6"/>
+      <line x1="40" y1="348" x2="92" y2="348" stroke-opacity="0.34"/>
+    </g>
+  </g>
+</svg>
