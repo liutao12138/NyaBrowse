@@ -141,6 +141,34 @@ export class meowBookmarkStash {
     return current;
   }
 
+  /**
+   * Adds a bookmark for the current page into the given folder.
+   * Deduplicates by URL: an existing entry is just refreshed (title / modified time).
+   * @param folder The target folder. Falls back to the root when undefined.
+   * @param label The bookmark title.
+   * @param url The bookmark URL.
+   * @returns True if the bookmark is (re)stored.
+   */
+  addBookmarkTo(folder: meowBookmarkItem | undefined, label: string, url: string): boolean {
+    const target = folder || this.root;
+    if (!url) {
+      return false;
+    }
+    for (const child of target.children) {
+      if (!child.isFolder && child.url === url) {
+        // Already bookmarked here: refresh and report.
+        child.title = label || child.title;
+        child.date_modified = nowHtmlTimestamp();
+        this.requestSaveToDisk();
+        return true;
+      }
+    }
+    target.children.push(new meowBookmarkItem(false, label, url, nowHtmlTimestamp(), nowHtmlTimestamp()));
+    target.date_modified = nowHtmlTimestamp();
+    this.requestSaveToDisk();
+    return true;
+  }
+
   // Files
 
   /**

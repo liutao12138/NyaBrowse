@@ -947,6 +947,14 @@
     {
       "name": "Vpn_about_body",
       "value": "免费订阅源，端到端实测对比。Ermaozi 延迟最优（anytls / hysteria2 节点 85–234 ms），其余源下载带宽都收敛在约 25 Mbps。选好节点后，所有网页流量都会走它。"
+    },
+    {
+      "name": "General_retry",
+      "value": "重试"
+    },
+    {
+      "name": "TabsSheet_reopen",
+      "value": "重新打开上次关闭的标签"
     }
   ]
 }

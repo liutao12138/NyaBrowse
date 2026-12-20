@@ -84,6 +84,14 @@ struct MeowTabsSheet {
           });
           this.closeMe();
         });
+        if (this.myUi.myTabs.recentlyClosed.length > 0) {
+          this.FooterButton($r('sys.symbol.undo'), $r('app.string.TabsSheet_reopen'), () => {
+            animateToImmediately(defaultAnimation(), () => {
+              this.myUi.myTabs.reopenLastClosedTab();
+            });
+            this.closeMe();
+          });
+        }
         Blank();
       }
       .width('100%')

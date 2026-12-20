@@ -97,6 +97,15 @@ export struct DownloadsPanel {
                           }
                         });
                       }
+                      if (item.item.retryable) {
+                        // Failed / interrupted / canceled: let the user retry.
+                        MooCapsuleButton({
+                          text: $r('app.string.General_retry'),
+                          clickAction: () => {
+                            this.myDawn.retryDownload(item.item); // Retry
+                          }
+                        });
+                      }
                       if (item.item.state == webview.WebDownloadState.COMPLETED) {
                         MooCapsuleButton({
                           text: $r('app.string.General_view'),

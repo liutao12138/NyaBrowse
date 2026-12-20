@@ -457,13 +457,17 @@ export class meowTabInfo {
   /**
    * Called when the tab is being closed.
    */
-  onClose() {
+  onClose(preserveWebState: boolean = false) {
     clearTimeout(this.saveHistoryTimeoutId);
     clearTimeout(this.wsBackupReqTmId);
     redirectGuardClear(this);
     // Always purge the on-disk state files: an incognito tab may have written
     // some before being flagged, and normal tabs must leave no trace either.
-    this.deleteWebState();
+    // Exception: a closed tab kept on the recently-closed stack preserves its
+    // web state so that "reopen last closed tab" can restore it.
+    if (!preserveWebState) {
+      this.deleteWebState();
+    }
 
     // Destroy the web node.
     if (this.isActive) {

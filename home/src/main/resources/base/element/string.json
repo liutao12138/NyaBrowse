@@ -947,6 +947,14 @@
     {
       "name": "Vpn_about_body",
       "value": "Free subscription sources, benchmarked end-to-end. Ermaozi wins on latency (anytls / hysteria2 nodes in the 85–234 ms range) while every source converges on roughly 25 Mbps download. Pick a node and every page is routed through it."
+    },
+    {
+      "name": "General_retry",
+      "value": "Retry"
+    },
+    {
+      "name": "TabsSheet_reopen",
+      "value": "Reopen last closed tab"
     }
   ]
 }

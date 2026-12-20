@@ -14,7 +14,7 @@ const compactControlButtons: string[] = [
   UnifiedButtonsType.REFRESH, UnifiedButtonsType.HOME
 ];
 const compactTitleButtons: string[] = [
-  UnifiedButtonsType.TABS, UnifiedButtonsType.MORE
+  UnifiedButtonsType.TABS, UnifiedButtonsType.ADD_BOOKMARK, UnifiedButtonsType.REOPEN_TAB, UnifiedButtonsType.MORE
 ];
 
 @Builder

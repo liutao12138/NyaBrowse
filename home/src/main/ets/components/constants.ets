@@ -82,6 +82,8 @@ export enum UnifiedButtonsType {
   NEW_TAB = 'NWT', // New tab (moved into the more panel to slim down the title bar)
   INCOGNITO = 'INC', // Incognito tab (moved into the more panel to slim down the title bar)
   VPN = 'VPN', // VPN panel: free subscription proxy, node picker & latency probes
+  ADD_BOOKMARK = 'ADD_BM', // Bookmark the current page (opens the bookmarks picker dialog)
+  REOPEN_TAB = 'REOPEN_TAB', // Reopen the most recently closed tab
 }
 
 /**
@@ -127,6 +129,8 @@ unifiedButtonIconMatches.set(UnifiedButtonsType.EXTENSIONS, $r('sys.symbol.root'
 unifiedButtonIconMatches.set(UnifiedButtonsType.NEW_TAB, $r('sys.symbol.plus'));
 unifiedButtonIconMatches.set(UnifiedButtonsType.INCOGNITO, $r('sys.symbol.eye_slash'));
 unifiedButtonIconMatches.set(UnifiedButtonsType.VPN, $r('sys.symbol.lock_shield'));
+unifiedButtonIconMatches.set(UnifiedButtonsType.ADD_BOOKMARK, $r('sys.symbol.star'));
+unifiedButtonIconMatches.set(UnifiedButtonsType.REOPEN_TAB, $r('sys.symbol.undo'));
 
 /**
  * Gets the icon of a button.

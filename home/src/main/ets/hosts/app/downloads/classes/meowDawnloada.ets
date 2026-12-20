@@ -102,6 +102,7 @@ export class meowDawnloada {
 
       // LINKSTART
       item.start(targetPath);
+      meowItem.targetPath = targetPath; // Remember for "retry".
       meow(`confirmDownload: [${item.getGuid()}][${item.getUrl()}] → [${targetPath}]`, 'meowDawnloada][confirmDownload', meowLevel.WARN);
       setTimeout(() => {
         animateToImmediately(defaultAnimation(), () => {
@@ -132,6 +133,33 @@ export class meowDawnloada {
   cancelDownload(meowItem: meowDawnloadaItem) {
     meowItem.item.cancel();
     meow(`cancelDownload: [${meowItem.item.getGuid()}][${meowItem.item.getUrl()}]`, 'meowDawnloada][cancelDownload', meowLevel.WARN);
+  }
+
+  /**
+   * Retry a failed / interrupted / canceled download.
+   * The web download item may lose its full path after an interruption, so the
+   * target path is remembered on the meowDawnloadaItem and used here; if it is
+   * somehow gone too, fall back to a fresh path derived from the URL.
+   * @param meowItem The meowDawnloadaItem.
+   */
+  retryDownload(meowItem: meowDawnloadaItem) {
+    const item = meowItem.item;
+    try {
+      let targetPath = item.getFullPath() || meowItem.targetPath;
+      if (!targetPath) {
+        // Last resort: derive a path from the URL (same scheme as confirmDownload).
+        const name = item.getSuggestedFileName() || meowItem.fileName || 'download';
+        targetPath = uri_2_path(name);
+      }
+      item.start(targetPath);
+      meowItem.targetPath = targetPath;
+      meow(`retryDownload: [${item.getGuid()}][${item.getUrl()}] → [${targetPath}]`, 'meowDawnloada][retryDownload', meowLevel.WARN);
+      if (!isBackgroundDataTransferRunning()) {
+        requestBackgroundDataTransfer();
+      }
+    } catch (e) {
+      meow(`retryDownload failed: ${e}`, 'meowDawnloada][retryDownload', meowLevel.ERROR);
+    }
   }
 
   /**

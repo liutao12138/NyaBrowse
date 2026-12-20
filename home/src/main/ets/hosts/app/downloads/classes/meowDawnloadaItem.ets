@@ -9,6 +9,7 @@ export class meowDawnloadaItem {
   @Trace totalSize: number;
   @Trace url: string;
   @Trace mimeType: string;
+  @Trace targetPath: string = ''; // Remembered so that "retry" can restart the download at the same path.
   // Dynamic
   @Trace progress: number;
   @Trace state: webview.WebDownloadState;
@@ -39,5 +40,12 @@ export class meowDawnloadaItem {
       this.currentSpeed = item.getCurrentSpeed();
     });
     // meow(`DownloadItem: ${this.fileName} - ${this.progress}% (${this.currentSize}/${this.totalSize})`, 'meowDawnloadaItem');
+  }
+
+  /**
+   * Whether this item is in a retryable state: failed / interrupted / canceled.
+   */
+  get retryable() {
+    return this.state == webview.WebDownloadState.INTERRUPTED || this.state == webview.WebDownloadState.CANCELED;
   }
 }

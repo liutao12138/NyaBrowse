@@ -1,5 +1,6 @@
 import { defaultRoundedRadius } from '../../catstypicalframework/utils/ui';
 import lazy { WoofBookmarksDialog } from '../../dialogs/parts/WoofBookmarks/WoofBookmarks';
+import lazy { WoofBookmarkAddDialog } from '../../dialogs/public/WoofBookmarkAdd/WoofBookmarkAdd';
 import lazy { WoofCatsDevDialog } from '../../dialogs/parts/WoofCatsDev/WoofCatsDevCards';
 import lazy { WoofCreditsDialog } from '../../dialogs/parts/WoofCredits/WoofCredits';
 import lazy { WoofDownloadsDialog } from '../../dialogs/parts/WoofDownloads/WoofDownloads';
@@ -246,6 +247,11 @@ struct MeowPlaceForDialogs {
     width: '95%',
     cornerRadius: defaultRoundedRadius + 4,
   });
+  woofBookmarkAddDialogController: CustomDialogController = new CustomDialogController({
+    builder: WoofBookmarkAddDialog({ myUi: this.myUi }),
+    alignment: DialogAlignment.Center,
+    cornerRadius: defaultRoundedRadius + 4,
+  });
 
   // The request object each dialog was last opened for. Used to skip a stale
   // re-trigger: `lastRequest` lives on the per-window meowDialogManager (it
@@ -369,6 +375,9 @@ struct MeowPlaceForDialogs {
         break;
       case openDialogRequestType.VPN:
         this.openDialog(this.woofVpnDialogController, lastRequest);
+        break;
+      case openDialogRequestType.BOOKMARK_ADD:
+        this.openDialog(this.woofBookmarkAddDialogController, lastRequest);
         break;
       default:
         break;

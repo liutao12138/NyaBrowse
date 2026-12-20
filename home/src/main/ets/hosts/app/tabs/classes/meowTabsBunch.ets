@@ -38,6 +38,14 @@ export class meowTabsBunch {
    * private tab and then typed a URL. Reset as soon as a normal tab is created.
    */
   lastSeenIncognito: boolean = false;
+  /**
+   * Stack of recently closed tabs (most recent last), used by "reopen last closed tab".
+   * A closed tab keeps its web-state files on disk (its node is disposed, the
+   * state is NOT deleted), so reopening is just: new tab with the same
+   * webStateId, marked as restoring.
+   */
+  @Trace recentlyClosed: meowTabInfo[] = [];
+  static readonly MAX_RECENTLY_CLOSED: number = 10;
   // Promise lock
   private static initPromise: Promise<void> | undefined = undefined;
 
@@ -399,6 +407,18 @@ export class meowTabsBunch {
 
     this.tabs.splice(idx, 1);
 
+    // Push to the recently-closed stack so the user can reopen it.
+    // Incognito tabs leave nothing worth reopening (their states are never
+    // persisted), so they are not stacked.
+    const keepForReopen = closedTab != undefined && !closedTab.isIncognito;
+    if (keepForReopen) {
+      this.recentlyClosed.push(closedTab!);
+      while (this.recentlyClosed.length > meowTabsBunch.MAX_RECENTLY_CLOSED) {
+        const dropped = this.recentlyClosed.shift();
+        dropped?.deleteWebState(); // Free the on-disk state of the evicted tab.
+      }
+    }
+
     // Remember the mode of the tab the user just left, so a later "new tab"
     // keeps browsing privately instead of silently recording history again.
     if (closedTab?.isIncognito) {
@@ -414,8 +434,8 @@ export class meowTabsBunch {
       scrubIncognitoTraces();
     }
 
-    // Delete web state
-    closedTab.onClose();
+    // Delete web state (unless the tab is kept for "reopen last closed tab")
+    closedTab.onClose(keepForReopen);
 
     if (closedTab == this.currentTab) {
       if (this.tabs.length == 0) {
@@ -439,6 +459,27 @@ export class meowTabsBunch {
     if (this.currentTab) {
       this.closeTab(this.tabs.indexOf(this.currentTab));
     }
+  }
+
+  /**
+   * Reopens the most recently closed tab (undo-close), like Ctrl+Shift+T.
+   * The closed tab kept its web-state files on disk, so the reopen restores
+   * its browsing state instead of just loading the URL again.
+   * @returns True if a tab was reopened.
+   */
+  reopenLastClosedTab(): boolean {
+    const closedTab = this.recentlyClosed.pop();
+    if (!closedTab) {
+      meow(`reopenLastClosedTab: nothing to reopen`, 'meowTabsBunch][reopenLastClosedTab', meowLevel.WARN);
+      return false;
+    }
+    // Re-attach it to this bunch: same object, same webStateId, restorable.
+    closedTab.restoringWebState = true;
+    this.tabs.push(closedTab);
+    this.switchTo(this.tabs.length - 1);
+    this.updateSaveStat();
+    meow(`Reopened tab [${closedTab.url}] from recently-closed stack`, 'meowTabsBunch][reopenLastClosedTab', meowLevel.WARN);
+    return true;
   }
 
   /**
