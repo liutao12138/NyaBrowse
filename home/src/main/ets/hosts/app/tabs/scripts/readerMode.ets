@@ -199,14 +199,31 @@ export function readerExtractScript(): string {
     if (isJunk(el)) return '';
     var tag = el.tagName;
 
-    // IMG: keep as a plain <img> with an absolute src (data-src promoted).
+    // IMG: keep as a plain <img> with an absolute src.
+    //
+    // Lazy-load pages (class="lazy") keep the real poster in data-src /
+    // data-original and park a placeholder (loading.svg, a 1px gif, a
+    // blank/spacer) in src until the card scrolls into view. The plain
+    // src is therefore often NOT the picture: prefer the data-* attributes,
+    // and treat a placeholder src as "no image yet" so we don't ship a
+    // spinner / broken tile into the reader.
     if (tag === 'IMG') {
-      var src = el.getAttribute('src') || el.getAttribute('data-src') || el.getAttribute('data-original') || '';
+      var alt = el.getAttribute('alt') || '';
+      var src = el.getAttribute('data-src') || el.getAttribute('data-original')
+        || el.getAttribute('data-true-src') || el.getAttribute('data-lazy') || '';
+      if (!src) src = el.getAttribute('src') || '';
       if (!src) src = absSrc(el, 'srcset');
+      // A placeholder src counts as missing unless nothing better exists.
+      var isPlaceholder = /^(data:|\\/?img\\/(loading|blank|spacer|placeholder|lazy)|.*\\/(loading|blank|spacer|placeholder|lazy)[^\\/]*\\.(svg|gif|png))$/i.test(src);
+      if (isPlaceholder) {
+        // Try srcset as the last resort; otherwise drop the image entirely
+        // (the card keeps its heading) rather than render a spinner.
+        var fromSet = absSrc(el, 'srcset');
+        if (fromSet) src = fromSet;
+        else return '';
+      }
       if (src) {
-        var alt = el.getAttribute('alt') || '';
-        var out = '<img src="' + src.replace(/"/g, '&quot;') + '" alt="' + alt.replace(/"/g, '&quot;') + '" />';
-        return out;
+        return '<img src="' + src.replace(/"/g, '&quot;') + '" alt="' + alt.replace(/"/g, '&quot;') + '" />';
       }
       return '';
     }
@@ -434,6 +451,48 @@ export function readerExtractScript(): string {
       r.extractTextLen = out.textLength;
       r.extractHtmlLen = out.html.length;
       r.extractHead = out.html.slice(0, 200);
+      // Lazy-load census: how many <img> still carry a placeholder src
+      // (loading.svg / data: gif) and whether the real poster sits in
+      // data-src / data-original instead.
+      var imgs = document.querySelectorAll('img');
+      var lazyPh = 0, recoverable = 0, samples = [];
+      for (var q = 0; q < imgs.length; q++) {
+        var s = imgs[q].getAttribute('src') || '';
+        var isPh = /loading|placeholder|lazy|blank|spacer/i.test(s) || s.indexOf('data:') === 0 || s === '';
+        if (isPh) {
+          lazyPh++;
+          var d = imgs[q].getAttribute('data-src') || imgs[q].getAttribute('data-original') || imgs[q].getAttribute('data-true-src') || '';
+          if (d) { recoverable++; if (samples.length < 3) samples.push(s + ' => ' + d.slice(0, 60)); }
+          else if (samples.length < 3) {
+            // Dump EVERY attribute of an unrecoverable placeholder so we can
+            // see where the real poster URL actually lives, if anywhere.
+            var attrs = [];
+            for (var z = 0; z < imgs[q].attributes.length; z++) {
+              var at = imgs[q].attributes[z];
+              attrs.push(at.name + '=' + (at.value || '').slice(0, 50));
+            }
+            samples.push('[' + attrs.join(' | ') + ']');
+          }
+        }
+      }
+      r.imgTotal = imgs.length;
+      r.imgLazyPlaceholder = lazyPh;
+      r.imgRecoverable = recoverable;
+      r.imgSamples = samples;
+      // Hypothesis test: do lazy <img>s that are scrolled into view get a
+      // real src? We can't await the IO callback synchronously, so just
+      // record what is currently filled vs placeholder among lazy images.
+      var lazyAll = document.querySelectorAll('img.lazy, img[class*=lazy]');
+      var lazyFilled = 0, lazyEmpty = 0, lazyEx = [];
+      for (var w = 0; w < lazyAll.length; w++) {
+        var ls = lazyAll[w].getAttribute('src') || '';
+        if (/loading|data:|^$/i.test(ls)) lazyEmpty++;
+        else { lazyFilled++; if (lazyEx.length < 2) lazyEx.push(ls.slice(0, 55)); }
+      }
+      r.lazyTotal = lazyAll.length;
+      r.lazyFilled = lazyFilled;
+      r.lazyEmpty = lazyEmpty;
+      r.lazyEx = lazyEx;
     } catch (e) { r.err = String(e); }
     return r;
   };
@@ -478,7 +537,7 @@ export function readerPagedJs(maxPages: number = 8): string {
  * Build the JS that dumps the debug info of window.__meowReaderDebug().
  */
 export function readerDebugJs(): string {
-  return `JSON.stringify(window.__meowReaderDebug ? window.__meowReaderDebug() : { err: 'no debug fn' });`;
+  return `JSON.stringify({ installed: !!window.__meowReaderInstalled, hasReader: typeof window.__meowReader, hasDebug: typeof window.__meowReaderDebug, url: location.href });`;
 }
 
 /**
