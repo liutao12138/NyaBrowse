@@ -391,6 +391,20 @@ export class meowTabsBunch {
   }
 
   /**
+   * Create a new tab WITHOUT switching to it (stays in the background).
+   * Used by the long-press context menu's "open in new tab" so the current
+   * page keeps the focus while the link is collected in the background.
+   * @param url The URL to load.
+   * @returns The new meowTabInfo.
+   */
+  async newTabBackground(url?: string): Promise<meowTabInfo> {
+    if (!meowTabsBunch.initialized) {
+      await meowTabsBunch.init();
+    }
+    return this.newTabBare(url, undefined, true);
+  }
+
+  /**
    * Close a tab.
    * @param idx The tab index.
    */
@@ -609,7 +623,7 @@ export class meowTabsBunch {
     if (this.currentTab) {
       await this.currentTab.updateWebZoomLevel();
       this.currentTab.zoomLevel = Math.min(maximumWebScaleLevel, this.currentTab.zoomLevel + 10);
-      await this.zoomCurrent();
+      await this.currentTab.applyZoomLevel(); // applies + remembers per site
     }
   }
 
@@ -620,24 +634,22 @@ export class meowTabsBunch {
     if (this.currentTab) {
       await this.currentTab.updateWebZoomLevel();
       this.currentTab.zoomLevel = Math.max(minimumWebScaleLevel, this.currentTab.zoomLevel - 10);
-      await this.zoomCurrent();
+      await this.currentTab.applyZoomLevel(); // applies + remembers per site
     }
   }
 
   /**
    * Use AIPageCommand to zoom current tab to this.currentTab.webScale / 100.
+   * Also remembers the level for the current site (per-site zoom memory).
+   * NOTE: kept for external callers; the zoom buttons use
+   * meowTabInfo.applyZoomLevel() directly so the logic lives next to the
+   * per-site zoom memory (meowTabInfo.zoomMemory).
    */
   async zoomCurrent() {
     if (!this.currentTabControllerPresent()) {
       return;
     }
-    try {
-      const command = `{ "method": "setZoomLevel", "params": { "zoomLevel": ${this.currentTab!.zoomLevel / 100} } }`;
-      let result: string = await this.currentTab!.controller!.executeAIPageCommand(command);
-      meow(`zoomCurrent(${this.currentTab!.zoomLevel / 100}) executeAIPageCommand result: ${result}`, 'meowTabBunch');
-    } catch (error) {
-      meow(`zoomCurrent(${this.currentTab!.zoomLevel / 100}) executeAIPageCommand ErrorCode: ${(error as BusinessError).code}, Message: ${(error as BusinessError).message}`, 'meowTabBunch', meowLevel.ERROR);
-    }
+    await this.currentTab!.applyZoomLevel();
   }
 
   // GETTERS

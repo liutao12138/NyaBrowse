@@ -182,6 +182,17 @@ export function disableWebJavaScriptSites() {
   return getMySettings().settingsData[56].value as string[];
 }
 
+// Reader
+
+/**
+ * The base font size (in percent) used by the reader mode overlay.
+ * @returns The font size percentage. e.g. 100 = default 17px.
+ */
+export function readerFontSize() {
+  const v = getMySettings().settingsData[95].value as number;
+  return v > 0 ? v : 100;
+}
+
 // Context menu
 
 export function contextMenuEnabled() {

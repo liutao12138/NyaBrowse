@@ -11,7 +11,7 @@ import lazy { icoArrayBufferToPixelMap } from "../../../../catstypicalframework/
 import lazy { addUnitsToSize, downloadFileHttp, packToFileFromPixelMap, readArrayBuffer, saveHybridSafe, unlinkFile } from "../../../../catstypicalframework/utils/storage";
 import lazy { findAllIndices } from "../../../../catstypicalframework/utils/strings";
 import lazy { belongsToDomain, domainOf } from "../../../../catstypicalframework/utils/url";
-import lazy { WebPermissionEntry, WebPermissionOption, webPermissionProtectedResources } from "../../../../components/constants";
+import lazy { maximumWebScaleLevel, minimumWebScaleLevel, WebPermissionEntry, WebPermissionOption, webPermissionProtectedResources } from "../../../../components/constants";
 import lazy { defaultAnimation, getMySettings } from "../../../../components/settings";
 import lazy { openDialogRequestType } from "../../../system/dialogs/classes/meowDialogManager";
 import lazy { requestDialog } from "../../../system/dialogs/scripts/dialog";
@@ -77,6 +77,10 @@ export class meowTabInfo {
   @Trace canForw: boolean = false;
   @Trace zoomLevel: number = 100; // This is only a record of status, changing this won't trigger any action.
   lastWebScrollY: number | undefined = undefined; // Last known web scroll offset, for title bar auto-hide direction detection.
+  // Per-site zoom memory: domain -> last zoom level (percent, e.g. 130).
+  // Survives navigation within the same site and across tabs of the same site,
+  // so zooming in on site A is remembered when A is opened again.
+  static zoomMemory: Map<string, number> = new Map();
   // Popup
   @Trace showingPopup: boolean = false;
   @Trace popupController: WebviewController | undefined;
@@ -908,6 +912,9 @@ export class meowTabInfo {
     this.progress = 0;
     this.endOfLoadTimestamp = Number.MAX_VALUE; // then later truely set by onPageEndLoadFinished
 
+    // Apply this site's remembered zoom (per-site zoom memory).
+    this.applyZoomMemory();
+
     // Reset the video sniffer for the new page.
     this.resetVideoSniffer();
 
@@ -1260,6 +1267,57 @@ export class meowTabInfo {
   }
 
   /**
+   * Remember the current zoom level for the current site (per-site memory).
+   * Called after the zoom is applied, and when a page finishes loading —
+   * by then the user may have used pinch-zoom, which never passes through
+   * the zoom buttons.
+   */
+  rememberZoom() {
+    const d = domainOf(this.url);
+    if (d) {
+      meowTabInfo.zoomMemory.set(d, this.zoomLevel);
+    }
+  }
+
+  /**
+   * Apply the remembered zoom of the current site (if any) and push it to the
+   * web. Called from onPageBegin; the controller may not exist yet (first
+   * navigation), in which case updateWebSettings -> updateWebZoomLevel runs
+   * on the next begin and picks the memory up from there.
+   */
+  applyZoomMemory() {
+    const d = domainOf(this.url);
+    if (!d) return;
+    const remembered = meowTabInfo.zoomMemory.get(d);
+    if (remembered === undefined) return;
+    if (remembered === this.zoomLevel) {
+      // The record matches — still push it so a fresh web applies it.
+      this.applyZoomLevel();
+      return;
+    }
+    this.zoomLevel = remembered;
+    meow(`applyZoomMemory: [${d}] remembered zoom ${remembered}`, 'meowTabInfo][applyZoomMemory');
+    this.applyZoomLevel();
+  }
+
+  /**
+   * Push this.zoomLevel to the web via AIPageCommand and remember it.
+   */
+  applyZoomLevel() {
+    try {
+      const command = `{ "method": "setZoomLevel", "params": { "zoomLevel": ${this.zoomLevel / 100} } }`;
+      this.controller?.executeAIPageCommand(command).then((result) => {
+        meow(`applyZoomLevel(${this.zoomLevel}) result = ${result}`, 'meowTabInfo][applyZoomLevel');
+      }).catch((e: BusinessError) => {
+        meow(`applyZoomLevel failed, error = ${e}`, 'meowTabInfo][applyZoomLevel', meowLevel.ERROR);
+      });
+    } catch (e) {
+      meow(`applyZoomLevel execution failed, error = ${e}`, 'meowTabInfo][applyZoomLevel', meowLevel.ERROR);
+    }
+    this.rememberZoom();
+  }
+
+  /**
    * Updates the current web page zoom level using AIPageCommand, to this.zoomLevel.
    */
   async updateWebZoomLevel() {
@@ -1275,6 +1333,9 @@ export class meowTabInfo {
             const r: getZoomLevelResult = JSON.parse(result);
             if (r && typeof r.zoomLevel === 'number' && !Number.isNaN(r.zoomLevel)) {
               this.zoomLevel = Math.round(r.zoomLevel * 10) * 10;
+              // Sync the per-site memory whenever the web reports its zoom
+              // (covers pinch-zoom, which never goes through the buttons).
+              this.rememberZoom();
             }
           }
         })

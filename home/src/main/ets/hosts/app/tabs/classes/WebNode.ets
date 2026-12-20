@@ -507,6 +507,10 @@ struct MeowWeb {
             this.pk.showMenu = false;
           }, requestVisit: (u) => {
             this.pk.myUi.openNewTab(u);
+          }, requestNewTab: (u) => {
+            // Explicitly open in a background new tab: the current tab keeps
+            // its page and focus.
+            this.pk.myUi.openNewTabBackground(u);
           }
         });
       }

@@ -705,6 +705,17 @@ export class meowUiHost {
   }
 
   /**
+   * Open a NEW TAB in the background: the current tab keeps the focus.
+   * Used by the long-press context menu's "open in new tab".
+   * @param url The URL.
+   */
+  openNewTabBackground(url: string) {
+    this.myTabs.newTabBackground(url).then(() => {
+      meow(`Opened background tab [${url}]`, 'meowUiHost][openNewTabBackground', meowLevel.WARN);
+    });
+  }
+
+  /**
    * Open a NEW INCOGNITO (private) TAB. History and web states are not recorded.
    * @param url The URL. Optional. If omitted, the new tab page is shown.
    */

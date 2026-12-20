@@ -101,6 +101,70 @@ export async function updateBackgroundDataTransferProcess(title: string, fileNam
   }
 }
 
+/**
+ * Notification id of the download finish/fail notice. Separate from the
+ * live-view progress notification so the two can coexist.
+ */
+export let downloadNotifyId: number = 42;
+
+/**
+ * Publish a plain (tap-to-open) notification about a download result.
+ * Tapping it opens the Downloads dialog via the want agent.
+ * @param title The notification title (e.g. a file name).
+ * @param text The notification body.
+ * @param context The host context.
+ */
+export async function publishDownloadNotice(title: string, text: string, context?: Context) {
+  if (!context) {
+    try {
+      context = UIContext.getAllUIContexts()[0].getHostContext();
+    } catch (e) {
+      console.warn('[publishDownloadNotice] Rejected for context cannot get.');
+      return;
+    }
+  }
+
+  // Resolve localised strings: the SDK's NotificationBasicContent takes
+  // plain strings, not Resources.
+  const textStr: string = text || '';
+
+  const bN = await getBundleName();
+  const aN = await getAbilityName();
+  let wantAgentInfo: wantAgent.WantAgentInfo = {
+    wants: [
+      {
+        bundleName: bN,
+        abilityName: aN,
+        parameters: {
+          meowTarget: openDialogRequestType.DOWNLOADS
+        }
+      }
+    ],
+    actionType: wantAgent.OperationType.START_ABILITY,
+    requestCode: 234
+  };
+
+  try {
+    const wantAgentObj = await wantAgent.getWantAgent(wantAgentInfo);
+    let request: notificationManager.NotificationRequest = {
+      content: {
+        notificationContentType: notificationManager.ContentType.NOTIFICATION_CONTENT_BASIC_TEXT,
+        normal: {
+          title: title,
+          text: textStr,
+          additionalText: 'NyaBrowse'
+        }
+      },
+      id: downloadNotifyId,
+      wantAgent: wantAgentObj
+    };
+    await notificationManager.publish(request);
+    console.info('[publishDownloadNotice] publish success.');
+  } catch (err) {
+    console.error(`[publishDownloadNotice] publish fail: ${JSON.stringify(err)}`);
+  }
+}
+
 export async function stopBackgroundDataTransfer(context?: Context) {
   if (backgroundTaskId === undefined) {
     console.warn('[stopBackgroundDataTransfer] Rejected for duplicated task existing.');

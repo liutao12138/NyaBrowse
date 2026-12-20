@@ -26,6 +26,8 @@ export struct oopsPreviewQrResults {
             this.requestCloseMenu();
           }, requestVisit: () => {
             this.requestVisit(res.originalValue);
+          }, requestNewTab: () => {
+            this.requestVisit(res.originalValue);
           }
         });
       }));

@@ -781,6 +781,22 @@
       "value": "󰄀  未知"
     },
     {
+      "name": "Notify_download_finished_title",
+      "value": "下载完成"
+    },
+    {
+      "name": "Notify_download_failed_title",
+      "value": "下载失败"
+    },
+    {
+      "name": "Notify_download_finished_text",
+      "value": "已保存到下载，点击查看"
+    },
+    {
+      "name": "Notify_download_failed_text",
+      "value": "点击打开下载面板重试"
+    },
+    {
       "name": "WindowAlias_illegalChars",
       "value": "不支持特殊字符：\\ / : * ? \" < > |"
     },
@@ -963,6 +979,18 @@
     {
       "name": "Reader_subtitle",
       "value": "阅读模式"
+    },
+    {
+      "name": "Reader_fontSize",
+      "value": "阅读模式字号"
+    },
+    {
+      "name": "Reader_fontSize_desc",
+      "value": "阅读模式覆盖层的正文字号基准。"
+    },
+    {
+      "name": "Reader_fontSize_reset",
+      "value": "重置"
     }
   ]
 }

@@ -1,6 +1,8 @@
+import lazy { common } from '@kit.AbilityKit';
 import { copyText } from '../../../catstypicalframework/utils/clipboard';
 import { isLegalUrl, jumpExternalUri } from '../../../catstypicalframework/utils/url';
 import { concatSearchWithEngine } from '../../../hosts/app/tabs/scripts/searchEngines';
+import { newOrCallWindow } from '../../../hosts/system/windows/scripts/multiwindows';
 import { MooSymbolButton } from '../../common/MooSymbolButton';
 
 @ComponentV2
@@ -11,6 +13,7 @@ export struct oopsPreviewActionsText {
   // Events
   @Event requestCloseMenu: () => void;
   @Event requestVisit: (reqUrl: string) => void;
+  @Event requestNewTab: (reqUrl: string) => void;
 
   build() {
     Scroll() {
@@ -26,7 +29,21 @@ export struct oopsPreviewActionsText {
             this.requestVisit(this.text);
             this.requestCloseMenu();
           }, isEnabled: this.visitable
-        }); // Visit
+        }); // Visit (current tab / new tab depending on caller)
+        MooSymbolButton({
+          icon: $r('sys.symbol.plus_square_dashed_on_square'), clickAction: () => {
+            // Open in a NEW TAB explicitly (keeps the current tab where it is).
+            this.requestNewTab(this.text);
+            this.requestCloseMenu();
+          }, isEnabled: this.visitable
+        }); // New tab
+        MooSymbolButton({
+          icon: $r('sys.symbol.rectangle'), clickAction: () => {
+            // Open in a NEW WINDOW (reuses an existing window of the same zone).
+            newOrCallWindow(getContext(this) as common.UIAbilityContext);
+            this.requestCloseMenu();
+          }, isEnabled: this.visitable
+        }); // New window
         MooSymbolButton({
           icon: $r('sys.symbol.magnifyingglass'), clickAction: () => {
             const result = concatSearchWithEngine(this.text).result;

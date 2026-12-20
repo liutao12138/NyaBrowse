@@ -1,9 +1,10 @@
 import lazy { common } from "@kit.AbilityKit";
 import lazy { AppStorageV2, UIContext } from "@kit.ArkUI";
 import lazy { webview } from "@kit.ArkWeb";
-import { isBackgroundDataTransferRunning, requestBackgroundDataTransfer, stopBackgroundDataTransfer, updateBackgroundDataTransferProcess } from "../../../../catstypicalframework/utils/background";
+import { isBackgroundDataTransferRunning, publishDownloadNotice, requestBackgroundDataTransfer, stopBackgroundDataTransfer, updateBackgroundDataTransferProcess } from "../../../../catstypicalframework/utils/background";
 import lazy { meow, meowLevel } from "../../../../catstypicalframework/utils/catsLogger";
 import lazy { addUnitsToSize, makeFilenameLegal, retrieveDownloadDirectory, showInFiles, uri_2_path } from "../../../../catstypicalframework/utils/storage";
+import { resource2String } from "../../../../catstypicalframework/utils/resource";
 import lazy { defaultAnimation } from "../../../../components/settings";
 import lazy { openDialogRequestType } from "../../../system/dialogs/classes/meowDialogManager";
 import lazy { requestDialogOnMostRecent } from "../../../system/dialogs/scripts/dialog";
@@ -45,6 +46,9 @@ export class meowDawnloada {
       }
       meowItem.fetchUpdate(item);
       this.statusUpdate();
+      // Notify the user: a finished-looking progress bar can hide a failure.
+      const failedCtx = UIContext.getLastFocusedUIContext()?.getHostContext() as common.UIAbilityContext;
+      publishDownloadNotice(meowItem.fileName, resource2String($r('app.string.Notify_download_failed_title'), failedCtx), failedCtx);
     });
     this.delegate.onDownloadFinish((item) => {
       meow(`onDownloadFinish: [${item.getGuid()}][${item.getUrl()}]`, 'meowDawnloada', meowLevel.WARN);
@@ -54,6 +58,9 @@ export class meowDawnloada {
       }
       meowItem.fetchUpdate(item);
       this.statusUpdate();
+      // Notify the user that the download is complete (tap opens Downloads).
+      const finishedCtx = UIContext.getLastFocusedUIContext()?.getHostContext() as common.UIAbilityContext;
+      publishDownloadNotice(meowItem.fileName, resource2String($r('app.string.Notify_download_finished_title'), finishedCtx), finishedCtx);
       if (isDownloadAutoView()) {
         const context = UIContext.getLastFocusedUIContext()?.getHostContext() as common.UIAbilityContext;
         if (context) {

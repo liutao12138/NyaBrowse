@@ -805,6 +805,22 @@
       "value": "󰄀  Unknown"
     },
     {
+      "name": "Notify_download_finished_title",
+      "value": "Download complete"
+    },
+    {
+      "name": "Notify_download_failed_title",
+      "value": "Download failed"
+    },
+    {
+      "name": "Notify_download_finished_text",
+      "value": "Saved to Downloads. Tap to view."
+    },
+    {
+      "name": "Notify_download_failed_text",
+      "value": "Tap to retry in the downloads panel."
+    },
+    {
       "name": "WindowAlias_illegalChars",
       "value": "Special characters not supported: \\ / : * ? \" < > |"
     },
@@ -963,6 +979,18 @@
     {
       "name": "Reader_subtitle",
       "value": "Reader mode"
+    },
+    {
+      "name": "Reader_fontSize",
+      "value": "Reader font size"
+    },
+    {
+      "name": "Reader_fontSize_desc",
+      "value": "The base text size in the reader mode overlay."
+    },
+    {
+      "name": "Reader_fontSize_reset",
+      "value": "Reset"
     }
   ]
 }

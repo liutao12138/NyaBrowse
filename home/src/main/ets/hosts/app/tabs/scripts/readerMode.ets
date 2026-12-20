@@ -695,6 +695,41 @@ export function readerPageHtml(parts: meowReaderArticlePart[], index: number, fa
     `<style>${READER_CSS}</style></head><body>${body}</body></html>`;
 }
 
+/**
+ * The reader font size (in percent) applied to the overlay's injected content.
+ * 100 = the built-in default (17px base). Scaled by READER_FONT_PERCENT.
+ * @param percent The font size percentage (clamped to a sane range).
+ */
+export function readerFontSizePercent(percent: number): number {
+  const v = Math.round(percent);
+  return v < 50 ? 50 : (v > 200 ? 200 : v);
+}
+
+/**
+ * The reader body max-width (in px) applied to the overlay's injected content.
+ * Default 760px (the prose reading measure); wide mode 1120px.
+ * @param wide True for the wide reading measure.
+ */
+export function readerBodyMaxWidth(wide: boolean): number {
+  return wide ? 1120 : 760;
+}
+
+/**
+ * The CSS override injected after READER_CSS: scales the body base font size
+ * and pins the body max-width, overriding the built-in defaults.
+ * @param percent The font size percentage.
+ * @param maxWidth The body max-width in px.
+ */
+export function readerCssOverride(percent: number, maxWidth: number): string {
+  const p = readerFontSizePercent(percent);
+  const w = Math.round(maxWidth);
+  return `
+  body { font-size: ${(17 * p / 100).toFixed(1)}px; }
+  body { max-width: ${w}px; }
+  ul:has(li img), ol:has(li img) { max-width: ${Math.max(w, 1120)}px; }
+`;
+}
+
 function escapeHtml(input: string): string {
   return input
     .replace(/&/g, '&amp;')

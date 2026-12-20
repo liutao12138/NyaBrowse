@@ -5,6 +5,7 @@ import { UniContentCard } from "../../../../components/common/UniContentCard";
 import { mooTextType, standardSpacing } from "../../../../components/constants";
 import { getMySettings } from "../../../../components/settings";
 import { domainOf } from "../../../../catstypicalframework/utils/url";
+import { readerFontSize } from "../../../../hosts/app/tabs/settings";
 import { openDialogRequestType } from "../../../../hosts/system/dialogs/classes/meowDialogManager";
 import { requestDialog } from "../../../../hosts/system/dialogs/scripts/dialog";
 import { meowUiHost } from "../../../../hosts/system/windows/classes/meowUiHost";
@@ -32,6 +33,32 @@ struct SettingsExperience {
             this.mySettings.setByIndex(73, r);
           }
         });
+      };
+
+      // Reader mode
+      UniContentCard({ title: $r('app.string.Reader_fontSize'), icon: $r('sys.symbol.doc_text') }) {
+        Text($r('app.string.Reader_fontSize_desc')).attributeModifier(new MooTextModifier());
+        Row({ space: standardSpacing }) {
+          MooCapsuleButton({
+            text: 'A-',
+            clickAction: () => {
+              this.mySettings.setByIndex(95, Math.max(75, readerFontSize() - 10));
+            }
+          });
+          Text(`${readerFontSize()}%`).attributeModifier(new MooTextModifier());
+          MooCapsuleButton({
+            text: 'A+',
+            clickAction: () => {
+              this.mySettings.setByIndex(95, Math.min(175, readerFontSize() + 10));
+            }
+          });
+          MooCapsuleButton({
+            text: $r('app.string.Reader_fontSize_reset'),
+            clickAction: () => {
+              this.mySettings.setByIndex(95, 100);
+            }
+          });
+        };
       };
 
       // Advanced (per-site lists). The per-site dialogs are reachable without

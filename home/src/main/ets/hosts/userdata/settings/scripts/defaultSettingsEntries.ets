@@ -142,4 +142,6 @@ export let defaultSettingsEntries: meowSettingsEntry[] = [
   new meowSettingsEntry('vpn_source', meowSettingsEntryType.STRING, 'ermaozi'), // #92, id of the active subscription source (see meowVpnSources)
   new meowSettingsEntry('vpn_node', meowSettingsEntryType.STRING, ''), // #93, key (sourceId::server::port) of the node the ArkWeb proxy points at
   new meowSettingsEntry('vpn_enabled', meowSettingsEntryType.BOOLEAN, 'true'), // #94, route web pages through the VPN
+  // Reader
+  new meowSettingsEntry('reader_font_size', meowSettingsEntryType.NUMBER, '100'), // #95, reader mode base font size in percent (default 17px * 100 / 100)
 ];
