@@ -6,12 +6,12 @@
         "type": "HarmonyOS",
         "material": {
           "storeFile": "C:/Users/Admin/.ohos/config/default.p12",
-          "storePassword": "00000018513681E9A815188905C548DAF0DC908CEE9D95CA707FD641D348946944F9DD9BCD7E8452",
+          "storePassword": "000000189A5D9740A1A55C4F9124577B88DF7FD1D3D30B6ECC354C41A1A129AB44EF63392AA30501",
           "keyAlias": "default",
-          "keyPassword": "00000018627F73699C3D482C0F8EB4BDA745EC6062260EACEEC3C1BC7F7E185438FEB7E3627A4843",
+          "keyPassword": "000000181F0D350CB0FFDF74E96B1BD7D9689CC679807D3A2B2DAA5857615F43E8BCA9188B8D9CED",
           "signAlg": "SHA256withECDSA",
-          "profile": "C:/Users/Admin/.ohos/config/defaultDebug.p7b",
-          "certpath": "C:/Users/Admin/.ohos/config/default.cer"
+          "profile": "C:/Users/Admin/.ohos/config/nya_specified_device.p7b",
+          "certpath": "C:/Users/Admin/.ohos/config/default_publish.cer"
         }
       }
     ],
