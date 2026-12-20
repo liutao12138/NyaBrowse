@@ -51,6 +51,24 @@ const ANTI_HIJACK_SCRIPT: string = `(function(){
         var a = __meowOwnAbs(arr[i].getAttribute('src'));
         if (a && out.indexOf(a) < 0) { out.push(a); }
       }
+      // A nested iframe belongs to this frame's tree: walk it and merge its
+      // declarations into ours, so the main frame pushes the union and the
+      // iframe's own libraries (AliPlayer!) reach the table before the
+      // iframe's script requests are answered.
+      try {
+        var fr = document.querySelectorAll('iframe');
+        for (var f = 0; f < fr.length; f++) {
+          try {
+            var d = fr[f].contentDocument;
+            if (!d) { continue; }
+            var fr2 = d.querySelectorAll('script[src]');
+            for (var g = 0; g < fr2.length; g++) {
+              var b = __meowOwnAbs(fr2[g].getAttribute('src'));
+              if (b && out.indexOf(b) < 0) { out.push(b); }
+            }
+          } catch (e2) { /* cross-origin iframe: its own report covers it */ }
+        }
+      } catch (e1) { /* no iframe to merge */ }
       if (window.__meowAntiHijack && window.__meowAntiHijack.setAll) {
         window.__meowAntiHijack.setAll(out);
       }
@@ -110,6 +128,14 @@ const ANTI_HIJACK_SCRIPT: string = `(function(){
     document.addEventListener('DOMNodeInserted', function(ev) {
       if (ev.target && ev.target.nodeType === 1) { __meowOwnReport(); }
     }, true);
+    // Late-arriving <script> tags inside an iframe: re-report periodically
+    // while the document is still young, cheap enough to keep for a minute.
+    var __lateTicks = 0;
+    var __lateTimer = setInterval(function() {
+      __lateTicks++;
+      __meowOwnReport();
+      if (__lateTicks >= 12) { clearInterval(__lateTimer); }
+    }, 250);
   } catch (e3) {
     // No observer support: the initial <script> list above is all we get.
     console.warn('[Meow] Anti-hijack script observer failed: ' + e3);
@@ -175,21 +201,26 @@ export function isScriptInjection(request: WebResourceRequest, mainFrameUrl: str
     if (!isScriptLike) {
       return false;
     }
-    // A script the page declares itself is part of the page, whatever domain
-    // it comes from.
+    // The frame's own URL, not the tab's: for an iframe request this is the
+    // iframe document's URL, so a script from the iframe's own host always
+    // passes (the player iframe on jsav10.top loads AliPlayer this way).
+    const mainDomain = domainOf(mainFrameUrl);
+    const reqDomain = domainOf(url);
+    if (mainDomain && reqDomain) {
+      if (reqDomain === mainDomain || mainDomain.endsWith('.' + reqDomain) || reqDomain.endsWith('.' + mainDomain)) {
+        return false;
+      }
+    }
+    // Cross-domain script: block it unless the page declares it itself, or
+    // the shared table is still empty (nothing reported yet — a late report
+    // from an iframe would have allowed this script, so let it through).
     if (isOwnScript && isOwnScript(url)) {
       return false;
     }
-    const mainDomain = domainOf(mainFrameUrl);
-    const reqDomain = domainOf(url);
-    if (!mainDomain || !reqDomain) {
-      return false;
+    if (mainDomain && reqDomain && OWN_SCRIPTS.isRemembered()) {
+      return true;
     }
-    if (reqDomain === mainDomain || mainDomain.endsWith('.' + reqDomain) || reqDomain.endsWith('.' + mainDomain)) {
-      return false;
-    }
-    // Cross-domain script the page never declared: runtime injection, block it.
-    return true;
+    return false;
   } catch (e) {
     meow(`isScriptInjection failed: ${e}`, 'antiHijack][isScriptInjection', meowLevel.WARN);
   }
@@ -201,9 +232,33 @@ export function isScriptInjection(request: WebResourceRequest, mainFrameUrl: str
  *
  * The injected script reports every `<script src>` it finds in the document;
  * `isOwn()` answers whether an intercepted request belongs to that list.
+ *
+ * The table is global, and the JS side re-pushes the union of every
+ * document's script list (see the per-frame bridge in ANTI_HIJACK_SCRIPT):
+ * the main frame keeps merging in the scripts its iframes declare, so an
+ * iframe's own library (e.g. AliPlayer from g.alicdn.com in the aliplayer
+ * iframe) lands in the table before the iframe's script request is answered.
  */
 export class meowOwnScriptTable {
   private ownScripts: string[] = [];
+
+  /**
+   * Merges in one document's report instead of replacing the whole list.
+   *
+   * Each frame runs the anti-hijack script and pushes its own list through
+   * the shared bridge; a replace would let the last report (always the main
+   * frame's) wipe out what the iframes declared, and their script requests
+   * are answered before those declarations arrive. Merging keeps every
+   * frame's declarations, which is the union the page really declared.
+   */
+  merge(scriptUrls: string[]): void {
+    for (let i = 0; i < scriptUrls.length; i++) {
+      const u: string = scriptUrls[i];
+      if (u && this.ownScripts.indexOf(u) < 0) {
+        this.ownScripts.push(u);
+      }
+    }
+  }
 
   /** Replaces the whole list with the one reported by the page. */
   setAll(scriptUrls: string[]): void {
@@ -215,6 +270,7 @@ export class meowOwnScriptTable {
       }
     }
     this.ownScripts = next;
+    this.remembered = this.ownScripts.length > 0;
   }
 
   /** How many scripts the page declared. */
@@ -225,6 +281,11 @@ export class meowOwnScriptTable {
   /** The script at `index`, for logging. */
   at(index: number): string {
     return this.ownScripts[index] || '';
+  }
+
+  /** Whether any site has reported an entry into this table yet. */
+  isRemembered(): boolean {
+    return this.remembered;
   }
 
   /** Whether the document declared this script itself. */
@@ -262,7 +323,7 @@ export const ANTI_HIJACK_PROXY: string = '__meowAntiHijack';
  */
 export function installAntiHijackBridge(controller: webview.WebviewController): boolean {
   try {
-    controller.registerJavaScriptProxy(OWN_SCRIPTS, ANTI_HIJACK_PROXY, ['setAll'], ['setAll']);
+    controller.registerJavaScriptProxy(OWN_SCRIPTS, ANTI_HIJACK_PROXY, ['setAll', 'merge'], ['setAll', 'merge']);
     return true;
   } catch (e) {
     meow(`installAntiHijackBridge failed: ${e}`, 'antiHijack][installBridge', meowLevel.WARN);
