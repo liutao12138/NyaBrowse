@@ -26,6 +26,7 @@ import lazy { getCurrentAppUserAgent, intelligentTrackingPrevention, recordNewHi
 import lazy { injectAntiHijackScript, installAntiHijackBridge, logOwnScripts } from "../scripts/antiHijack";
 import lazy { meowVideoSniffItem, isVideoMimeType, videoLabelFromUrl, isDirectVideoUrl } from "../scripts/videoSniffer";
 import lazy { meowReaderArticlePart, readerEligible, readerPagedJs } from "../scripts/readerMode";
+import lazy { llmConfigured, llmSummarize } from "../../../../catstypicalframework/utils/llm";
 import lazy { describeRedirectChain, isFullPageUrl, redirectChainOf, redirectGuardClear, redirectGuardVerdict } from "../scripts/redirectGuard";
 import lazy { TabNodeController } from "./WebNode";
 interface getZoomLevelResult {
@@ -135,6 +136,9 @@ export class meowTabInfo {
   @Trace readerTitle: string = '';
   @Trace readerParts: meowReaderArticlePart[] = [];
   @Trace readerIndex: number = 0;
+  // Reader AI summary (#99-#101 llm settings). Empty = not summarised yet.
+  @Trace readerSummary: string = '';
+  @Trace readerSummaryLoading: boolean = false;
   // In-page video player state, mirrored from the page's <video> element
   // by the media bridge script (videoMediaBridgeScript). Drives the custom
   // progress bar / play-pause controls drawn by MeowVideoPlayer.
@@ -395,6 +399,40 @@ export class meowTabInfo {
   }
 
   /**
+   * Summarise the reader article with the configured LLM (#99-#101).
+   * No-ops (leaves the summary empty) when the LLM is not configured.
+   * The raw text of ALL parts is concatenated and truncated by llmSummarize.
+   */
+  readerSummarize() {
+    if (this.readerSummaryLoading || this.readerParts.length === 0) {
+      return;
+    }
+    if (!llmConfigured()) {
+      meow('readerSummarize: LLM not configured (endpoint / model)', 'meowTabInfo][reader', meowLevel.WARN);
+      return;
+    }
+    // Strip the article HTML into plain text for the prompt.
+    let raw = '';
+    for (const part of this.readerParts) {
+      raw += (part.title ? part.title + '\n' : '') + part.html + '\n';
+    }
+    const text = raw.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+    this.readerSummaryLoading = true;
+    this.readerSummary = '';
+    meow(`readerSummarize: sending ${text.length} chars to LLM`, 'meowTabInfo][reader', meowLevel.INFO);
+    llmSummarize(this.readerTitle, text).then((summary) => {
+      this.readerSummaryLoading = false;
+      animateToImmediately(defaultAnimation(), () => {
+        this.readerSummary = summary;
+      });
+      meow(`readerSummarize: done (${summary.length} chars)`, 'meowTabInfo][reader', meowLevel.INFO);
+    }).catch((e: Error) => {
+      this.readerSummaryLoading = false;
+      meow(`readerSummarize failed: ${e?.message || e}`, 'meowTabInfo][reader', meowLevel.WARN);
+    });
+  }
+
+  /**
    * Jump to a page of the paged article (clamped to bounds).
    */
   readerGoToPage(index: number) {
@@ -418,6 +456,21 @@ export class meowTabInfo {
       this.closeReader();
     }
     this.readerLoading = false;
+  }
+
+  /**
+   * Called when a link inside the reader overlay is clicked.
+   * Closes the overlay and loads the target URL in this tab, so the reader
+   * behaves like the page itself (click → navigate), instead of the link
+   * dying inside the overlay Web that has no navigation of its own.
+   */
+  readerNavigate(url: string) {
+    if (!url) {
+      return;
+    }
+    meow(`readerNavigate: [${url}]`, 'meowTabInfo][reader', meowLevel.INFO);
+    this.closeReader();
+    this.myUi.myTabs.loadOnCurrentTab(url);
   }
 
   /**

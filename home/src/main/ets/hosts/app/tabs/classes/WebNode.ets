@@ -3,6 +3,7 @@ import { webview } from '@kit.ArkWeb';
 import lazy { antiHijackDocumentStartScript, isOwnScriptUrl, isScriptInjection } from '../scripts/antiHijack';
 import lazy { videoSnifferScript } from '../scripts/videoSniffer';
 import lazy { readerExtractScript } from '../scripts/readerMode';
+import lazy { formAutofillScript } from '../scripts/formAutofill';
 import lazy { MeowVideoPlayer } from '../../../../components/parts/Homepage/frame/MeowVideoPlayer';
 import lazy { MeowReader } from '../../../../components/parts/Homepage/frame/MeowReader';
 import lazy { meow, meowLevel } from '../../../../catstypicalframework/utils/catsLogger';
@@ -30,9 +31,60 @@ struct MeowWeb {
   @Param @Require pk: meowTabInfo;
   // Local
   @Local areaChangeTimeout: number | undefined = undefined;
+  @Local swipeStartX: number = 0; // For the swipe-to-navigate gesture: the last horizontal offset.
 
   aboutToDisappear(): void {
     clearTimeout(this.areaChangeTimeout); // Clear the area change timeout on disappear.
+  }
+
+  /**
+   * Whether the swipe-to-navigate gesture should take over from ArkWeb's own
+   * horizontal scrolling. Requires the setting (#98) to be on.
+   */
+  get swipeNavigateEnabled() {
+    return getMySettings().settingsData[98].value as boolean;
+  }
+
+  /**
+   * Resolves the Web dark-mode enum.
+   *
+   * `WebDarkMode.Auto` follows the *system* setting, which means forcible dark
+   * (`forceDarkAccess`) is effectively ignored while the system is light — that
+   * defeats the per-site dark logic (#102 dark-sites list, #60 global switch):
+   * a site forced dark on a light system would stay light. So when the tab's
+   * `pk.forceDark` is on we pin the mode to `On` instead of `Auto`, letting the
+   * per-site decision win over the system setting. `On` also feeds the page
+   * `prefers-color-scheme: dark`, which is what "always dark" should mean.
+   */
+  get webDarkMode(): WebDarkMode {
+    return this.pk.forceDark ? WebDarkMode.On : WebDarkMode.Auto;
+  }
+
+  /**
+   * Handles a finished horizontal swipe: enough distance to the left goes back,
+   * to the right goes forward. Returns true when the gesture was consumed.
+   */
+  handleSwipeNavigate(offsetX: number, offsetY: number): boolean {
+    if (!this.swipeNavigateEnabled) {
+      return false;
+    }
+    // Direction lock: a vertical-ish gesture (page scroll) never navigates.
+    if (Math.abs(offsetX) < Math.abs(offsetY)) {
+      return false;
+    }
+    const threshold: number = 72; // vp
+    if (Math.abs(offsetX) < threshold) {
+      return false;
+    }
+    if (offsetX < 0 && this.pk.myUi.myTabs.currentTabCanBack) {
+      this.pk.myUi.myTabs.goBackCurrent(); // Swipe left -> back
+      return true;
+    }
+    if (offsetX > 0 && this.pk.myUi.myTabs.currentTabCanForw) {
+      this.pk.myUi.myTabs.goForwardCurrent(); // Swipe right -> forward
+      return true;
+    }
+    return false;
   }
 
   build() {
@@ -49,8 +101,8 @@ struct MeowWeb {
         .mixedMode(MixedMode.All)
         .allowWindowOpenMethod(true)
         .mediaOptions({ audioExclusive: false })
-        .darkMode(WebDarkMode.Auto) // Dark mode!
-        .forceDarkAccess(this.pk.forceDark) // Force dark mode
+        .darkMode(this.webDarkMode) // Dark mode: On when the tab forces dark, Auto otherwise.
+        .forceDarkAccess(this.pk.forceDark) // Force dark mode — #102 per-site list / #60 global switch
         .javaScriptAccess(!this.pk.xJS)
         .imageAccess(!this.pk.xImage)
         .onlineImageAccess(!this.pk.xImage)
@@ -151,10 +203,25 @@ struct MeowWeb {
           this.pk.lastWebScrollY = y;
           this.pk.myUi.titleBarHidden = delta > 0 && y > 60; // Down (and not near the very top)
         })
+        .gesture(
+          PanGesture({ direction: PanDirection.Horizontal })
+            .onActionStart(() => {
+              this.swipeStartX = 0;
+            })
+            .onActionUpdate((event: GestureEvent) => {
+              this.swipeStartX = event.offsetX;
+            })
+            .onActionEnd(() => {
+              // Consume the gesture only when it actually navigated, so the
+              // page keeps its own horizontal scrolling otherwise.
+              this.handleSwipeNavigate(this.swipeStartX, 0);
+            })
+        )
         .runJavaScriptOnDocumentStart([
           { script: antiHijackDocumentStartScript(), scriptRules: ['*'] }, // Anti-redirect / anti-hijack guard
           { script: videoSnifferScript(), scriptRules: ['*'] }, // Video resource sniffer
           { script: readerExtractScript(), scriptRules: ['*'] }, // Reader mode extractor
+          { script: formAutofillScript(), scriptRules: ['*'] }, // Sign-in form autofill (remember account per origin)
         ])
         .onInterceptRequest((event) => {
           // Block dynamically injected scripts (hijack / redirect scripts).

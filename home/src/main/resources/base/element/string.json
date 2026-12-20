@@ -261,8 +261,40 @@
       "value": "Manage web dark mode  󰓶"
     },
     {
+      "name": "Settings_category_appearance_colors_nightAutoToggle",
+      "value": "Night auto toggle (sunrise / sunset)"
+    },
+    {
       "name": "Settings_category_history",
       "value": "History"
+    },
+    {
+      "name": "Settings_category_ai",
+      "value": "AI"
+    },
+    {
+      "name": "Settings_category_ai_summary",
+      "value": "AI summary (reader mode)"
+    },
+    {
+      "name": "Settings_category_ai_endpoint",
+      "value": "Endpoint"
+    },
+    {
+      "name": "Settings_category_ai_model",
+      "value": "Model"
+    },
+    {
+      "name": "Settings_category_ai_apiKey",
+      "value": "API key"
+    },
+    {
+      "name": "Settings_category_ai_apiKey_placeholder",
+      "value": "Optional — leave empty for keyless endpoints"
+    },
+    {
+      "name": "Settings_category_ai_hint",
+      "value": "Summarise articles with an OpenAI-compatible chat completions endpoint (e.g. a local Ollama, or any gateway). An empty key works against keyless endpoints."
     },
     {
       "name": "Settings_category_history_recordNew",
@@ -511,6 +543,14 @@
     {
       "name": "Dark_tutorial",
       "value": "Once dark mode is on, these domains get a paw-don from the Great Darkener! You can also turn this whole feature off at the bottom."
+    },
+    {
+      "name": "Dark_darkSites",
+      "value": "Dark sites"
+    },
+    {
+      "name": "Dark_darkSites_tutorial",
+      "value": "Domains in this list are always rendered dark, even when the whole feature is off. The list below only exempts sites while dark mode is on."
     },
     {
       "name": "KeyShortcuts",
@@ -979,6 +1019,14 @@
     {
       "name": "Reader_subtitle",
       "value": "Reader mode"
+    },
+    {
+      "name": "Reader_summary_title",
+      "value": "AI summary"
+    },
+    {
+      "name": "Reader_summary_generating",
+      "value": "Summarising…"
     },
     {
       "name": "Reader_fontSize",

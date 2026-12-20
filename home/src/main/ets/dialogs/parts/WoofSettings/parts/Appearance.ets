@@ -92,6 +92,13 @@ struct SettingsAppearance {
             requestDialog(this.myUi.myDialog, openDialogRequestType.DARK, undefined, true);
           }
         });
+        MooSwitch({
+          text: $r('app.string.Settings_category_appearance_colors_nightAutoToggle'),
+          isOn: this.mySettings.settingsData[96].value as boolean,
+          onChange: (r) => {
+            this.mySettings.setByIndex(96, r);
+          }
+        });
       };
 
       // Backdrop. Thumbnails rather than a list of names: a gradient has to be

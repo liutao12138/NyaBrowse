@@ -1,16 +1,26 @@
 import lazy { belongsToDomain } from "../../../../catstypicalframework/utils/url";
-import lazy { adBlockExceptions, disableWebImages, disableWebImagesOnAllSites, disableWebImagesSites, disableWebJavaScripts, disableWebJavaScriptSites, disableWebJavaScriptsOnAllSites, forceWebDarkExceptions, forceWebDarkMode, useAdBlock } from "../settings";
+import lazy { adBlockExceptions, disableWebImages, disableWebImagesOnAllSites, disableWebImagesSites, disableWebJavaScripts, disableWebJavaScriptSites, disableWebJavaScriptsOnAllSites, forceWebDarkExceptions, forceWebDarkMode, useAdBlock, webDarkSites } from "../settings";
 
 export const viewableSchemes = ['http', 'https', 'resource', 'file', 'data', 'blob'];
 
 /**
  * Determine if a URL should be forced to dark mode.
+ *
+ * Priority: the dark-sites list (#102) wins over everything — those sites are
+ * always dark. Then the global switch (#60); the exception list (#61) only
+ * exempts sites once the switch is on.
  * @param url The url.
  * @returns true or false.
  */
 export function forceDark(url: string | undefined) {
   if (!url) {
     return true;
+  }
+  const dark = webDarkSites();
+  for (const domain of dark) {
+    if (belongsToDomain(url, domain)) {
+      return true;
+    }
   }
   if (!forceWebDarkMode()) {
     return false;

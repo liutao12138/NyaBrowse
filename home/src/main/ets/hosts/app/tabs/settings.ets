@@ -154,6 +154,14 @@ export function forceWebDarkExceptions() {
   return getMySettings().settingsData[61].value as string[];
 }
 
+/**
+ * The domains always rendered dark, no matter the global switch (#60).
+ * @returns The domain list.
+ */
+export function webDarkSites() {
+  return getMySettings().settingsData[102].value as string[];
+}
+
 // Images
 
 export function disableWebImages() {

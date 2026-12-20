@@ -241,6 +241,7 @@ export function isScriptInjection(request: WebResourceRequest, mainFrameUrl: str
  */
 export class meowOwnScriptTable {
   private ownScripts: string[] = [];
+  private remembered: boolean = false;
 
   /**
    * Merges in one document's report instead of replacing the whole list.

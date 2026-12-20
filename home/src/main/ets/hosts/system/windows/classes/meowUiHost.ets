@@ -25,6 +25,30 @@ import lazy { getCreateMyApp } from "../scripts/helpers";
 import lazy { meowAppMessage } from "./meowAppMessage";
 
 /**
+ * Smart-completes suggestion results: results whose title or URL starts with
+ * the typed text are placed on top (stable within groups), the rest keep their
+ * original order. Works for any entry type exposing title / url.
+ */
+function orderByPrefix<T>(entries: T[], field: string): T[] {
+  const prefix = field.trim().toLowerCase();
+  if (prefix.length === 0) {
+    return entries;
+  }
+  const prefixed: T[] = [];
+  const others: T[] = [];
+  for (const entry of entries) {
+    const title = (entry as object)['title'] as string;
+    const url = (entry as object)['url'] as string;
+    if (title.toLowerCase().startsWith(prefix) || url.toLowerCase().startsWith(prefix)) {
+      prefixed.push(entry);
+    } else {
+      others.push(entry);
+    }
+  }
+  return [...prefixed, ...others];
+}
+
+/**
  * The statuses that are limited to the current window only.
  */
 @ObservedV2
@@ -655,8 +679,9 @@ export class meowUiHost {
           if (myGeneration !== this.suggestionsRefreshId) {
             return; // Not the latest request, drop.
           }
+          const ordered = orderByPrefix(resultsHistories, this.addressBarContentCurrentField);
           animateToImmediately(defaultAnimation(), () => {
-            this.suggestionsHistories = resultsHistories;
+            this.suggestionsHistories = ordered;
           });
         });
     } else {
@@ -670,7 +695,7 @@ export class meowUiHost {
     const myBookmarks = AppStorageV2.connect(meowBookmarkStash)!;
     if (queryTokens.size > 0 && maxResultsBookmarks > 0) {
       const resultsBookmarks = myBookmarks.lookUpBookmarksEntries(queryTokens, maxResultsBookmarks, 0.8);
-      newSuggestionsBookmarks = resultsBookmarks;
+      newSuggestionsBookmarks = orderByPrefix(resultsBookmarks, this.addressBarContentCurrentField);
     } else {
       newSuggestionsBookmarks = [];
     }

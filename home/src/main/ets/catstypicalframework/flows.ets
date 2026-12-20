@@ -41,6 +41,7 @@ import { meowManagedSettings } from '../hosts/userdata/settings/classes/meowMana
 import { meowAvoid } from './hosts/meowAvoid';
 import { meowLayout } from './hosts/meowLayout';
 import { meowMisc } from './hosts/meowMisc';
+import { NIGHT_MODE_CHECK_INTERVAL_MS, refreshNightMode } from './hosts/nightMode';
 import { listenCrash, meow, meowLevel } from './utils/catsLogger';
 import { clearDirectory, ensureDirectoryExist, listFilesUnderDir, makeFilenameLegal, removeDir } from './utils/storage';
 import { listenAvoid, listenFocus, listenFreeWindowMode, listenSmartReachability, listenWindowStatusChange, meowPx2vp, offAvoid, offFocus, offWindowStatusChange, setDecorHeight, setKeyboardAvoidResize, shortModeThreshold, updateAvoid, updateFreeWindowMode, updateNavigationIndicator, wideModeThreshold } from './utils/ui';
@@ -121,7 +122,7 @@ export function earlyOnCreate(context: Context, launchWant: Want) {
     AppStorageV2.connect(meowKeyboardMan, () => new meowKeyboardMan())!;
     AppStorageV2.connect(meowManagedSettings, () => new meowManagedSettings(`${filesDir}/settings.json.nyabrowsesettings.txt`))!;
     AppStorageV2.connect(meowBoardHolder, () => new meowBoardHolder());
-    AppStorageV2.connect(meowDawnloada, () => new meowDawnloada());
+    AppStorageV2.connect(meowDawnloada, () => new meowDawnloada(`${filesDir}/downloads.json`));
     const myResources = AppStorageV2.connect(meowResources, () => new meowResources(`${filesDir}/homepage_background_arrayBuffer`))!;
     myResources.loadBackgroundImage();
   }
@@ -331,6 +332,15 @@ export function onLoadContent(windowStage: window.WindowStage, windowObj: window
     myUi.updateWindowTitle();
   }, delayL2);
 
+  // Night mode auto toggle (#96): apply the sunrise/sunset decision on launch
+  // and keep re-checking every minute so the app follows the sun while running.
+  // Each window gets its own timer; the extra per-window checks are cheap
+  // no-ops whenever the mode already matches.
+  refreshNightMode();
+  setInterval(() => {
+    refreshNightMode();
+  }, NIGHT_MODE_CHECK_INTERVAL_MS);
+
   // SHARED USER DATA & LISTENERS
 
   if (isNewWindow) {
@@ -341,6 +351,11 @@ export function onLoadContent(windowStage: window.WindowStage, windowObj: window
       // Load bookmarks
       let myMeowBookmarkStash = AppStorageV2.connect(meowBookmarkStash)!;
       myMeowBookmarkStash.loadFromDisk();
+    }, delayL0);
+
+    setTimeout(() => {
+      // Restore the download list (multi-file progress persistence).
+      AppStorageV2.connect(meowDawnloada)!.loadFromDisk();
     }, delayL0);
 
     setTimeout(() => {

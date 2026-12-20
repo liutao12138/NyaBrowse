@@ -261,8 +261,40 @@
       "value": "管理网页深色模式  󰓶"
     },
     {
+      "name": "Settings_category_appearance_colors_nightAutoToggle",
+      "value": "夜间自动切换（日出 / 日落）"
+    },
+    {
       "name": "Settings_category_history",
       "value": "历史"
+    },
+    {
+      "name": "Settings_category_ai",
+      "value": "AI"
+    },
+    {
+      "name": "Settings_category_ai_summary",
+      "value": "AI 摘要（阅读模式）"
+    },
+    {
+      "name": "Settings_category_ai_endpoint",
+      "value": "端点"
+    },
+    {
+      "name": "Settings_category_ai_model",
+      "value": "模型"
+    },
+    {
+      "name": "Settings_category_ai_apiKey",
+      "value": "API 密钥"
+    },
+    {
+      "name": "Settings_category_ai_apiKey_placeholder",
+      "value": "可选 —— 免密钥端点可留空"
+    },
+    {
+      "name": "Settings_category_ai_hint",
+      "value": "用兼容 OpenAI 的 chat completions 端点给文章做摘要（本地 Ollama、任意网关均可）。密钥留空也能连免密钥端点。"
     },
     {
       "name": "Settings_category_history_recordNew",
@@ -511,6 +543,14 @@
     {
       "name": "Dark_tutorial",
       "value": "强制深色模式开启后，此列表中的域名将会在大黑化器爪下得到赦免！你也可以在底下直接把整个功能关掉。"
+    },
+    {
+      "name": "Dark_darkSites",
+      "value": "深色站点"
+    },
+    {
+      "name": "Dark_darkSites_tutorial",
+      "value": "这里的域名无论功能开关如何，都会强制以深色渲染。下面的赦免列表只在深色模式开启时生效。"
     },
     {
       "name": "KeyShortcuts",
@@ -979,6 +1019,14 @@
     {
       "name": "Reader_subtitle",
       "value": "阅读模式"
+    },
+    {
+      "name": "Reader_summary_title",
+      "value": "AI 摘要"
+    },
+    {
+      "name": "Reader_summary_generating",
+      "value": "正在生成摘要…"
     },
     {
       "name": "Reader_fontSize",

@@ -5,6 +5,7 @@ import { meowUiHost } from '../../../hosts/system/windows/classes/meowUiHost';
 import { WoofUniFrame } from '../../WoofUniFrame';
 import { SettingsAbout } from './parts/About';
 import { SettingsAccessibility } from './parts/Accessibility';
+import { SettingsAiSummary } from './parts/AiSummary';
 import { SettingsAppearance } from './parts/Appearance';
 import { SettingsCardboardBox } from './parts/CardboardBox';
 import { SettingsDeveowlopers } from './parts/Deveowlopers';
@@ -39,6 +40,9 @@ struct WoofSettings {
         };
         FlowItem() {
           SettingsHistory({ myUi: this.myUi });
+        };
+        FlowItem() {
+          SettingsAiSummary({ myUi: this.myUi });
         };
         FlowItem() {
           SettingsStorage({ myUi: this.myUi });

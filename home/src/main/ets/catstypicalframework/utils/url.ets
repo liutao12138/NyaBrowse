@@ -2,6 +2,7 @@ import { common, Want } from '@kit.AbilityKit';
 import lazy { url } from '@kit.ArkTS';
 import { UIContext } from '@kit.ArkUI';
 import lazy { concatSearchWithEngine } from '../../hosts/app/tabs/scripts/searchEngines';
+import lazy { meow, meowLevel } from './catsLogger';
 import { getBundleName } from './environment';
 import lazy { HAS_NON_ASCII_REGEX, LEGAL_TOP_LEVEL_DOMAINS, punycodeEncode, SINGLE_LABEL_ALLOWLIST } from './url-ext';
 
@@ -44,10 +45,10 @@ export function belongsToDomain(testUrl: string, domain: string) {
     const host = theUrl.hostname.toLowerCase();
     const d = domain.trim().toLowerCase().replace(/^\./, ''); // allow dot prefix
     const result = host === d || host.endsWith('.' + d);
-    // console.log(`[belongsToDomain] [${testUrl}] host: (${theUrl.hostname}) ${result ? 'belongs to' : 'is not under'} [${domain}]`);
+    meow(`[belongsToDomain] [${testUrl}] host: (${theUrl.hostname}) ${result ? 'belongs to' : 'is not under'} [${domain}]`, 'belongsToDomain');
     return result;
   } catch (e) {
-    // console.error(`[belongsToDomain] [${testUrl}]?→[${domain}] error: ${e}`);
+    meow(`[belongsToDomain] [${testUrl}]?→[${domain}] error: ${e}`, 'belongsToDomain');
     return false;
   }
 }

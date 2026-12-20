@@ -78,7 +78,7 @@ export struct DownloadsPanel {
                           text: $r('app.string.General_pause'),
                           clickAction: () => {
                             try {
-                              item.item.item.pause(); // Pause
+                              item.item.item?.pause(); // Pause
                             } catch (e) {
                               meow(`Failed to pause download #${item.index} (${item.item.fileName}): ${e}`, 'DownloadsPanel');
                             }
@@ -90,7 +90,7 @@ export struct DownloadsPanel {
                           text: $r('app.string.General_continue'),
                           clickAction: () => {
                             try {
-                              item.item.item.resume(); // Continue
+                              item.item.item?.resume(); // Continue
                             } catch (e) {
                               meow(`Failed to resume download #${item.index} (${item.item.fileName}): ${e}`, 'DownloadsPanel');
                             }
@@ -112,7 +112,7 @@ export struct DownloadsPanel {
                           clickAction: () => {
                             const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
                             if (context) {
-                              showInFiles(item.item.item.getFullPath(), context);
+                              showInFiles(item.item.item?.getFullPath() || item.item.targetPath, context);
                             } else {
                               meow(`Fetch UIContext failed for auto view!`, 'meowDawnloada][confirmDownload', meowLevel.ERROR);
                             }

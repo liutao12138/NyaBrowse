@@ -141,7 +141,19 @@ export let defaultSettingsEntries: meowSettingsEntry[] = [
   // VPN
   new meowSettingsEntry('vpn_source', meowSettingsEntryType.STRING, 'ermaozi'), // #92, id of the active subscription source (see meowVpnSources)
   new meowSettingsEntry('vpn_node', meowSettingsEntryType.STRING, ''), // #93, key (sourceId::server::port) of the node the ArkWeb proxy points at
-  new meowSettingsEntry('vpn_enabled', meowSettingsEntryType.BOOLEAN, 'true'), // #94, route web pages through the VPN
+  new meowSettingsEntry('vpn_enabled', meowSettingsEntryType.BOOLEAN, 'false'), // #94, route web pages through the VPN
   // Reader
   new meowSettingsEntry('reader_font_size', meowSettingsEntryType.NUMBER, '100'), // #95, reader mode base font size in percent (default 17px * 100 / 100)
+  // Night mode
+  new meowSettingsEntry('night_auto_toggle', meowSettingsEntryType.BOOLEAN, 'false'), // #96, switch dark / light automatically by sunrise & sunset
+  // Downloads
+  new meowSettingsEntry('download_concurrency', meowSettingsEntryType.NUMBER, '5'), // #97, max simultaneous downloads (queue the rest)
+  // Gestures
+  new meowSettingsEntry('web_swipe_navigate', meowSettingsEntryType.BOOLEAN, 'true'), // #98, swipe left / right on the page to go back / forward
+  // Reader AI summary (OpenAI-compatible chat completions)
+  new meowSettingsEntry('llm_endpoint', meowSettingsEntryType.STRING, ''), // #99, chat completions base, e.g. https://api.openai.com/v1
+  new meowSettingsEntry('llm_model', meowSettingsEntryType.STRING, ''), // #100, model name, e.g. gpt-4o-mini
+  new meowSettingsEntry('llm_api_key', meowSettingsEntryType.STRING, ''), // #101, API key (empty for keyless / local endpoints)
+  // Smart dark (follow the site)
+  new meowSettingsEntry('web_dark_sites', meowSettingsEntryType.STRING_ARRAY, ''), // #102, domains forced into dark mode even when the global switch is off
 ];

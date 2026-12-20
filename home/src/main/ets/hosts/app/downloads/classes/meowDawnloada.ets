@@ -1,17 +1,22 @@
 import lazy { common } from "@kit.AbilityKit";
 import lazy { AppStorageV2, UIContext } from "@kit.ArkUI";
 import lazy { webview } from "@kit.ArkWeb";
+import lazy { fastbuffer } from "@kit.ArkTS";
 import { isBackgroundDataTransferRunning, publishDownloadNotice, requestBackgroundDataTransfer, stopBackgroundDataTransfer, updateBackgroundDataTransferProcess } from "../../../../catstypicalframework/utils/background";
 import lazy { meow, meowLevel } from "../../../../catstypicalframework/utils/catsLogger";
-import lazy { addUnitsToSize, makeFilenameLegal, retrieveDownloadDirectory, showInFiles, uri_2_path } from "../../../../catstypicalframework/utils/storage";
+import { readArrayBuffer, saveHybridSafe, addUnitsToSize, makeFilenameLegal, retrieveDownloadDirectory, showInFiles, uri_2_path } from "../../../../catstypicalframework/utils/storage";
 import { resource2String } from "../../../../catstypicalframework/utils/resource";
 import lazy { defaultAnimation } from "../../../../components/settings";
+import lazy { getMySettings } from "../../../../components/settings";
 import lazy { openDialogRequestType } from "../../../system/dialogs/classes/meowDialogManager";
 import lazy { requestDialogOnMostRecent } from "../../../system/dialogs/scripts/dialog";
 import { getAllWindowIds, getLastWindowId } from "../../../system/windows/scripts/multiwindows";
 import { meowTabsBunch } from "../../tabs/classes/meowTabsBunch";
 import lazy { isDownloadAutoView } from "../settings";
-import lazy { meowDawnloadaItem } from "./meowDawnloadaItem";
+import lazy { meowDawnloadaItem, meowDawnloadaItemPersisted } from "./meowDawnloadaItem";
+
+/** The download limit the concurrency queue keeps at most. */
+const downloadQueueMax: number = 20;
 
 @ObservedV2
 export class meowDawnloada {
@@ -22,8 +27,15 @@ export class meowDawnloada {
   @Trace currentSize: number = 0;
   @Trace progress: number = 0;
   @Trace currentSpeed: number = 0;
+  // Persistence
+  private savePath: string = '';
+  private timeoutIdSaveToDisk: number | undefined = undefined;
+  // Queue: meowDawnloadaItems waiting for a concurrency slot (PENDING state).
+  private queuedItems: meowDawnloadaItem[] = [];
+  private savingQueued: boolean = false;
 
-  constructor() {
+  constructor(savePath: string = '') {
+    this.savePath = savePath;
     this.delegate.onBeforeDownload((item) => {
       meow(`onBeforeDownload: [${item.getGuid()}][${item.getUrl()}]`, 'meowDawnloada', meowLevel.WARN);
       // Request the dialog to ask if want download.
@@ -37,6 +49,7 @@ export class meowDawnloada {
       }
       meowItem.fetchUpdate(item);
       this.statusUpdate();
+      this.saveToDiskDebounced();
     });
     this.delegate.onDownloadFailed((item) => {
       meow(`onDownloadFailed: [${item.getGuid()}][${item.getUrl()}]`, 'meowDawnloada', meowLevel.ERROR);
@@ -46,9 +59,12 @@ export class meowDawnloada {
       }
       meowItem.fetchUpdate(item);
       this.statusUpdate();
+      this.saveToDiskDebounced();
       // Notify the user: a finished-looking progress bar can hide a failure.
       const failedCtx = UIContext.getLastFocusedUIContext()?.getHostContext() as common.UIAbilityContext;
       publishDownloadNotice(meowItem.fileName, resource2String($r('app.string.Notify_download_failed_title'), failedCtx), failedCtx);
+      // A failure frees a slot; pull the next queued download in.
+      this.pumpQueue();
     });
     this.delegate.onDownloadFinish((item) => {
       meow(`onDownloadFinish: [${item.getGuid()}][${item.getUrl()}]`, 'meowDawnloada', meowLevel.WARN);
@@ -58,6 +74,7 @@ export class meowDawnloada {
       }
       meowItem.fetchUpdate(item);
       this.statusUpdate();
+      this.saveToDiskDebounced();
       // Notify the user that the download is complete (tap opens Downloads).
       const finishedCtx = UIContext.getLastFocusedUIContext()?.getHostContext() as common.UIAbilityContext;
       publishDownloadNotice(meowItem.fileName, resource2String($r('app.string.Notify_download_finished_title'), finishedCtx), finishedCtx);
@@ -69,6 +86,8 @@ export class meowDawnloada {
           meow(`Fetch UIContext failed for auto view!`, 'meowDawnloada][confirmDownload', meowLevel.ERROR);
         }
       }
+      // A finish frees a slot; pull the next queued download in.
+      this.pumpQueue();
     });
   }
 
@@ -91,13 +110,6 @@ export class meowDawnloada {
       meowItem.fileName = filename;
       const targetPath = uri_2_path(`${dlDir}/${filename}`);
 
-      // // Check if the file already exists.
-      // if (await fileDirExist(targetPath)) {
-      //   meow(`File already exists: [${targetPath}]`, 'meowDawnloada][confirmDownload', meowLevel.WARN);
-      //   item.cancel();
-      //   return;
-      // }
-
       // Here's the thing:
       // When download is finished, the web download delegate would directly MOVE the downloaded file
       // from the dedicated cache directory to the destination position (e.g. the user's downloads directory).
@@ -105,17 +117,21 @@ export class meowDawnloada {
       // And we don't need to worry about mutually overwriting downloaded files.
       // The last download ALWAYS overwrites.
 
-      // TODO: this is not good for user experience. Make a dialog to prompt the user!
-
       // LINKSTART
-      item.start(targetPath);
       meowItem.targetPath = targetPath; // Remember for "retry".
-      meow(`confirmDownload: [${item.getGuid()}][${item.getUrl()}] → [${targetPath}]`, 'meowDawnloada][confirmDownload', meowLevel.WARN);
-      setTimeout(() => {
-        animateToImmediately(defaultAnimation(), () => {
-          this.items.push(meowItem);
-        });
-      });
+      // Register in the list immediately so the user sees it, then honour the
+      // concurrency limit: if we already have enough downloads in flight, the
+      // item is queued (shown as PENDING) and starts when a slot frees up.
+      this.pushItem(meowItem);
+      if (this.activeDownloadCount() >= this.concurrencyLimit()) {
+        meow(`confirmDownload queued: [${item.getGuid()}][${item.getUrl()}] (limit ${this.concurrencyLimit()} reached)`, 'meowDawnloada][confirmDownload', meowLevel.WARN);
+        this.queuedItems.push(meowItem);
+        this.saveToDiskDebounced();
+      } else {
+        item.start(targetPath);
+        meow(`confirmDownload: [${item.getGuid()}][${item.getUrl()}] → [${targetPath}]`, 'meowDawnloada][confirmDownload', meowLevel.WARN);
+        this.saveToDiskDebounced();
+      }
 
       // Call background task.
       if (!isBackgroundDataTransferRunning()) {
@@ -138,8 +154,8 @@ export class meowDawnloada {
    * @param meowItem The meowDawnloadaItem.
    */
   cancelDownload(meowItem: meowDawnloadaItem) {
-    meowItem.item.cancel();
-    meow(`cancelDownload: [${meowItem.item.getGuid()}][${meowItem.item.getUrl()}]`, 'meowDawnloada][cancelDownload', meowLevel.WARN);
+    meowItem.item?.cancel();
+    meow(`cancelDownload: [${meowItem.item?.getGuid()}][${meowItem.url}]`, 'meowDawnloada][cancelDownload', meowLevel.WARN);
   }
 
   /**
@@ -147,9 +163,17 @@ export class meowDawnloada {
    * The web download item may lose its full path after an interruption, so the
    * target path is remembered on the meowDawnloadaItem and used here; if it is
    * somehow gone too, fall back to a fresh path derived from the URL.
+   * Restored (display-only) items are re-queued through `startDownload` so the
+   * Web component takes over the actual transfer.
    * @param meowItem The meowDawnloadaItem.
    */
   retryDownload(meowItem: meowDawnloadaItem) {
+    // Restored record (no WebDownloadItem): re-download via the current Web tab.
+    if (!meowItem.item) {
+      meow(`retryDownload (restored): re-download [${meowItem.fileName}] via startDownload`, 'meowDawnloada][retryDownload', meowLevel.WARN);
+      this.startDownload(meowItem.url);
+      return;
+    }
     const item = meowItem.item;
     try {
       let targetPath = item.getFullPath() || meowItem.targetPath;
@@ -164,6 +188,7 @@ export class meowDawnloada {
       if (!isBackgroundDataTransferRunning()) {
         requestBackgroundDataTransfer();
       }
+      this.saveToDiskDebounced();
     } catch (e) {
       meow(`retryDownload failed: ${e}`, 'meowDawnloada][retryDownload', meowLevel.ERROR);
     }
@@ -175,13 +200,21 @@ export class meowDawnloada {
    */
   deleteDownload(meowItem: meowDawnloadaItem) {
     try {
-      meowItem.item.cancel();
+      meowItem.item?.cancel();
     } catch (e) {
-      meow(`deleteDownload cancel [${meowItem.item.getGuid()}][${meowItem.item.getUrl()}] failed: ${e}`, 'meowDawnloada][deleteDownload', meowLevel.ERROR);
+      meow(`deleteDownload cancel [${meowItem.item?.getGuid()}][${meowItem.url}] failed: ${e}`, 'meowDawnloada][deleteDownload', meowLevel.ERROR);
     }
     animateToImmediately(defaultAnimation(), () => {
-      this.items.splice(this.items.indexOf(meowItem), 1);
+      const idx = this.items.indexOf(meowItem);
+      if (idx >= 0) {
+        this.items.splice(idx, 1);
+      }
     });
+    const qIdx = this.queuedItems.indexOf(meowItem);
+    if (qIdx >= 0) {
+      this.queuedItems.splice(qIdx, 1);
+    }
+    this.saveToDiskDebounced();
   }
 
   /**
@@ -203,14 +236,14 @@ export class meowDawnloada {
         fileNameRepresentative = meowItem.fileName;
         noWorking = false; // There is a task working... Aha!
       }
-      const total = meowItem.item.getTotalBytes();
+      const total = meowItem.item ? meowItem.item.getTotalBytes() : meowItem.totalSize;
       if (total > 0) {
         this.totalSize += total;
       } else {
-        this.totalSize += meowItem.item.getReceivedBytes(); // For cases in which the server doesn't report Content-Length, getTotalBytes() = -1. We put the receivedBytes instead here.
+        this.totalSize += meowItem.item ? meowItem.item.getReceivedBytes() : meowItem.currentSize; // For cases in which the server doesn't report Content-Length, getTotalBytes() = -1. We put the receivedBytes instead here.
       }
-      this.currentSize += meowItem.item.getReceivedBytes();
-      this.currentSpeed += meowItem.item.getCurrentSpeed();
+      this.currentSize += meowItem.item ? meowItem.item.getReceivedBytes() : meowItem.currentSize;
+      this.currentSpeed += meowItem.item ? meowItem.item.getCurrentSpeed() : meowItem.currentSpeed;
     }
 
     // Progress
@@ -270,10 +303,146 @@ export class meowDawnloada {
    */
   private meowItemOf(webDlItem: webview.WebDownloadItem): meowDawnloadaItem | undefined {
     for (const meowItem of this.items) {
-      if (meowItem.item.getGuid() === webDlItem.getGuid()) {
+      if (meowItem.item && meowItem.item.getGuid() === webDlItem.getGuid()) {
         return meowItem;
       }
     }
     return undefined;
+  }
+
+  // --- Concurrency queue ---
+
+  /**
+   * The concurrency limit from settings (#97). Clamped to a sane range.
+   */
+  private concurrencyLimit(): number {
+    try {
+      const v = getMySettings().settingsData[97].value as number;
+      return v >= 1 && v <= downloadQueueMax ? v : downloadQueueMax;
+    } catch (e) {
+      return downloadQueueMax;
+    }
+  }
+
+  /**
+   * How many downloads are currently in flight (started, not finished).
+   */
+  private activeDownloadCount(): number {
+    let n = 0;
+    for (const meowItem of this.items) {
+      if (meowItem.state == webview.WebDownloadState.IN_PROGRESS || meowItem.state == webview.WebDownloadState.PAUSED) {
+        n++;
+      }
+    }
+    return n;
+  }
+
+  /**
+   * Pushes a new item into the list with animation. Shared by confirmDownload.
+   */
+  private pushItem(meowItem: meowDawnloadaItem) {
+    setTimeout(() => {
+      animateToImmediately(defaultAnimation(), () => {
+        this.items.push(meowItem);
+      });
+    });
+  }
+
+  /**
+   * Pulls queued downloads into flight while there is a free slot.
+   * Called after each finish / failure, and after restoring items from disk.
+   */
+  private pumpQueue() {
+    if (this.savingQueued) {
+      return;
+    }
+    this.savingQueued = true;
+    while (this.queuedItems.length > 0 && this.activeDownloadCount() < this.concurrencyLimit()) {
+      const next = this.queuedItems.shift()!;
+      const item = next.item;
+      if (item) {
+        try {
+          item.start(next.targetPath);
+          meow(`pumpQueue started: [${item.getGuid()}][${item.getUrl()}]`, 'meowDawnloada][pumpQueue', meowLevel.WARN);
+        } catch (e) {
+          meow(`pumpQueue start failed: ${e}`, 'meowDawnloada][pumpQueue', meowLevel.ERROR);
+        }
+      } else {
+        // Restored (no WebDownloadItem): hand it to the Web component.
+        this.startDownload(next.url);
+      }
+      next.state = webview.WebDownloadState.IN_PROGRESS;
+    }
+    this.savingQueued = false;
+  }
+
+  // --- Persistence ---
+
+  /**
+   * Loads the download list from disk. Call once after the settings host is
+   * initialized. Records without a WebDownloadItem are restored as display-only
+   * entries (state / progress kept, retry available).
+   */
+  loadFromDisk() {
+    if (!this.savePath) {
+      return;
+    }
+    readArrayBuffer(this.savePath).then((buffer) => {
+      try {
+        const text = fastbuffer.from(buffer).toString();
+        if (!text) {
+          return;
+        }
+        const parsed: meowDawnloadaItemPersisted[] = JSON.parse(text) as meowDawnloadaItemPersisted[];
+        if (!Array.isArray(parsed)) {
+          return;
+        }
+        const restored: meowDawnloadaItem[] = [];
+        for (const p of parsed) {
+          if (!p.fileName) {
+            continue;
+          }
+          restored.push(meowDawnloadaItem.fromPersisted(p));
+        }
+        animateToImmediately(defaultAnimation(), () => {
+          this.items = restored;
+        });
+        meow(`loadFromDisk: restored ${restored.length} download records`, 'meowDawnloada][loadFromDisk', meowLevel.WARN);
+        // Re-arm any still-running downloads that got interrupted by the restart.
+        this.pumpQueue();
+      } catch (e) {
+        meow(`loadFromDisk failed: ${e}`, 'meowDawnloada][loadFromDisk', meowLevel.ERROR);
+      }
+    }).catch((e: BusinessError) => {
+      meow(`loadFromDisk read failed: ${e}`, 'meowDawnloada][loadFromDisk', meowLevel.ERROR);
+    });
+  }
+
+  /**
+   * Debounced save: collapses rapid progress updates into one write.
+   */
+  private saveToDiskDebounced(timeout: number = 2000) {
+    if (!this.savePath) {
+      return;
+    }
+    clearTimeout(this.timeoutIdSaveToDisk);
+    this.timeoutIdSaveToDisk = setTimeout(() => {
+      this.timeoutIdSaveToDisk = undefined;
+      this.saveToDisk();
+    }, timeout);
+  }
+
+  /**
+   * Saves the current download list to disk.
+   */
+  private async saveToDisk() {
+    if (!this.savePath) {
+      return;
+    }
+    const records: meowDawnloadaItemPersisted[] = [];
+    for (const meowItem of this.items) {
+      records.push(meowItem.toPersisted());
+    }
+    await saveHybridSafe(this.savePath, JSON.stringify(records), true);
   }
 }
