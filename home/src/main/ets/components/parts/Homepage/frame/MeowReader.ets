@@ -12,12 +12,18 @@
  */
 
 import lazy { webview } from '@kit.ArkWeb';
+import { defaultInnerRadius } from '../../../../catstypicalframework/utils/ui';
 import lazy { meow, meowLevel } from '../../../../catstypicalframework/utils/catsLogger';
 import { meowTabInfo } from '../../../../hosts/app/tabs/classes/meowTabInfo';
 import { readerPageHtml } from '../../../../hosts/app/tabs/scripts/readerMode';
 import { MooSymbolButton } from '../../../common/MooSymbolButton';
 import { MooTextModifier } from '../../../common/MooTextModifier';
-import { defaultMooSymbolSize, standardSpacing } from '../../../constants';
+import {
+  meowThemeColorType,
+  defaultMooSymbolSize,
+  standardSpacing
+} from '../../../constants';
+import { getColor, useEffects } from '../../../settings';
 
 @ComponentV2
 struct MeowReader {
@@ -56,11 +62,15 @@ struct MeowReader {
             // Load a minimal shell; content is injected via runJavaScript.
             this.readerWeb.loadData('<html><head><meta charset="utf-8"/></head><body></body></html>', 'text/html', 'utf-8');
           })
-          .onPageEnd(() => {
-            this.readerReady = true;
-            this.readerIndex = this.pk.readerIndex; // sync local mirror
-            this.loadArticle();
-          });
+        .onPageEnd(() => {
+          this.readerReady = true;
+          this.readerIndex = this.pk.readerIndex; // sync local mirror
+          this.loadArticle();
+        })
+        // The shell's own background: before the first injection lands the Web
+        // is blank, and a blank ArkWeb surface lets the page behind show
+        // through, so the overlay looked empty.
+        .backgroundColor(getColor(meowThemeColorType.PRIMARY));
 
         // Info & control bar
         Row({ space: standardSpacing }) {
@@ -117,7 +127,12 @@ struct MeowReader {
         }
         .width('100%')
         .height(defaultMooSymbolSize + standardSpacing)
-        .padding({ left: standardSpacing * 0.5, right: standardSpacing * 0.5 });
+        // Without a plate of its own this bar is transparent: the article's
+        // images show straight through it and the label turns illegible.
+        .useEffect(useEffects(), EffectType.WINDOW_EFFECT)
+        .backgroundColor(getColor(meowThemeColorType.PRIMARY))
+        .borderRadius(defaultInnerRadius)
+        .padding({ left: standardSpacing, right: standardSpacing });
       }
       .margin(this.pk.myUi.myLayout.wideMode ? standardSpacing * 4 : standardSpacing * 2)
       .width('100%')
