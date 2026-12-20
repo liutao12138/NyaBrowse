@@ -95,6 +95,11 @@ export function readerExtractScript(): string {
   // A "text block" is a leaf-ish element holding real prose.
   var BLOCK_TAGS = { P: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, LI: 1, DT: 1, DD: 1, BLOCKQUOTE: 1, PRE: 1, TD: 1, TH: 1, FIGCAPTION: 1 };
 
+  // Visible text length. innerText first (respects display:none), but for
+  // subtree scoring we must NOT use it: innerText on a nested element reports
+  // the text of everything VISIBLE around it, so a small wrapper deep inside
+  // a big page inherits the whole page's length and out-scores its parent.
+  // ownTextLen()/subtreeTextLen() therefore use textContent.
   function textLen(el) {
     try {
       var t = el.innerText || el.textContent || '';
@@ -102,27 +107,62 @@ export function readerExtractScript(): string {
     } catch (e) { return 0; }
   }
 
-  // Score every element by the amount of prose inside it; the best-scoring
-  // element is the article root. Works on the live document OR on a detached
-  // <html> copy (pagination parts).
+  // Text of the element's own subtree only (descendants included, no leakage
+  // from ancestors). This is the honest measure for comparing containers.
+  function subtreeTextLen(el) {
+    try {
+      var t = el.textContent || '';
+      return t.replace(/\\s+/g, '').length;
+    } catch (e) { return 0; }
+  }
+
+  // Text of an element EXCLUDING its descendants. Using textLen() here would
+  // make deeply nested containers inherit every ancestor's visible text and
+  // outrank the real article root (the bug that made a 44-node wrapper win
+  // with 1198 points while the page's 120 <li> went unseen).
+  function ownTextLen(el) {
+    try {
+      var total = 0;
+      var kids = el.childNodes;
+      for (var i = 0; i < kids.length; i++) {
+        var k = kids[i];
+        if (k.nodeType === 3) total += (k.nodeValue || '').replace(/\\s+/g, '').length;
+        else if (k.nodeType === 1 && BLOCK_TAGS[k.tagName]) total += textLen(k);
+      }
+      return total;
+    } catch (e) { return 0; }
+  }
+
+  // Score every element; the best-scoring element is the article root.
+  // Works on the live document OR on a detached <html> copy (pagination).
+  //
+  // Two complementary signals, because real pages come in two flavours:
+  //   - prose pages: a container whose DIRECT children are <p>/<h*>/<li>
+  //                  wins on the "own" term (classic readability heuristic).
+  //   - card / grid pages (video sites, dashboards, link lists): nothing
+  //     has meaningful direct blocks, so the winner has to be the container
+  //     that HOLDS the most text overall; the "total" term covers that.
+  //
+  // Both are dampened by the element's own text length so a deeply nested
+  // wrapper can't outrank the container it lives in, and ties go to the
+  // OUTERMOST holder (serialize() must not descend into a wrapper whose
+  // subtree it then strips away).
   function scoreRootsIn(scope) {
     var best = null, bestScore = 0;
     var all = scope.querySelectorAll('article, main, [role=main], section, div, td');
     for (var i = 0; i < all.length; i++) {
       var el = all[i];
       if (isJunk(el)) continue;
-      var score = 0;
-      var kids = el.children;
-      for (var j = 0; j < kids.length; j++) {
-        var k = kids[j];
-        if (BLOCK_TAGS[k.tagName]) score += textLen(k);
-      }
-      // Direct text of the element itself.
-      score += textLen(el) * 0.2;
+      var own = ownTextLen(el);
+      var total = subtreeTextLen(el);
+      // Direct-block signal dominates; subtree text is the safety net for
+      // grid-like pages. Weighted so a huge empty wrapper stays low.
+      var score = own * 2 + total * 0.35;
       // Bonus for article / main semantics.
       if (el.tagName === 'ARTICLE') score *= 1.6;
       if (el.tagName === 'MAIN') score *= 1.4;
       if (el.getAttribute('role') === 'main') score *= 1.4;
+      // Strictly greater => the first (outermost) holder of a score wins.
       if (score > bestScore) { bestScore = score; best = el; }
     }
     return { el: best, score: bestScore };
@@ -361,6 +401,42 @@ export function readerExtractScript(): string {
       return res;
     }
   };
+
+  // -------------------------------------------------------------- debug
+
+  // Diagnostic dump used while tuning the extractor against real sites.
+  window.__meowReaderDebug = function() {
+    var r = {};
+    try {
+      var body = document.body;
+      r.bodyTextLen = (body.innerText || '').replace(/\\s+/g, '').length;
+      r.articleCount = document.querySelectorAll('article').length;
+      r.mainCount = document.querySelectorAll('main').length;
+      r.roleMainCount = document.querySelectorAll('[role=main]').length;
+      r.sectionCount = document.querySelectorAll('section').length;
+      r.pCount = document.querySelectorAll('p').length;
+      r.hCount = document.querySelectorAll('h1,h2,h3,h4,h5,h6').length;
+      r.liCount = document.querySelectorAll('li').length;
+      r.divCount = document.querySelectorAll('div').length;
+      r.aCount = document.querySelectorAll('a').length;
+      r.imgCount = document.querySelectorAll('img').length;
+      // The scored root and what serialize() makes of it. Comparing
+      // bestSubtreeTextLen against extractTextLen is the quickest way to see
+      // whether content was lost to isJunk or simply never present.
+      var scored = scoreRootsIn(document);
+      r.bestScore = scored.score;
+      r.bestTag = scored.el ? scored.el.tagName : 'none';
+      r.bestClass = scored.el ? (scored.el.className || '').toString().slice(0, 60) : '';
+      r.bestSubtreeTextLen = scored.el ? subtreeTextLen(scored.el) : 0;
+      r.bestDescendants = scored.el ? scored.el.querySelectorAll('*').length : 0;
+      var out = window.__meowReader();
+      r.extractOk = out.ok;
+      r.extractTextLen = out.textLength;
+      r.extractHtmlLen = out.html.length;
+      r.extractHead = out.html.slice(0, 200);
+    } catch (e) { r.err = String(e); }
+    return r;
+  };
 })();
 `;
 }
@@ -396,6 +472,13 @@ export function readerPagedJs(maxPages: number = 8): string {
   } catch (e) { return out; }
 })();
 `;
+}
+
+/**
+ * Build the JS that dumps the debug info of window.__meowReaderDebug().
+ */
+export function readerDebugJs(): string {
+  return `JSON.stringify(window.__meowReaderDebug ? window.__meowReaderDebug() : { err: 'no debug fn' });`;
 }
 
 /**
