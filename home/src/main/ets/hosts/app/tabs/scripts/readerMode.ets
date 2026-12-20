@@ -516,6 +516,9 @@ export const READER_CSS: string = `
     word-wrap: break-word;
   }
   @media (prefers-color-scheme: dark) { body { color: #d8dade; } }
+  /* Image-gallery pages want more horizontal room so several cards fit per
+     screen; prose pages keep the tight 760px reading measure. */
+  body:has(ul li img), body:has(ol li img) { max-width: 1120px; }
   h1, h2, h3, h4, h5, h6 { line-height: 1.35; margin: 1.4em 0 0.6em; font-weight: 600; }
   h1 { font-size: 1.5em; } h2 { font-size: 1.3em; } h3 { font-size: 1.15em; }
   p { margin: 0.9em 0; }
@@ -548,6 +551,71 @@ export const READER_CSS: string = `
   figcaption { font-size: 13px; color: #7a7f87; text-align: center; margin-top: 0.4em; }
   hr { border: none; border-top: 1px solid #e2e4e8; margin: 1.6em 0; }
   @media (prefers-color-scheme: dark) { hr { border-top-color: #33363c; } }
+
+  /* -------------------------------------------------- card / gallery grid
+     Many real pages (video catalogues, image galleries, product lists) are
+     a <ul> whose <li> each holds an <img> + a heading — a repeating card.
+     A plain reading column stretches every image to the full 760px measure
+     and shows one card per screen. When a list contains images we instead
+     lay it out as a responsive grid: uniform, equal-size cards, several per
+     screen, which is the shape that page was already meant to have.
+
+     Triggered ONLY when a list item actually carries an image, so ordinary
+     prose <ul>/<ol> keep their normal list styling. */
+  ul:has(li img), ol:has(li img) {
+    display: grid;
+    /* auto-fill => as many columns as fit; min 150px keeps cards legible */
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 14px;
+    padding-left: 0;
+    list-style: none;
+    margin: 1em 0;
+  }
+  ul:has(li img) > li, ol:has(li img) > li {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    background: #fafafb;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    ul:has(li img) > li, ol:has(li img) > li {
+      background: #202226;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+    }
+  }
+  /* The image itself: one fixed size for EVERY card so the grid stays even.
+     object-fit: cover crops rather than letterboxes; a fixed 2:3 portrait
+     ratio suits posters, and square-ish thumbnails crop cleanly too. */
+  ul:has(li img) > li > img, ul:has(li img) > li > a > img {
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    height: auto;
+    object-fit: cover;
+    border-radius: 0;
+    margin: 0;
+    display: block;
+  }
+  /* The card caption (the <h3>/<p> that followed the image). */
+  ul:has(li img) > li > h3,
+  ul:has(li img) > li > p,
+  ul:has(li img) > li > a {
+    display: block;
+    font-size: 13px;
+    line-height: 1.4;
+    margin: 0;
+    padding: 8px 10px 10px;
+    color: inherit;
+    /* clamp to two lines so uneven titles keep the rows aligned */
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-break: break-word;
+  }
+  ul:has(li img) > li > h3 { font-weight: 600; }
 `;
 
 /**
@@ -561,7 +629,7 @@ export function readerPageHtml(parts: meowReaderArticlePart[], index: number, fa
   const part = parts[idx];
   const title = part && part.title ? part.title : fallbackTitle;
   const body = part ? part.html : '';
-  meow(`readerPageHtml: part html length = ${body.length}, head = ${body.slice(0, 120)}`, 'readerMode][readerPageHtml', meowLevel.INFO);
+  meow(`readerPageHtml: part html length = ${body.length}`, 'readerMode][readerPageHtml', meowLevel.INFO);
   return `<!DOCTYPE html><html><head><meta charset="utf-8" />` +
     `<meta name="viewport" content="width=device-width, initial-scale=1" />` +
     `<title>${escapeHtml(title)}</title>` +
