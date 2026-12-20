@@ -10,6 +10,7 @@ import lazy { ALL_WINDOW_ORIENTATIONS, meowUiHost } from '../../../hosts/system/
 import lazy { globalMessage, meowAppMessageType } from '../../../hosts/system/windows/scripts/messaging';
 import lazy { AddressBarStatuses } from '../../../hosts/system/windows/scripts/addressBarStatuses';
 import { getCreateMyApp } from '../../../hosts/system/windows/scripts/helpers';
+import lazy { getMyVpn } from '../../../hosts/app/vpn/scripts/helpers';
 import lazy { meowManagedSettings } from '../../../hosts/userdata/settings/classes/meowManagedSettings';
 import { defaultMooSymbolSize, fontSizeSymbol, getButtonIcon, meowThemeColorType, standardSpacing, UnifiedButtonsType } from '../../constants';
 import { defaultAnimation, getColor, getMySettings, isTabsStyleVertical, useEffects } from '../../settings';
@@ -275,6 +276,9 @@ struct MeowButton {
       case UnifiedButtonsType.PERMISSIONS_MANAGE:
         requestDialog(this.myUi.myDialog, openDialogRequestType.PERMISSIONS_MANAGE, domainOf(this.myUi.myTabs.currentTab?.url));
         break;
+      case UnifiedButtonsType.VPN:
+        requestDialog(this.myUi.myDialog, openDialogRequestType.VPN);
+        break;
       default:
         break;
     }
@@ -331,6 +335,8 @@ struct MeowButton {
         return this.myUi.showTabsSheet;
       case UnifiedButtonsType.SIDEBAR:
         return this.myUi.showSidebar;
+      case UnifiedButtonsType.VPN:
+        return getMyVpn().enabled;
       case UnifiedButtonsType.ADDRESS_KEYWORD_SWITCH:
         return true;
       case UnifiedButtonsType.ZOOM_IN:

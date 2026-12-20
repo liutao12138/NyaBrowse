@@ -81,6 +81,7 @@ export enum UnifiedButtonsType {
   EXTENSIONS = 'EXT',
   NEW_TAB = 'NWT', // New tab (moved into the more panel to slim down the title bar)
   INCOGNITO = 'INC', // Incognito tab (moved into the more panel to slim down the title bar)
+  VPN = 'VPN', // VPN panel: free subscription proxy, node picker & latency probes
 }
 
 /**
@@ -125,6 +126,7 @@ unifiedButtonIconMatches.set(UnifiedButtonsType.PERMISSIONS_MANAGE, $r('sys.symb
 unifiedButtonIconMatches.set(UnifiedButtonsType.EXTENSIONS, $r('sys.symbol.root'));
 unifiedButtonIconMatches.set(UnifiedButtonsType.NEW_TAB, $r('sys.symbol.plus'));
 unifiedButtonIconMatches.set(UnifiedButtonsType.INCOGNITO, $r('sys.symbol.eye_slash'));
+unifiedButtonIconMatches.set(UnifiedButtonsType.VPN, $r('sys.symbol.lock_shield'));
 
 /**
  * Gets the icon of a button.

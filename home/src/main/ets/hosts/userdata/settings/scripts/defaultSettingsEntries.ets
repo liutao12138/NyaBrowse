@@ -138,4 +138,8 @@ export let defaultSettingsEntries: meowSettingsEntry[] = [
   new meowSettingsEntry('title_auto_hide', meowSettingsEntryType.BOOLEAN, 'true'), // #90, hide the top bar on scrolling down, show it on scrolling up
   // Backdrop
   new meowSettingsEntry('background_preset', meowSettingsEntryType.STRING, '0'), // #91, index into meowResources.presets, "-1" for no image
+  // VPN
+  new meowSettingsEntry('vpn_source', meowSettingsEntryType.STRING, 'ermaozi'), // #92, id of the active subscription source (see meowVpnSources)
+  new meowSettingsEntry('vpn_node', meowSettingsEntryType.STRING, ''), // #93, key (sourceId::server::port) of the node the ArkWeb proxy points at
+  new meowSettingsEntry('vpn_enabled', meowSettingsEntryType.BOOLEAN, 'true'), // #94, route web pages through the VPN
 ];

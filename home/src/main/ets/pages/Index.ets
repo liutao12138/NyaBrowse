@@ -34,9 +34,10 @@ import { meowKeyboardMan } from '../hosts/userdata/keyshortcuts/classes/meowKeyb
 // Everything else a browser needs already has another home:
 //   new tab / incognito -> tab switcher sheet (tabs button) + Ctrl+T
 //   settings -> the settings entry pinned here, reachable from any device
+//   vpn -> pinned here too, one tap from any device
 const compactMoreButtons: string[] = [
   UnifiedButtonsType.BOOKMARKS, UnifiedButtonsType.HISTORIES,
-  UnifiedButtonsType.DOWNLOADS, UnifiedButtonsType.SETTINGS
+  UnifiedButtonsType.DOWNLOADS, UnifiedButtonsType.VPN, UnifiedButtonsType.SETTINGS
 ];
 
 @Entry

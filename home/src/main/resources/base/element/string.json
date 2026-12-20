@@ -903,6 +903,50 @@
     {
       "name": "Settings_category_appearance_background_customActive",
       "value": "Your own picture is in use. Picking a preset above brings it back."
+    },
+    {
+      "name": "Vpn",
+      "value": "VPN"
+    },
+    {
+      "name": "Vpn_sources",
+      "value": "Subscription sources"
+    },
+    {
+      "name": "Vpn_nodes",
+      "value": "Nodes"
+    },
+    {
+      "name": "Vpn_enable",
+      "value": "Route web pages through the VPN"
+    },
+    {
+      "name": "Vpn_test",
+      "value": "Measure latency"
+    },
+    {
+      "name": "Vpn_recommended",
+      "value": "Recommended"
+    },
+    {
+      "name": "Vpn_active",
+      "value": "In use"
+    },
+    {
+      "name": "Vpn_probing",
+      "value": "Measuring node latency…"
+    },
+    {
+      "name": "Vpn_no_nodes",
+      "value": "No nodes in this source."
+    },
+    {
+      "name": "Vpn_about",
+      "value": "About"
+    },
+    {
+      "name": "Vpn_about_body",
+      "value": "Free subscription sources, benchmarked end-to-end. Ermaozi wins on latency (anytls / hysteria2 nodes in the 85–234 ms range) while every source converges on roughly 25 Mbps download. Pick a node and every page is routed through it."
     }
   ]
 }

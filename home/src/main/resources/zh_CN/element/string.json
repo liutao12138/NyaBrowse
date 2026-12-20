@@ -903,6 +903,50 @@
     {
       "name": "Settings_category_appearance_background_customActive",
       "value": "当前使用的是你自己选的图片。点上面的预设可切回来。"
+    },
+    {
+      "name": "Vpn",
+      "value": "VPN"
+    },
+    {
+      "name": "Vpn_sources",
+      "value": "订阅源"
+    },
+    {
+      "name": "Vpn_nodes",
+      "value": "节点"
+    },
+    {
+      "name": "Vpn_enable",
+      "value": "网页流量走 VPN"
+    },
+    {
+      "name": "Vpn_test",
+      "value": "测延迟"
+    },
+    {
+      "name": "Vpn_recommended",
+      "value": "推荐"
+    },
+    {
+      "name": "Vpn_active",
+      "value": "使用中"
+    },
+    {
+      "name": "Vpn_probing",
+      "value": "正在测节点延迟…"
+    },
+    {
+      "name": "Vpn_no_nodes",
+      "value": "这个源没有节点。"
+    },
+    {
+      "name": "Vpn_about",
+      "value": "关于"
+    },
+    {
+      "name": "Vpn_about_body",
+      "value": "免费订阅源，端到端实测对比。Ermaozi 延迟最优（anytls / hysteria2 节点 85–234 ms），其余源下载带宽都收敛在约 25 Mbps。选好节点后，所有网页流量都会走它。"
     }
   ]
 }

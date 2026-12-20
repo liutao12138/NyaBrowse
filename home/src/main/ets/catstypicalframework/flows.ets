@@ -27,6 +27,7 @@ import { meowBoardHolder } from '../hosts/app/scratchingboard/classes/meowBoardH
 import { meowTabsBunch } from '../hosts/app/tabs/classes/meowTabsBunch';
 import { concatSearchWithEngine } from '../hosts/app/tabs/scripts/searchEngines';
 import { startUpOptionFromSettings } from '../hosts/app/tabs/settings';
+import { getMyVpn } from '../hosts/app/vpn/scripts/helpers';
 import { isOpenDialogType, meowDialogManager, openDialogRequestType } from '../hosts/system/dialogs/classes/meowDialogManager';
 import { requestDialog } from '../hosts/system/dialogs/scripts/dialog';
 import { meowResources } from '../hosts/system/resources/classes/meowResources';
@@ -297,6 +298,14 @@ export function onLoadContent(windowStage: window.WindowStage, windowObj: window
     AppStorageV2.connect(meowTabsBunch, `meowTabsBunch_${myWindowId}`, () => new meowTabsBunch(windowObj.getUIContext(), myUi));
   } catch (e) {
     meow(`meowTabsBunch_${myWindowId} failed: ${e}`, 'init', meowLevel.ERROR);
+  }
+
+  // VPN: restore the persisted proxy choice. Runs after the tabs bundle
+  // exists so the re-navigation after the proxy override has a tab to hit.
+  try {
+    getMyVpn().restoreFromSettings();
+  } catch (e) {
+    meow(`getMyVpn().restoreFromSettings() failed: ${e}`, 'init', meowLevel.ERROR);
   }
 
   // Delayed execution, reduce launch time.

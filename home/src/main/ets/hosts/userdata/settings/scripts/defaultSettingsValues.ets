@@ -79,7 +79,7 @@ export function defaultButtonsTitle() {
 export function defaultButtonsMore() {
   return [
     UnifiedButtonsType.BOOKMARKS, UnifiedButtonsType.HISTORIES, UnifiedButtonsType.DOWNLOADS,
-    UnifiedButtonsType.SETTINGS
+    UnifiedButtonsType.VPN, UnifiedButtonsType.SETTINGS
   ].join('\n');
 }
 

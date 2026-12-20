@@ -17,6 +17,7 @@ import lazy { WoofDarkDialog } from '../../dialogs/settings/WoofDark/WoofDark';
 import lazy { WoofJavaScriptsDialog } from '../../dialogs/settings/WoofJavaScripts/WoofJavaScripts';
 import lazy { WoofKeyShortcutsDialog } from '../../dialogs/settings/WoofKeyShortcuts/WoofKeyShortcuts';
 import lazy { WoofPermissionSettingsDialog } from '../../dialogs/settings/WoofPermissionSettings/WoofPermissionSettings';
+import lazy { WoofVpnDialog } from '../../dialogs/settings/WoofVpn/WoofVpn';
 import lazy { WoofWebImagesDialog } from '../../dialogs/settings/WoofWebImages/WoofWebImages';
 import lazy { WoofWebStorageDialog } from '../../dialogs/settings/WoofWebStorage/WoofWebStorage';
 import lazy { WoofDownloadAskDialog } from '../../dialogs/web/misc/WoofDownloadAsk';
@@ -239,6 +240,12 @@ struct MeowPlaceForDialogs {
     width: '95%',
     cornerRadius: defaultRoundedRadius + 4,
   });
+  woofVpnDialogController: CustomDialogController = new CustomDialogController({
+    builder: WoofVpnDialog({ myUi: this.myUi }),
+    alignment: DialogAlignment.Center,
+    width: '95%',
+    cornerRadius: defaultRoundedRadius + 4,
+  });
 
   // The request object each dialog was last opened for. Used to skip a stale
   // re-trigger: `lastRequest` lives on the per-window meowDialogManager (it
@@ -359,6 +366,9 @@ struct MeowPlaceForDialogs {
         break;
       case openDialogRequestType.PERMISSIONS_MANAGE:
         this.openDialog(this.woofPermissionSettingsDialogController, lastRequest);
+        break;
+      case openDialogRequestType.VPN:
+        this.openDialog(this.woofVpnDialogController, lastRequest);
         break;
       default:
         break;
