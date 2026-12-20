@@ -170,26 +170,28 @@
           ]
         }
       },
-      {
-        "name": "ohos.permission.SHORT_TERM_WRITE_IMAGEVIDEO",
-        "reason": "$string:Permission_reason_SHORT_TERM_WRITE_IMAGEVIDEO",
-        "usedScene": {
-          "when": "inuse",
-          "abilities": [
-            "EntryAbility"
-          ]
-        }
-      },
-      {
-        "name": "ohos.permission.ACCESS_FIDO2_ONLINEAUTH",
-        "reason": "$string:Permission_reason_ACCESS_FIDO2_ONLINEAUTH",
-        "usedScene": {
-          "when": "inuse",
-          "abilities": [
-            "EntryAbility"
-          ]
-        }
-      },
+      // TEMP: ACL 未生效
+      // {
+      //   "name": "ohos.permission.SHORT_TERM_WRITE_IMAGEVIDEO",
+      //   "reason": "$string:Permission_reason_SHORT_TERM_WRITE_IMAGEVIDEO",
+      //   "usedScene": {
+      //     "when": "inuse",
+      //     "abilities": [
+      //       "EntryAbility"
+      //     ]
+      //   }
+      // },
+      // TEMP: 受限权限 ACL 未生效，先注释验证（com.tao.nya.browse 新 Profile）
+      // {
+      //   "name": "ohos.permission.ACCESS_FIDO2_ONLINEAUTH",
+      //   "reason": "$string:Permission_reason_ACCESS_FIDO2_ONLINEAUTH",
+      //   "usedScene": {
+      //     "when": "inuse",
+      //     "abilities": [
+      //       "EntryAbility"
+      //     ]
+      //   }
+      // },
       {
         "name": "ohos.permission.ACCESS_CERT_MANAGER",
         "reason": "$string:Permission_reason_ACCESS_CERT_MANAGER",
@@ -200,16 +202,17 @@
           ]
         }
       },
-      {
-        "name": "ohos.permission.READ_PASTEBOARD",
-        "reason": "$string:Permission_reason_READ_PASTEBOARD",
-        "usedScene": {
-          "when": "inuse",
-          "abilities": [
-            "EntryAbility"
-          ]
-        }
-      },
+      // TEMP: ACL 未生效
+      // {
+      //   "name": "ohos.permission.READ_PASTEBOARD",
+      //   "reason": "$string:Permission_reason_READ_PASTEBOARD",
+      //   "usedScene": {
+      //     "when": "inuse",
+      //     "abilities": [
+      //       "EntryAbility"
+      //     ]
+      //   }
+      // },
       {
         "name": "ohos.permission.LOCATION",
         "reason": "$string:Permission_reason_LOCATION",

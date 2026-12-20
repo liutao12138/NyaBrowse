@@ -1,6 +1,6 @@
 {
   "app": {
-    "bundleName": "meow.liny.browser.nya",
+    "bundleName": "com.tao.nya.browse",
     "vendor": "NyaBrowse",
     "versionCode": 1000033,
     "versionName": "2.2.0",

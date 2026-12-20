@@ -5,13 +5,13 @@
         "name": "default",
         "type": "HarmonyOS",
         "material": {
-          "certpath": "C:\\Users\\Admin\\.ohos\\config\\default_LinysBrowser_NEXT_Re0e-XF7rQewyUlQTbknxX0Sp6a32BxkhxQZNaghBNo=.cer",
-          "keyAlias": "debugKey",
-          "keyPassword": "0000001ACDD4F58BC5DCC4AD28281103C25DC6E479BE1D5D23F5A2668CA39B6A17CCF799C6CBC4C7DCEB",
-          "profile": "C:\\Users\\Admin\\.ohos\\config\\default_LinysBrowser_NEXT_Re0e-XF7rQewyUlQTbknxX0Sp6a32BxkhxQZNaghBNo=.p7b",
+          "storeFile": "C:/Users/Admin/.ohos/config/default.p12",
+          "storePassword": "00000018513681E9A815188905C548DAF0DC908CEE9D95CA707FD641D348946944F9DD9BCD7E8452",
+          "keyAlias": "default",
+          "keyPassword": "00000018627F73699C3D482C0F8EB4BDA745EC6062260EACEEC3C1BC7F7E185438FEB7E3627A4843",
           "signAlg": "SHA256withECDSA",
-          "storeFile": "C:\\Users\\Admin\\.ohos\\config\\default_LinysBrowser_NEXT_Re0e-XF7rQewyUlQTbknxX0Sp6a32BxkhxQZNaghBNo=.p12",
-          "storePassword": "0000001A77F2529F0EB2A27272D447FA80CC5A187192005090D2B745611B0CB69D7C502CA703D721B31C"
+          "profile": "C:/Users/Admin/.ohos/config/defaultDebug.p7b",
+          "certpath": "C:/Users/Admin/.ohos/config/default.cer"
         }
       }
     ],
@@ -29,7 +29,7 @@
           },
           "arkOptions": {}
         },
-        "bundleName": "meow.liny.browser.nya"
+        "bundleName": "com.tao.nya.browse"
       }
     ],
     "buildModeSet": [

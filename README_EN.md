@@ -48,12 +48,12 @@ hvigorw clean assembleHap --mode module -p product=default -p buildMode=debug --
 # Device / emulator (hdc lives under the SDK toolchains)
 hdc tconn <device IP>:<wireless debug port>
 hdc -t <device> app install -r home-default-signed.hap
-hdc -t <device> shell aa start -a EntryAbility -b meow.liny.browser.nya
+hdc -t <device> shell aa start -a EntryAbility -b com.tao.nya.browse
 ```
 
 ## Version & License
 
-- Bundle name `meow.liny.browser.nya`, current version **2.2.0** (`AppScope/app.json5`).
+- Bundle name `com.tao.nya.browse`, current version **2.2.0** (`AppScope/app.json5`).
 - Supported devices: phone, tablet, 2in1.
 
 ## Credits

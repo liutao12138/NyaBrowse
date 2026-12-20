@@ -47,12 +47,12 @@ hvigorw clean assembleHap --mode module -p product=default -p buildMode=debug --
 # 真机 / 模拟器（hdc 在 SDK toolchains 下）
 hdc tconn <设备 IP>:<无线调试端口>
 hdc -t <设备> app install -r home-default-signed.hap
-hdc -t <设备> shell aa start -a EntryAbility -b meow.liny.browser.nya
+hdc -t <设备> shell aa start -a EntryAbility -b com.tao.nya.browse
 ```
 
 ## 版本与许可
 
-- 包名 `meow.liny.browser.nya`，当前版本 **2.2.0**（`AppScope/app.json5`）。
+- 包名 `com.tao.nya.browse`，当前版本 **2.2.0**（`AppScope/app.json5`）。
 - 支持设备：phone、tablet、2in1。
 
 ## 致谢
