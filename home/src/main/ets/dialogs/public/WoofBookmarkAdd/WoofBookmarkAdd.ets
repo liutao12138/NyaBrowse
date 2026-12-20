@@ -67,6 +67,7 @@ struct WoofBookmarkAddPanel {
               });
             }
             Repeat(this.folderChildren())
+              .key((item: meowBookmarkItem, index: number): string => `${item.title}#${index}`)
               .each((item: RepeatItem<meowBookmarkItem>) => {
                 this.FolderRow(item.item.title, 'folder', () => {
                   this.pickedFolder = item.item;
@@ -97,7 +98,7 @@ struct WoofBookmarkAddPanel {
     .height(34)
     .padding({ left: standardSpacing, right: standardSpacing })
     .borderRadius(standardSpacing)
-    .backgroundColor(this.pickedFolder == this.folderOf(title) ? $r('app.color.nya_button_active_bg') : $r('app.color.nya_button_hover'))
+    .backgroundColor(this.pickedFolder == this.browsingFolder && this.pickedFolder != undefined ? $r('app.color.nya_button_active_bg') : $r('app.color.nya_button_hover'))
     .hoverEffect(HoverEffect.Highlight)
     .onClick(() => {
       action();
