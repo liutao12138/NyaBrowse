@@ -84,6 +84,7 @@ export enum UnifiedButtonsType {
   VPN = 'VPN', // VPN panel: free subscription proxy, node picker & latency probes
   ADD_BOOKMARK = 'ADD_BM', // Bookmark the current page (opens the bookmarks picker dialog)
   REOPEN_TAB = 'REOPEN_TAB', // Reopen the most recently closed tab
+  READER = 'READER', // Reader mode: extract the article, hide the chrome
 }
 
 /**
@@ -131,6 +132,7 @@ unifiedButtonIconMatches.set(UnifiedButtonsType.INCOGNITO, $r('sys.symbol.eye_sl
 unifiedButtonIconMatches.set(UnifiedButtonsType.VPN, $r('sys.symbol.lock_shield'));
 unifiedButtonIconMatches.set(UnifiedButtonsType.ADD_BOOKMARK, $r('sys.symbol.star'));
 unifiedButtonIconMatches.set(UnifiedButtonsType.REOPEN_TAB, $r('sys.symbol.undo'));
+unifiedButtonIconMatches.set(UnifiedButtonsType.READER, $r('sys.symbol.doc_text'));
 
 /**
  * Gets the icon of a button.

@@ -25,6 +25,7 @@ import lazy { disableImages, disableJS, forceDark, viewableSchemes } from "../sc
 import lazy { getCurrentAppUserAgent, intelligentTrackingPrevention, recordNewHistoryFromSettings, useAdBlock, userAgent4Slim, userAgent4SlimEnabled, userAgentRuleList, userHomeUrl, userNewTabUrl } from "../settings";
 import lazy { injectAntiHijackScript, installAntiHijackBridge, logOwnScripts } from "../scripts/antiHijack";
 import lazy { meowVideoSniffItem, isVideoMimeType, videoLabelFromUrl, isDirectVideoUrl } from "../scripts/videoSniffer";
+import lazy { meowReaderArticlePart, readerEligible, readerPagedJs } from "../scripts/readerMode";
 import lazy { describeRedirectChain, isFullPageUrl, redirectChainOf, redirectGuardClear, redirectGuardVerdict } from "../scripts/redirectGuard";
 import lazy { TabNodeController } from "./WebNode";
 interface getZoomLevelResult {
@@ -45,6 +46,14 @@ interface PlayerMediaState {
   t: number; // currentTime, seconds
   d: number; // duration, seconds (0 when unknown / live)
   p: boolean; // paused
+}
+
+/**
+ * The paged-extraction result published by readerPagedJs (see `window.__meowReader`).
+ */
+interface ReaderPagedResult {
+  parts: meowReaderArticlePart[];
+  ok: boolean;
 }
 
 @ObservedV2
@@ -116,6 +125,12 @@ export class meowTabInfo {
   @Trace showVideoSniffPrompt: boolean = false;
   @Trace videoPlayerUrl: string = '';
   @Trace videoPlayerTitle: string = '';
+  // Reader mode
+  @Trace readerOpen: boolean = false;
+  @Trace readerLoading: boolean = false;
+  @Trace readerTitle: string = '';
+  @Trace readerParts: meowReaderArticlePart[] = [];
+  @Trace readerIndex: number = 0;
   // In-page video player state, mirrored from the page's <video> element
   // by the media bridge script (videoMediaBridgeScript). Drives the custom
   // progress bar / play-pause controls drawn by MeowVideoPlayer.
@@ -306,6 +321,99 @@ export class meowTabInfo {
     this.playerDuration = 0;
     this.playerPaused = true;
     this.playerSeeking = false;
+  }
+
+  // Reader mode
+
+  /**
+   * Toggle the reader overlay for the current page.
+   * Opens (extracting the article) when closed, closes when open.
+   */
+  toggleReader() {
+    if (this.readerOpen) {
+      this.closeReader();
+      return;
+    }
+    this.openReader();
+  }
+
+  /**
+   * Extract the article of the current page and open the reader overlay.
+   * Paged articles (`?page=2` style) are pre-fetched and concatenated;
+   * the overlay then shows page navigation.
+   */
+  openReader() {
+    const ctrl = this.controller;
+    if (!ctrl || !this.url || !readerEligible(this.url)) {
+      meow(`openReader: not eligible (${this.url})`, 'meowTabInfo][reader', meowLevel.WARN);
+      return;
+    }
+    this.readerLoading = true;
+    meow(`openReader: extracting ${this.url}`, 'meowTabInfo][reader', meowLevel.INFO);
+    ctrl.runJavaScript(readerPagedJs(8)).then((raw: string) => {
+      this.readerLoading = false;
+      if (!raw) {
+        meow('openReader: empty extraction result', 'meowTabInfo][reader', meowLevel.WARN);
+        return;
+      }
+      try {
+        const out = JSON.parse(raw) as ReaderPagedResult;
+        if (!out || !out.ok || out.parts.length === 0) {
+          meow('openReader: extraction found no article', 'meowTabInfo][reader', meowLevel.WARN);
+          return;
+        }
+        this.readerParts = out.parts;
+        this.readerIndex = 0;
+        this.readerTitle = this.title || out.parts[0].title || this.domain || '';
+        animateToImmediately(defaultAnimation(), () => {
+          this.readerOpen = true;
+        });
+        meow(`openReader: ${out.parts.length} page(s), title = [${this.readerTitle}]`, 'meowTabInfo][reader', meowLevel.INFO);
+      } catch (e) {
+        meow(`openReader: JSON.parse failed: ${e}`, 'meowTabInfo][reader', meowLevel.WARN);
+      }
+    }).catch((e: Error) => {
+      this.readerLoading = false;
+      meow(`openReader failed: ${e?.message || e}`, 'meowTabInfo][reader', meowLevel.WARN);
+    });
+  }
+
+  /**
+   * Close the reader overlay.
+   */
+  closeReader() {
+    animateToImmediately(defaultAnimation(), () => {
+      this.readerOpen = false;
+    });
+    this.readerParts = [];
+    this.readerIndex = 0;
+    this.readerTitle = '';
+  }
+
+  /**
+   * Jump to a page of the paged article (clamped to bounds).
+   */
+  readerGoToPage(index: number) {
+    if (this.readerParts.length === 0) return;
+    this.readerIndex = Math.min(Math.max(index, 0), this.readerParts.length - 1);
+  }
+
+  readerNextPage() {
+    this.readerGoToPage(this.readerIndex + 1);
+  }
+
+  readerPrevPage() {
+    this.readerGoToPage(this.readerIndex - 1);
+  }
+
+  /**
+   * Reset the reader for a new page navigation.
+   */
+  resetReader() {
+    if (this.readerOpen) {
+      this.closeReader();
+    }
+    this.readerLoading = false;
   }
 
   /**
@@ -802,6 +910,9 @@ export class meowTabInfo {
 
     // Reset the video sniffer for the new page.
     this.resetVideoSniffer();
+
+    // Reset the reader overlay for the new page (its content is stale).
+    this.resetReader();
 
     // NOTE: the redirect guard chain is intentionally NOT cleared here. A new
     // page usually means the previous redirect was followed, so clearing on

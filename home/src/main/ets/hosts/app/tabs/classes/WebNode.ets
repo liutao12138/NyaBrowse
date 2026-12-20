@@ -2,7 +2,9 @@ import { BuilderNode, FrameNode, NodeController, UIContext } from '@kit.ArkUI';
 import { webview } from '@kit.ArkWeb';
 import lazy { antiHijackDocumentStartScript, isOwnScriptUrl, isScriptInjection } from '../scripts/antiHijack';
 import lazy { videoSnifferScript } from '../scripts/videoSniffer';
+import lazy { readerExtractScript } from '../scripts/readerMode';
 import lazy { MeowVideoPlayer } from '../../../../components/parts/Homepage/frame/MeowVideoPlayer';
+import lazy { MeowReader } from '../../../../components/parts/Homepage/frame/MeowReader';
 import lazy { meow, meowLevel } from '../../../../catstypicalframework/utils/catsLogger';
 import lazy { copyText } from '../../../../catstypicalframework/utils/clipboard';
 import lazy { defaultInnerRadius, measureTextWidth, meowPx2vp } from '../../../../catstypicalframework/utils/ui';
@@ -152,6 +154,7 @@ struct MeowWeb {
         .runJavaScriptOnDocumentStart([
           { script: antiHijackDocumentStartScript(), scriptRules: ['*'] }, // Anti-redirect / anti-hijack guard
           { script: videoSnifferScript(), scriptRules: ['*'] }, // Video resource sniffer
+          { script: readerExtractScript(), scriptRules: ['*'] }, // Reader mode extractor
         ])
         .onInterceptRequest((event) => {
           // Block dynamically injected scripts (hijack / redirect scripts).
@@ -371,6 +374,16 @@ struct MeowWeb {
           videoTitle: this.pk.videoPlayerTitle,
           onClose: () => {
             this.pk.closeVideoPlayer();
+          }
+        });
+      }
+
+      // Reader mode overlay (opened by the doc_text button).
+      if (this.pk.readerOpen) {
+        MeowReader({
+          pk: this.pk,
+          onClose: () => {
+            this.pk.closeReader();
           }
         });
       }

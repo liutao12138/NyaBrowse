@@ -288,6 +288,10 @@ struct MeowButton {
           this.myUi.myTabs.reopenLastClosedTab();
         });
         break;
+      case UnifiedButtonsType.READER:
+        this.myUi.requestAddressBarBlur(this.getUIContext());
+        this.myUi.myTabs.currentTab?.toggleReader();
+        break;
       default:
         break;
     }
@@ -346,6 +350,8 @@ struct MeowButton {
         return this.myUi.showSidebar;
       case UnifiedButtonsType.VPN:
         return getMyVpn().enabled;
+      case UnifiedButtonsType.READER:
+        return this.myUi.myTabs.currentTab?.readerOpen === true;
       case UnifiedButtonsType.ADDRESS_KEYWORD_SWITCH:
         return true;
       case UnifiedButtonsType.ZOOM_IN:
@@ -370,6 +376,9 @@ struct MeowButton {
         return this.myUi.myTabs.currentTab?.url != undefined && this.myUi.myTabs.currentTab?.url != '';
       case UnifiedButtonsType.REOPEN_TAB:
         return this.myUi.myTabs.recentlyClosed.length > 0;
+      case UnifiedButtonsType.READER:
+        return this.myUi.myTabs.currentTab != undefined &&
+          this.myUi.myTabs.currentTab?.url != undefined && this.myUi.myTabs.currentTab?.url != '';
       case UnifiedButtonsType.BACKWARD:
         return this.myUi.myTabs.currentTabCanBack;
       case UnifiedButtonsType.FORWARD:

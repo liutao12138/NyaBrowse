@@ -955,6 +955,14 @@
     {
       "name": "TabsSheet_reopen",
       "value": "Reopen last closed tab"
+    },
+    {
+      "name": "Reader_untitled",
+      "value": "Untitled"
+    },
+    {
+      "name": "Reader_subtitle",
+      "value": "Reader mode"
     }
   ]
 }

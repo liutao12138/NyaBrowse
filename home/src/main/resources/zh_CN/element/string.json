@@ -955,6 +955,14 @@
     {
       "name": "TabsSheet_reopen",
       "value": "重新打开上次关闭的标签"
+    },
+    {
+      "name": "Reader_untitled",
+      "value": "无标题"
+    },
+    {
+      "name": "Reader_subtitle",
+      "value": "阅读模式"
     }
   ]
 }
