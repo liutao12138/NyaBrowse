@@ -95,7 +95,7 @@ struct MeowTabsSheet {
         Blank();
       }
       .width('100%')
-      .height(48)
+      .height(56)
       .padding({ left: standardSpacing * 0.5 });
     }
     .width('100%')
@@ -172,7 +172,7 @@ struct MeowTabsSheet {
         .fontSize(12.5)
         .fontColor($r('app.color.nya_button_ink'));
     }
-    .padding({ left: standardSpacing * 1.25, right: standardSpacing * 1.25, top: 7, bottom: 7 })
+    .padding({ left: standardSpacing * 1.25, right: standardSpacing * 1.25, top: 11, bottom: 11 })
     .borderRadius(textInputSlimHeight / 2)
     .backgroundColor($r('app.color.nya_button_hover'))
     .hoverEffect(HoverEffect.Highlight)
