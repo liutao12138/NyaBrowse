@@ -211,7 +211,7 @@ export class meowVpnHost {
     const nodes: meowVpnNode[] = [];
     if (body) {
       for (const rec of parseSubscription(sourceId, body)) {
-        nodes.push(meowVpnNode.fromRecord(rec.name, rec.server, rec.port, rec.type, rec.credential, rec.sni, rec.sourceId));
+        nodes.push(meowVpnNode.fromRecord(rec.name, rec.server, rec.port, rec.type, rec.credential, rec.sni, rec.tls, rec.sourceId));
       }
     }
     this.nodeCache.set(sourceId, nodes);

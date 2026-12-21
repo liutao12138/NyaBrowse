@@ -17,6 +17,8 @@ export class meowVpnNode {
   credential: string = '';
   /** SNI / server name override (vless & hysteria2 often ship one). */
   sni: string = '';
+  /** True when the node terminates TLS (anytls / vless / hysteria2). */
+  tls: boolean = false;
   /** Subscription this node came from (meowVpnSource.id), for grouping. */
   sourceId: string = '';
   /**
@@ -36,7 +38,7 @@ export class meowVpnNode {
    * Builds a node from a parsed subscription record.
    */
   static fromRecord(name: string, server: string, port: number, type: string,
-    credential: string, sni: string, sourceId: string): meowVpnNode {
+    credential: string, sni: string, tls: boolean, sourceId: string): meowVpnNode {
     const node = new meowVpnNode();
     node.name = name;
     node.server = server;
@@ -44,6 +46,7 @@ export class meowVpnNode {
     node.type = type;
     node.credential = credential;
     node.sni = sni;
+    node.tls = tls;
     node.sourceId = sourceId;
     return node;
   }
