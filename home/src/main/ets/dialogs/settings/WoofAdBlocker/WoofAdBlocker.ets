@@ -1,9 +1,10 @@
 import { SegmentButtonV2Items } from '@kit.ArkUI';
+import { webview } from '@kit.ArkWeb';
 import { MooStringArrayList } from '../../../components/common/MooStringArrayList';
 import { MooTabSegmentV2, MooTabSegmentV2Height } from '../../../components/common/MooTabSegmentV2';
 import { standardSpacing } from '../../../components/constants';
 import { defaultAnimation, getMySettings } from '../../../components/settings';
-import lazy { applyAdBlockerExceptions } from '../../../hosts/app/tabs/scripts/adBlocker';
+import lazy { applyAdBlockerExceptions, applyEasyListFromDisk } from '../../../hosts/app/tabs/scripts/adBlocker';
 import { adBlockExceptions, useAdBlock } from '../../../hosts/app/tabs/settings';
 import { meowUiHost } from '../../../hosts/system/windows/classes/meowUiHost';
 import { WoofUniFrame } from '../../WoofUniFrame';
@@ -59,9 +60,11 @@ export struct WoofAdBlockerDialog {
             switch (index) {
               case 0:
                 getMySettings().setByIndex(52, false);
+                webview.AdsBlockManager.setAdsBlockRules('', true); // no rules: block nothing
                 break;
               case 1:
                 getMySettings().setByIndex(52, true);
+                applyEasyListFromDisk(); // re-apply the rule set immediately
                 break;
               default:
                 break;

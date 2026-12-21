@@ -1,9 +1,18 @@
 import { fastbuffer } from "@kit.ArkTS";
 import { webview } from "@kit.ArkWeb";
 import { meow, meowLevel } from "../../../../catstypicalframework/utils/catsLogger";
-import { listFilesUnderDir, readArrayBufferConcurrent, saveHybrid } from "../../../../catstypicalframework/utils/storage";
+import { ensureDirectoryExist, listFilesUnderDir, readArrayBufferConcurrent, saveHybrid } from "../../../../catstypicalframework/utils/storage";
 import { adBlockExceptions } from "../settings";
 import { UIContext } from "@kit.ArkUI";
+
+/**
+ * Built-in rule list bundled with the app: the community list
+ * https://github.com/045200/ad-filter (uBlock Origin format, ~79k rules,
+ * refreshed every 12h upstream). Copied into filesDir/easylist on first run so
+ * the native AdsBlockManager has rules even before the user adds any.
+ */
+const BUILTIN_RULES_RAWFILE: string = 'adblock/china.txt';
+const BUILTIN_RULES_NAME: string = 'builtin-china.txt';
 
 /**
  * Apply ad blocker exceptions.
@@ -20,6 +29,31 @@ export function applyAdBlockerExceptions() {
 }
 
 /**
+ * Copies the bundled rule list into filesDir/easylist when the directory is
+ * still empty (first run after an update, or a fresh install). Never touches
+ * user-added rule files: the copy only happens when the folder has none.
+ *
+ * @param filesDir The filesDir.
+ */
+async function copyBuiltinRulesIfNeeded(filesDir: string): Promise<void> {
+  const dir = filesDir + '/easylist';
+  await ensureDirectoryExist(dir);
+  const existing = await listFilesUnderDir(dir);
+  if (existing && existing.length > 0) {
+    return; // user rules already present; leave them alone
+  }
+  try {
+    const context = UIContext.getLastFocusedUIContext()?.getHostContext();
+    if (!context) return;
+    const bytes = context.resourceManager.getRawFileContentSync(BUILTIN_RULES_RAWFILE);
+    await saveHybrid(dir + '/' + BUILTIN_RULES_NAME, fastbuffer.from(bytes).toString());
+    meow(`Builtin ad rules copied to ${dir}/${BUILTIN_RULES_NAME}`, 'applyEasyList');
+  } catch (e) {
+    meow(`Builtin ad rules copy failed: ${e}`, 'applyEasyList', meowLevel.ERROR);
+  }
+}
+
+/**
  * Apply all files of EasyList rules in directory of filesDir/easylist.
  *
  * @param filesDir The filesDir.
@@ -28,6 +62,8 @@ export function applyAdBlockerExceptions() {
 export async function applyEasyListFromDisk() {
   const context = UIContext.getLastFocusedUIContext()?.getHostContext();
   if (!context) return;
+
+  await copyBuiltinRulesIfNeeded(context.filesDir);
 
   const filePath = await combineEasyListToDisk(context.filesDir, context.tempDir);
 

@@ -11,7 +11,8 @@ import lazy { defaultAnimation } from "../../../../components/settings";
 import { meowUiHost } from "../../../system/windows/classes/meowUiHost";
 import lazy { getCreateMyApp } from "../../../system/windows/scripts/helpers";
 import lazy { getAllWindowIds } from "../../../system/windows/scripts/multiwindows";
-import { applyAdBlockerExceptions } from "../scripts/adBlocker";
+import { applyAdBlockerExceptions, applyEasyListFromDisk } from "../scripts/adBlocker";
+import { useAdBlock } from "../settings";
 import { applyThirdPartyCookies } from "../scripts/cookies";
 import { countIncognitoTabs, enterIncognitoCookies, scrubIncognitoTraces } from "../scripts/incognito";
 import lazy { redirectGuardClear } from "../scripts/redirectGuard";
@@ -66,7 +67,9 @@ export class meowTabsBunch {
       applyThirdPartyCookies();
       // Ad blocks
       applyAdBlockerExceptions();
-      // await applyEasyListFromDisk();
+      if (useAdBlock()) {
+        await applyEasyListFromDisk();
+      }
       "设置的自定义规则文件在应用进程内对所有的Web组件生效，是一个应用级全局配置文件，并将持久化，应用重启后可继续工作。";
       // Finish
       meowTabsBunch.initialized = true;
@@ -435,9 +438,12 @@ export class meowTabsBunch {
 
     // Remember the mode of the tab the user just left, so a later "new tab"
     // keeps browsing privately instead of silently recording history again.
-    if (closedTab?.isIncognito) {
-      this.lastSeenIncognito = true;
-    }
+    //
+    // Only while private tabs still exist: `lastSeenIncognito` is consulted by
+    // ensureTheresOneTab() when the tab list is EMPTY, so leaving it true after
+    // the last private tab was closed would silently resurrect a private tab on
+    // the next "new tab" - the user exits incognito and lands right back in it.
+    this.lastSeenIncognito = closedTab?.isIncognito == true && countIncognitoTabs() > 0;
 
     // If no incognito tab is left ANYWHERE in the app, wipe the session traces
     // (session cookies + HTML5 storage) and restore the cookie policy.
@@ -520,6 +526,11 @@ export class meowTabsBunch {
     } else {
       this.currentTab = target;
     }
+
+    // Keep the "browsing mode" flag in step with the tab the user is actually
+    // looking at, so ensureTheresOneTab() does not resurrect a private tab
+    // after the user switched back to a normal one.
+    this.lastSeenIncognito = this.currentTab?.isIncognito == true;
 
     if (!this.currentTab.controller) {
       this.currentTab.controller = new webview.WebviewController();
