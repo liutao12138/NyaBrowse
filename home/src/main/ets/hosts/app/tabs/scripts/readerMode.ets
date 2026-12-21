@@ -229,10 +229,19 @@ export function readerExtractScript(): string {
     }
 
     // A / LINK: keep the anchor text and the href (absolute).
+    //
+    // A link whose only content was a placeholder/thumbnail that got dropped
+    // (e.g. a video card's poster link) would serialize to an empty <a></a>
+    // and become invisible in the reader. Give such a link a visible label so
+    // the entry point survives: "▶ 播放" for video-ish hrefs, a generic
+    // "链接" otherwise.
     if (tag === 'A') {
       var href = absUrl(el.getAttribute('href') || '');
       var inner = serializeChildren(el, depth + 1);
       if (!inner) inner = el.textContent || '';
+      if (!inner.replace(/\\s|&nbsp;/g, '')) {
+        inner = /play|video|vod|播放|视频/i.test(href) ? '▶ 播放' : '链接';
+      }
       if (href && /^https?:/i.test(href)) {
         return '<a href="' + href.replace(/"/g, '&quot;') + '">' + inner + '</a>';
       }
