@@ -78994,3 +78994,18 @@ zzup.com##iframe[src^="/ad"][src$=".php"]
 ~sports.qq.com,~work.weixin.qq.com,qq.com##+js(json-prune, ad)
 ~telephony.yandex.ru,yandex.by,yandex.fr,yandex.kz,yandex.ru,yandex.ua,yandex.uz##[class*="mg-grid__"]>div[class*=_status_success]
 ~umeng.com##a[href*=".umeng.com"]:not([href="http://www.umeng.com/"]) > img
+! --- jsav10.top 站点专属广告域（2026-12-21 抓取）---
+||shenmidao6.cc^
+||kdlink.shop^
+||yngdha.cc^
+||taosrkjyfx.xyz^
+||diyyyy51.top^
+||shangyan19.cc^
+||15sysysy.com^
+||fffqqq14.com^
+||x12fulisuo.com^
+||13zzzxxx.com^
+||52hhhh11.com^
+||bibeidao3.cc^
+||shidian6.cc^
+||malatang10.xyz^
