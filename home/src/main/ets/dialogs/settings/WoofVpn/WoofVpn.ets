@@ -1,15 +1,24 @@
+import { SegmentButtonV2Items } from "@kit.ArkUI";
 import { defaultRoundedRadius } from "../../../catstypicalframework/utils/ui";
 import { MooCapsuleButton } from "../../../components/common/MooCapsuleButton";
+import { MooStringArrayList } from "../../../components/common/MooStringArrayList";
 import { MooSwitch } from "../../../components/common/MooSwitch";
+import { MooTabSegmentV2 } from "../../../components/common/MooTabSegmentV2";
 import { MooTextModifier } from "../../../components/common/MooTextModifier";
 import { UniContentCard } from "../../../components/common/UniContentCard";
 import { UniRowOfCapsuleButtons } from "../../../components/common/UniRowOfCapsuleButtons";
 import { meowThemeColorType, mooTextType, standardSpacing } from "../../../components/constants";
-import { getColor, isPreferRightHand, useEffects } from "../../../components/settings";
+import { getMySettings, getColor, isPreferRightHand, useEffects } from "../../../components/settings";
 import { getMyVpn } from "../../../hosts/app/vpn/scripts/helpers";
 import { meowVpnHost } from "../../../hosts/app/vpn/classes/meowVpnHost";
 import { meowVpnNode } from "../../../hosts/app/vpn/classes/meowVpnNode";
-import { meowVpnSourceInfo, meowVpnSources } from "../../../hosts/app/vpn/scripts/subscriptions";
+import {
+  meowVpnRouting,
+  meowVpnSourceInfo,
+  meowVpnSources,
+  routingOf,
+  routingSegmentIndex,
+} from "../../../hosts/app/vpn/scripts/subscriptions";
 import { meowUiHost } from "../../../hosts/system/windows/classes/meowUiHost";
 import { WoofUniFrame } from "../../WoofUniFrame";
 
@@ -88,6 +97,66 @@ struct VpnPanel {
                 },
               });
             }
+          }
+          .width('100%');
+        };
+
+        // --- Split tunneling ---
+        UniContentCard({ title: $r('app.string.Vpn_routing'), icon: $r('sys.symbol.shuffle'), expanded: true, shiftBackgroundColor: !useEffects() }) {
+          Column({ space: standardSpacing }) {
+            Text($r('app.string.Vpn_routing_tutorial'))
+              .attributeModifier(new MooTextModifier())
+              .fontSize(12)
+              .opacity(0.55)
+              .width('100%');
+
+            MooTabSegmentV2({
+              initSelected: routingSegmentIndex(routingOf(this.routingSetting())),
+              items: new SegmentButtonV2Items([
+                { text: $r('app.string.Vpn_routing_split') },
+                { text: $r('app.string.Vpn_routing_all') },
+                { text: $r('app.string.Vpn_routing_none') },
+              ]),
+              onSelected: (index: number) => {
+                this.myVpn.setRoutingBySegment(index);
+              },
+            });
+
+            // Only the split mode actually uses the domain list.
+            Column({ space: standardSpacing }) {
+              Text($r('app.string.Vpn_routing_direct'))
+                .attributeModifier(new MooTextModifier(mooTextType.TITLE))
+                .fontSize(14)
+                .width('100%');
+              MooStringArrayList({
+                list: this.directDomainList(),
+                onEdited: (index: number, newValue: string) => {
+                  this.directDomainList()[index] = newValue;
+                  getMySettings().requestSaveToDisk();
+                  this.myVpn.reapplyIfLive();
+                },
+                onDelete: (index: number) => {
+                  this.directDomainList().splice(index, 1);
+                  getMySettings().requestSaveToDisk();
+                  this.myVpn.reapplyIfLive();
+                },
+                onNew: () => {
+                  this.directDomainList().push('example.com');
+                  getMySettings().requestSaveToDisk();
+                  this.myVpn.reapplyIfLive();
+                },
+              });
+              if (this.myVpn.enabled && this.myVpn.bypassCount > 0) {
+                Text(`${$r('app.string.Vpn_routing_bypassed')} ${this.myVpn.bypassCount}`)
+                  .fontSize(12)
+                  .fontColor(getColor(meowThemeColorType.FONT))
+                  .opacity(0.6)
+                  .width('100%');
+              }
+            }
+            .width('100%')
+            .opacity(this.isSplit() ? 1 : 0.45)
+            .enabled(this.isSplit());
           }
           .width('100%');
         };
@@ -228,6 +297,29 @@ struct VpnPanel {
   }
 
   // --- Getters ---
+
+  /**
+   * The stored routing mode (#103) as a raw string.
+   */
+  routingSetting(): string {
+    return `${getMySettings().settingsData[103].value ?? ''}`;
+  }
+
+  /**
+   * The user's own direct-domain array (#104), passed by reference so the
+   * list component's in-place edits land on the stored value.
+   */
+  directDomainList(): string[] {
+    return getMySettings().settingsData[104].value as string[];
+  }
+
+  /**
+   * Whether the split mode is selected, i.e. whether the domain list below
+   * the segment control is the one in effect.
+   */
+  isSplit(): boolean {
+    return routingOf(this.routingSetting()) === meowVpnRouting.SPLIT;
+  }
 
   /**
    * The status line: the active node name, or a hint when off.

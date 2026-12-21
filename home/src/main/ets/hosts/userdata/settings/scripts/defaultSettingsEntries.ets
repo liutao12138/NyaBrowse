@@ -156,4 +156,7 @@ export let defaultSettingsEntries: meowSettingsEntry[] = [
   new meowSettingsEntry('llm_api_key', meowSettingsEntryType.STRING, ''), // #101, API key (empty for keyless / local endpoints)
   // Smart dark (follow the site)
   new meowSettingsEntry('web_dark_sites', meowSettingsEntryType.STRING_ARRAY, ''), // #102, domains forced into dark mode even when the global switch is off
+  // VPN split tunneling
+  new meowSettingsEntry('vpn_routing', meowSettingsEntryType.STRING, 'split'), // #103, 'split' | 'all' | 'none', see meowVpnRouting
+  new meowSettingsEntry('vpn_direct_domains', meowSettingsEntryType.STRING_ARRAY, ''), // #104, extra domains kept on the local connection while the VPN is on
 ];

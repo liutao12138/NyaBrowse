@@ -1002,7 +1002,35 @@
     },
     {
       "name": "Vpn_about_body",
-      "value": "免费订阅源，端到端实测对比。Ermaozi 延迟最优（anytls / hysteria2 节点 85–234 ms），其余源下载带宽都收敛在约 25 Mbps。选好节点后，所有网页流量都会走它。"
+      "value": "免费订阅源，端到端实测对比。Ermaozi 延迟最优（anytls / hysteria2 节点 85–234 ms），其余源下载带宽都收敛在约 25 Mbps。选好节点后，由下面的分流方式决定哪些流量真正走它。"
+    },
+    {
+      "name": "Vpn_routing",
+      "value": "流量分流"
+    },
+    {
+      "name": "Vpn_routing_tutorial",
+      "value": "智能分流：国内站点走本地直连，其余才经节点。全部：所有流量都走节点（和以前一样）。不走：节点保持选中，但不代理任何流量。"
+    },
+    {
+      "name": "Vpn_routing_split",
+      "value": "智能"
+    },
+    {
+      "name": "Vpn_routing_all",
+      "value": "全部"
+    },
+    {
+      "name": "Vpn_routing_none",
+      "value": "不走"
+    },
+    {
+      "name": "Vpn_routing_direct",
+      "value": "始终直连"
+    },
+    {
+      "name": "Vpn_routing_bypassed",
+      "value": "直连域名数："
     },
     {
       "name": "General_retry",

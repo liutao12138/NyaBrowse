@@ -226,3 +226,22 @@ export function contextMenuWebHeight() {
 export function contextMenuStripText() {
   return getMySettings().settingsData[21].value as boolean;
 }
+
+// VPN
+
+/**
+ * The routing mode of the VPN: 'split' | 'all' | 'none', see meowVpnRouting.
+ * @returns The mode string.
+ */
+export function vpnRoutingMode() {
+  return getMySettings().settingsData[103].value as string;
+}
+
+/**
+ * The extra domains the user keeps on the local connection while the VPN is
+ * on (#104), on top of the curated list in subscriptions.ets.
+ * @returns The domain list.
+ */
+export function vpnDirectDomains() {
+  return getMySettings().settingsData[104].value as string[];
+}

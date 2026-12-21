@@ -1002,7 +1002,35 @@
     },
     {
       "name": "Vpn_about_body",
-      "value": "Free subscription sources, benchmarked end-to-end. Ermaozi wins on latency (anytls / hysteria2 nodes in the 85–234 ms range) while every source converges on roughly 25 Mbps download. Pick a node and every page is routed through it."
+      "value": "Free subscription sources, benchmarked end-to-end. Ermaozi wins on latency (anytls / hysteria2 nodes in the 85–234 ms range) while every source converges on roughly 25 Mbps download. Pick a node and the routing mode below decides what actually goes through it."
+    },
+    {
+      "name": "Vpn_routing",
+      "value": "Traffic routing"
+    },
+    {
+      "name": "Vpn_routing_tutorial",
+      "value": "Smart routing keeps domestic sites on the local connection and only sends the rest through the node. All routes everything through the node, as before. None keeps the node picked but proxies nothing."
+    },
+    {
+      "name": "Vpn_routing_split",
+      "value": "Smart"
+    },
+    {
+      "name": "Vpn_routing_all",
+      "value": "All"
+    },
+    {
+      "name": "Vpn_routing_none",
+      "value": "None"
+    },
+    {
+      "name": "Vpn_routing_direct",
+      "value": "Always direct"
+    },
+    {
+      "name": "Vpn_routing_bypassed",
+      "value": "Domains kept direct:"
     },
     {
       "name": "General_retry",

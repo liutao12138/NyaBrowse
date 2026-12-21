@@ -178,3 +178,780 @@ export function nodeRule(name: string, server: string, port: number, ip: string)
  * which all speak SOCKS5 at the proxy endpoint on the node's port.
  */
 export const NODE_TUNNEL = 'socks5';
+
+// =====================================================================
+// Split tunneling
+// =====================================================================
+
+/**
+ * How much of the traffic the proxy takes.
+ *
+ * The VPN used to be all-or-nothing: `insertProxyRule(rule, MATCH_ALL_SCHEMES)`
+ * pushed EVERY request through the node. Domestic sites then paid for a
+ * ~85-450 ms hop to TW / HK / FR plus a ~25 Mbps tunnel, so pages that used
+ * to load fast got slower the moment the VPN went on. These three modes let
+ * the user decide per site instead.
+ */
+export enum meowVpnRouting {
+  /** Proxy only what is not on the direct list; everything else connects directly. */
+  SPLIT = 'split',
+  /** Everything goes through the node, like before. */
+  ALL = 'all',
+  /** The VPN stays on (nodes stay picked) but nothing is proxied. */
+  NONE = 'none',
+}
+
+/**
+ * Parses a routing mode string back into the enum, falling back to split.
+ *
+ * @param raw The stored value of #103.
+ * @returns The mode.
+ */
+export function routingOf(raw: string): meowVpnRouting {
+  switch (raw) {
+    case 'all':
+      return meowVpnRouting.ALL;
+    case 'none':
+      return meowVpnRouting.NONE;
+    default:
+      return meowVpnRouting.SPLIT;
+  }
+}
+
+/**
+ * The index of a routing mode inside the VPN panel's segment control.
+ *
+ * @param mode The mode.
+ * @returns 0 = split, 1 = all, 2 = none.
+ */
+export function routingSegmentIndex(mode: meowVpnRouting): number {
+  switch (mode) {
+    case meowVpnRouting.ALL:
+      return 1;
+    case meowVpnRouting.NONE:
+      return 2;
+    default:
+      return 0;
+  }
+}
+
+/**
+ * The mode of a segment index, the inverse of routingSegmentIndex().
+ *
+ * @param index 0 = split, 1 = all, 2 = none.
+ * @returns The mode.
+ */
+export function routingFromSegmentIndex(index: number): meowVpnRouting {
+  switch (index) {
+    case 1:
+      return meowVpnRouting.ALL;
+    case 2:
+      return meowVpnRouting.NONE;
+    default:
+      return meowVpnRouting.SPLIT;
+  }
+}
+
+/**
+ * Domains that stay on the local connection even while the VPN is on.
+ *
+ * They are either served from inside mainland China (so a round trip through
+ * the node only adds latency) or already fast enough on their own that the
+ * tunnel cannot beat it. Entries are bare domains; ArkWeb's bypass rules
+ * match the domain and every subdomain of it.
+ */
+const DOMESTIC_DIRECT_BODY = `
+baidu.com
+bdstatic.com
+bdimg.com
+bcebos.com
+baidubce.com
+bdyx.com
+zhihu.com
+zhimg.com
+bilibili.com
+biliapi.net
+bilivideo.com
+hdslb.com
+douyin.com
+douyinstatic.com
+douyinvod.com
+snssdk.com
+toutiao.com
+bytedance.com
+bytedns.net
+toutiaoapi.com
+ixigua.com
+douyinpic.com
+weibo.com
+weibo.cn
+sinaimg.cn
+sina.com.cn
+sinajs.cn
+qq.com
+gtimg.cn
+qpic.cn
+qlogo.cn
+myqcloud.com
+idqqimg.com
+wechat.com
+taobao.com
+tmall.com
+alicdn.com
+aliyuncs.com
+alipay.com
+alipayobjects.com
+mmstat.com
+1688.com
+aliexpress.com
+etao.com
+jd.com
+360buyimg.com
+jingdong.com
+pinduoduo.com
+pddpic.com
+yangkeduo.com
+meituan.com
+sankuai.com
+dianping.com
+mtimg.cn
+ele.me
+xiaojukeji.com
+kuaishou.com
+kwai.com
+yximg.com
+gifshow.com
+so.com
+360.cn
+qhimg.com
+qihoo66.com
+sogou.com
+sogoucdn.com
+bing.com
+netease.com
+163.com
+126.net
+127.net
+ydstatic.com
+ydsandbox.com
+baiducontent.com
+youdao.com
+dangdang.com
+csdn.net
+csdnimg.cn
+juejin.cn
+jianshu.com
+aliyun.com
+aliyuncdn.com
+qiniu.com
+qiniucdn.com
+upaiyun.com
+cdnhwc.com
+huaweicdn.com
+huaweicloud.com
+hms-core.com
+hicloud.com
+dbankcloud.cn
+vmall.com
+hihonor.com
+mi.com
+miui.com
+xiaomi.com
+xmpush.cn
+oppo.com
+oppoms.com
+heytap.com
+heytapcs.com
+vivo.com.cn
+iqiyi.com
+qyimg.com
+iqiyipic.com
+youku.com
+ykimg.com
+sohu.com
+itc.cn
+le.com
+qqmail.com
+foxmail.com
+139.com
+10086.cn
+10010.com
+189.cn
+miwifi.com
+bilibili.tv
+biliapi.com
+acgvideo.com
+smzdm.com
+zhihuishu.com
+chaoxing.com
+icourse163.org
+docer.com
+doc88.com
+docin.com
+wkuan.com
+51cto.com
+iteye.com
+oschina.net
+gitee.com
+gitee.io
+bceapp.com
+`;
+
+/**
+ * Domains that must go through the node because they are unreachable (or
+ * painfully slow) from the local connection.
+ */
+const FOREIGN_PROXY_BODY = `
+google.com
+googleapis.com
+googleusercontent.com
+gstatic.com
+google.cn
+google-analytics.com
+googleadservices.com
+googleapis.cn
+gmail.com
+googlemail.com
+youtube.com
+ytimg.com
+youtu.be
+youtubekids.com
+youtube-nocookie.com
+ggpht.com
+googlevideo.com
+android.com
+chromium.org
+googleblog.com
+recaptcha.net
+withgoogle.com
+github.com
+githubassets.com
+githubusercontent.com
+githubcopilot.com
+githubusercontent.dev
+gitlab.com
+gitlab.io
+stackoverflow.com
+sstatic.net
+imgur.com
+wikipedia.org
+wikimedia.org
+wikidata.org
+wiktionary.org
+reddit.com
+redd.it
+redditstatic.com
+redditmedia.com
+x.com
+twitter.com
+twimg.com
+t.co
+fb.com
+fbcdn.net
+facebook.com
+instagram.com
+cdninstagram.com
+threads.net
+whatsapp.com
+whatsapp.net
+telegram.org
+t.me
+tdesktop.com
+telegra.ph
+mastodon.social
+mastodon.cloud
+bsky.app
+bsky.social
+discord.com
+discord.gg
+discordapp.com
+discordapp.net
+twitch.tv
+ttvnw.net
+linkedin.com
+licdn.com
+pinterest.com
+pinimg.com
+tumblr.com
+wordpress.com
+wp.com
+medium.com
+substack.com
+substackcdn.com
+quora.com
+quoracdn.net
+npmjs.com
+npmjs.org
+yarnpkg.com
+nodejs.org
+python.org
+pypi.org
+pythonhosted.org
+docker.com
+docker.io
+hub.docker.com
+crates.io
+rust-lang.org
+doc.rust-lang.org
+rustup.rs
+golang.org
+go.dev
+proxy.golang.org
+pkg.go.dev
+kotlinlang.org
+maven.org
+mvnrepository.com
+gradle.org
+spring.io
+getbootstrap.com
+jsdelivr.net
+unpkg.com
+cdnjs.cloudflare.com
+cloudflare.com
+cloudflare-dns.com
+cf-img.com
+cloudfront.net
+akamaihd.net
+akamai.com
+cdn77.net
+fastly.net
+fastly.com
+edgekey.net
+edgesuite.net
+highwinds.com
+wixsite.com
+squarespace.com
+notion.so
+notion.site
+notion-static.com
+figma.com
+figmacdn.com
+framer.com
+framerstatic.com
+webflow.com
+canva.com
+canva.me
+airtable.com
+atlassian.com
+atlassian.net
+jira.com
+trello.com
+slack.com
+slack-imgs.com
+slack-edge.com
+zoom.us
+dropbox.com
+dropboxusercontent.com
+box.com
+onedrive.com
+sharepoint.com
+onedrive.live.com
+live.com
+office.com
+office.net
+microsoft.com
+microsoftonline.com
+msn.com
+msedge.net
+microsoft.net
+msn.cn
+bing.net
+outlook.com
+sharepointonline.com
+skype.com
+skypeforbusiness.com
+appcenter.ms
+azure.com
+azurefd.net
+visualstudio.com
+vsassets.io
+dot.net
+powershellgallery.com
+churberg.com
+openai.com
+oaistatic.com
+oaiusercontent.com
+chatgpt.com
+claude.ai
+claude.com
+anthropic.com
+gemini.google.com
+bard.google.com
+perplexity.ai
+perplexity.com
+mistral.ai
+huggingface.co
+hf.co
+replicate.com
+stability.ai
+staging
+cohere.com
+groq.com
+deepseek.com
+moonshot.cn
+kimi.ai
+kimi.com
+z.ai
+zhipu.com
+minimax.tech
+minimaxi.com
+qwen.ai
+alixiaoyi.com
+sora.com
+midjourney.com
+deviantart.com
+deviantart.net
+flickr.com
+yahoo.com
+yahoodns.net
+yahoo.co.jp
+aol.com
+duckduckgo.com
+ddg.com
+startpage.com
+brave.com
+search.brave.com
+ecosia.org
+wolframalpha.com
+wolfram.com
+archive.org
+sfd.io
+wiley.com
+sciencedirect.com
+springer.com
+nature.com
+acm.org
+ieee.org
+arxiv.org
+semanticscholar.org
+researchgate.net
+ncbi.nlm.nih.gov
+pubmed.ncbi.nlm.nih.gov
+pubmed.gov
+thelancet.com
+cell.com
+sci-hub.se
+doi.org
+crossref.org
+orcid.org
+shodanhq.com
+sina.com.hk
+newsy.com
+bloomberg.com
+reuters.com
+cnn.com
+bbc.com
+bbc.co.uk
+nytimes.com
+theguardian.com
+wsj.com
+ft.com
+economist.com
+washingtonpost.com
+time.com
+forbes.com
+businessinsider.com
+techcrunch.com
+theverge.com
+arstechnica.com
+wired.com
+engadget.com
+mashable.com
+vox.com
+buzzfeed.com
+vice.com
+huffpost.com
+nbcnews.com
+abcnews.go.com
+cbsnews.com
+foxnews.com
+apnews.com
+aljazeera.com
+dw.com
+france24.com
+euronews.com
+nhk.or.jp
+asahi.com
+yomiuri.co.jp
+mainichi.jp
+koreaherald.com
+straitstimes.com
+scmp.com
+nikkei.com
+asiahit.com
+9to5google.com
+9to5mac.com
+theinformation.com
+venturebeat.com
+techmeme.com
+producthunt.com
+phncdn.com
+indiehackers.com
+hackernews.com
+ycombinator.com
+slideshare.net
+scribd.com
+academia.edu
+patreon.com
+gumroad.com
+ko-fi.com
+buymeacoffee.com
+onlyfans.com
+soundcloud.com
+sndcdn.com
+spotify.com
+scdn.co
+deezer.com
+tidal.com
+bandcamp.com
+bandcampstatic.com
+mixcloud.com
+audius.co
+soundon.fm
+vimeo.com
+vimeocdn.com
+dailymotion.com
+dailymotion.net
+twitchcdn.net
+kick.com
+rumble.com
+bitchute.com
+odyssee.com
+lbry.com
+speckle.app
+peertube.tv
+peer.tv
+imgflip.com
+giphy.com
+tenor.com
+gifbin.com
+imgur.co
+postimg.cc
+ibb.co
+catbox.moe
+0x0.st
+litterbox.catbox.moe
+file.io
+transfer.sh
+we.tl
+wetransfer.com
+sendspace.com
+zippyshare.com
+mediafire.com
+mega.nz
+mega.co.nz
+drive.google.com
+docs.google.com
+photos.google.com
+keep.google.com
+maps.google.com
+translate.google.com
+books.google.com
+scholar.google.com
+calendar.google.com
+meet.google.com
+talk.google.com
+chrome.google.com
+play.google.com
+analytics.google.com
+tagmanager.google.com
+doubleclick.net
+googlesyndication.com
+googleoptimize.com
+googlehostedservice.com
+googlecode.com
+googlecommerce.com
+googlegroups.com
+gmodules.com
+2mdn.net
+admomentum.com
+adnxs.com
+adsrvr.org
+advertising.com
+amazon-adsystem.com
+amazon.com
+amazonaws.com
+media-amazon.com
+amazonimages.com
+ebay.com
+ebaystatic.com
+ebayimg.com
+etsy.com
+etsystatic.com
+shopify.com
+shopifycdn.com
+stripe.com
+stripecdn.com
+stripe.network
+paypal.com
+paypalobjects.com
+paypa1.com
+squareup.com
+squarespace-cdn.com
+walmart.com
+wal-mart.com
+target.com
+costco.com
+homedepot.com
+lowes.com
+bestbuy.com
+newegg.com
+microcenter.com
+zappos.com
+wayfair.com
+overstock.com
+nordstrom.com
+macys.com
+kohls.com
+sephora.com
+ultabeauty.com
+ikea.com
+ikano.co
+wayfair.cn
+alibaba.com
+lazada.co.th
+shopee.com
+shopee.tw
+tokopedia.com
+bukalapak.com
+blibli.com
+sea.com
+airbnb.com
+airbnbstatic.com
+booking.com
+bookingmedia.com
+expedia.com
+hotels.com
+kayak.com
+trivago.com
+tripadvisor.com
+tripadvisormedia.com
+skyscanner.com
+agoda.com
+priceline.com
+orbitz.com
+hotelscombined.com
+trainline.com
+omio.com
+klook.com
+traveloka.com
+czed.com
+chinapower.com
+amadeus.com
+sabre.com
+opentable.com
+yelp.com
+yelpcdn.com
+ubereats.com
+uber.com
+doordash.com
+grubhub.com
+instacart.com
+deliveroo.com
+justeat.com
+seamless.com
+postmates.com
+lyft.com
+grabbike.com
+careem.com
+zomato.com
+swiggy.com
+ola.com
+didi-chuxing.com
+grab.com
+gojek.com
+airwallex.com
+wise.com
+transferwise.com
+revolut.com
+monzo.com
+starlingbank.com
+n26.com
+bunq.com
+klarna.com
+afterpay.com
+affirm.com
+adyen.com
+braintreegateway.com
+braintreepayments.com
+checkout.com
+mollie.com
+plaid.com
+plaidcanvas.com
+finicity.com
+yodlee.com
+mx.com
+envestro.com
+tradingview.com
+stocktwits.com
+morningstar.com
+barrons.com
+investing.com
+investopedia.com
+fool.com
+seekingalpha.com
+finviz.com
+tradingeconomics.com
+worldbank.org
+imf.org
+oecd.org
+statista.com
+ibisworld.com
+euromonitor.com
+similarweb.com
+semrush.com
+ahrefs.com
+moz.com
+splittest.com
+backlinkwatch.com
+spyfu.com
+builtwith.com
+wappalyzer.com
+whatcms.org
+gtmetrix.com
+webpagetest.org
+debugbear.com
+site24x7.com
+pingdom.com
+statuspage.io
+uptrends.com
+logrocket.com
+hotjar.com
+clicktale.net
+crazyegg.com
+fullstory.com
+mixpanel.com
+amplitude.com
+segment.com
+segment.io
+rudderlab.com
+rudderstack.com
+plausible.io
+goatcounter.com
+matomo.org
+piwik.org
+woorank.com
+pagepeed.net
+pagespeed.web.dev
+bluebird.me
+`;
+
+/**
+ * The curated direct-domains, one per line.
+ */
+export function meowVpnDirectBody(): string {
+  return DOMESTIC_DIRECT_BODY;
+}
+
+/**
+ * The curated proxy-domains, one per line.
+ */
+export function meowVpnProxyBody(): string {
+  return FOREIGN_PROXY_BODY;
+}
+
+/**
+ * The domain helpers live in domains.ets so meowVpnHost can use them without
+ * importing the whole subscription table. Re-exported here for convenience.
+ */
+export { bareDomainOf, bypassRuleOf, normalizeDomain, parseDomainList } from './domains';

@@ -4,12 +4,14 @@
  * Responsibilities:
  * - Holds the parsed nodes of every subscription source, plus which node /
  *   source is currently active.
- * - Applies / removes the ArkWeb global proxy (webview.ProxyController) so
- *   EVERY webview in the app routes through the chosen node.
+ * - Applies / removes the ArkWeb global proxy (webview.ProxyController), with
+ *   SPLIT TUNNELING: the curated domestic domain list (plus whatever the user
+ *   adds) goes through `insertBypassRule` and connects directly, everything
+ *   else goes through the node. See meowVpnRouting.
  * - Probes node latency with a real TCP connect through the node's SOCKS5
  *   port (the same tunnel the benchmark measured with mihomo).
- * - Persists the choice through meowManagedSettings (#92-#94) and restores
- *   it on launch.
+ * - Persists the choice through meowManagedSettings (#92-#94, #103-#104) and
+ *   restores it on launch.
  *
  * The default node is the benchmark winner: ermaozi, 85-234 ms on anytls /
  * hysteria2 nodes, while every other source converged on ~25 Mbps download
@@ -23,20 +25,39 @@ import lazy { meow, meowLevel } from "../../../../catstypicalframework/utils/cat
 import { meowManagedSettings } from "../../../userdata/settings/classes/meowManagedSettings";
 import { getMySettings } from "../../../../components/settings";
 import { meowTabsBunch } from "../../tabs/classes/meowTabsBunch";
-import { getCreateMyApp } from "../../../system/windows/scripts/helpers";
+import { getAllWindowIds } from "../../../system/windows/scripts/multiwindows";
 import { meowVpnNode } from "./meowVpnNode";
-import { meowVpnSourceInfo, meowVpnSources, nodeRule, parseSubscription, sourceBody } from "../scripts/subscriptions";
+import {
+  meowVpnDirectBody,
+  meowVpnRouting,
+  meowVpnSourceInfo,
+  meowVpnSources,
+  nodeRule,
+  parseSubscription,
+  routingFromSegmentIndex,
+  routingOf,
+  sourceBody,
+} from "../scripts/subscriptions";
+import { bareDomainOf, bypassRuleOf, parseDomainList } from "../scripts/domains";
 
-// Settings indices, see defaultSettingsEntries.ets #92-#94
+// Settings indices, see defaultSettingsEntries.ets #92-#94, #103-#104
 const VPN_SOURCE_INDEX = 92; // 'vpn_source'
 const VPN_NODE_INDEX = 93; // 'vpn_node'
 const VPN_ENABLED_INDEX = 94; // 'vpn_enabled'
+const VPN_ROUTING_INDEX = 103; // 'vpn_routing'
+const VPN_DIRECT_INDEX = 104; // 'vpn_direct_domains'
 
 // How long a cached DNS answer stays good (4 hours).
 const DNS_CACHE_TTL = 4 * 60 * 60 * 1000;
 
 // Per-node probe budget.
 const PROBE_TIMEOUT = 4000;
+
+// restoreFromSettings may run before the settings file has been read
+// (flows.onLoadContent does not await earlyOnWindowStageCreate). Poll until
+// meowManagedSettings.ready flips, ~2.4 s of patience in total.
+const RESTORE_RETRY_MS = 60;
+const RESTORE_MAX_TRIES = 40;
 
 /** One cached DNS answer. */
 class meowVpnDnsEntry {
@@ -65,10 +86,17 @@ export class meowVpnHost {
   @Trace activeNodeKey: string = '';
   /** True while the VPN is on. */
   @Trace enabled: boolean = false;
+  /**
+   * How much traffic the proxy takes. Split is the default: the curated
+   * domestic list stays direct, everything else goes through the node.
+   */
+  @Trace routing: meowVpnRouting = meowVpnRouting.SPLIT;
   /** True while a proxy apply or a probe pass is in flight (UI shows progress). */
   @Trace busy: boolean = false;
   /** The last error message, for the panel to display. Empty when fine. */
   @Trace error: string = '';
+  /** How many bypass rules the current override carries, for the panel. */
+  @Trace bypassCount: number = 0;
 
   // --- Internal caches, not observed ---
 
@@ -86,20 +114,36 @@ export class meowVpnHost {
   // =====================================================================
 
   /**
-   * Restores the persisted choice (source / node / enabled) from settings
-   * and re-applies the proxy. Safe to call multiple times; only the first
-   * call does the work. Called from flows.onLoadContent once settings are
-   * ready.
+   * Restores the persisted choice (source / node / enabled / routing) from
+   * settings and re-applies the proxy. Safe to call multiple times; only the
+   * first call does the work. Called from flows.onLoadContent, which may run
+   * BEFORE the settings file has been read — see the retry below.
    */
-  restoreFromSettings() {
+  restoreFromSettings(triesLeft: number = RESTORE_MAX_TRIES) {
     if (this.restored) {
       return;
     }
-    this.restored = true;
     const settings: meowManagedSettings = getMySettings();
+    if (!settings.ready) {
+      // The settings file is still being read. Reading now would only ever
+      // return built-in defaults, so the split list / node choice would be
+      // lost on every launch. Come back shortly instead.
+      if (triesLeft <= 0) {
+        meow('Settings never became ready; keeping the default VPN choice.',
+          'meowVpnHost][restoreFromSettings', meowLevel.WARN);
+        this.restored = true;
+        return;
+      }
+      setTimeout((): void => {
+        this.restoreFromSettings(triesLeft - 1);
+      }, RESTORE_RETRY_MS);
+      return;
+    }
+    this.restored = true;
     const src = `${settings.settingsData[VPN_SOURCE_INDEX].value ?? ''}`;
     const node = `${settings.settingsData[VPN_NODE_INDEX].value ?? ''}`;
     const on = settings.settingsData[VPN_ENABLED_INDEX].value as boolean;
+    this.routing = routingOf(`${settings.settingsData[VPN_ROUTING_INDEX].value ?? ''}`);
 
     // Validate the source id against the known list.
     let sourceId = '';
@@ -112,7 +156,8 @@ export class meowVpnHost {
     if (!sourceId) {
       sourceId = this.recommendedSourceId();
     }
-    meow(`restoreFromSettings: source=[${sourceId}] node=[${node}] on=${on}`, 'meowVpnHost', meowLevel.WARN);
+    meow(`restoreFromSettings: source=[${sourceId}] node=[${node}] on=${on} routing=[${this.routing}]`,
+      'meowVpnHost', meowLevel.WARN);
     this.activeSourceId = sourceId;
     this.nodes = this.ensureNodes(sourceId);
     this.enabled = on;
@@ -318,6 +363,12 @@ export class meowVpnHost {
    * it resolve on its own and miss the tunnel). When the host is not
    * resolvable yet the rule degrades to the raw hostname so the panel still
    * functions.
+   *
+   * Split tunneling happens through the bypass list: every domain that
+   * should stay on the local connection is injected with `insertBypassRule`,
+   * and ArkWeb connects those straight up while everything else goes through
+   * the node. `enableReverseBypass(true)` flips that, used by the "only the
+   * listed sites" idea (not exposed yet).
    */
   private async applyProxy(node: meowVpnNode) {
     this.busy = true;
@@ -327,30 +378,142 @@ export class meowVpnHost {
     }
     const rule = nodeRule(node.name, node.server, node.port, node.ip);
     const config = new webview.ProxyConfig();
+    if (this.routing === meowVpnRouting.NONE) {
+      // The VPN is on but idle: keep the node picked, proxy nothing.
+      config.bypassHostnamesWithoutPeriod();
+      webview.ProxyController.applyProxyOverride(config, () => {
+        meow(`applyProxy: override applied (routing=none, nothing proxied) for [${node.name}]`,
+          'meowVpnHost', meowLevel.WARN);
+        this.bypassCount = 0;
+        this.busy = false;
+        this.refreshOpenTabs();
+      });
+      this.releaseBusyGuard();
+      return;
+    }
     config.insertProxyRule(rule, webview.ProxySchemeFilter.MATCH_ALL_SCHEMES);
     config.bypassHostnamesWithoutPeriod();
+    let injected = 0;
+    if (this.routing === meowVpnRouting.SPLIT) {
+      for (const domain of this.directDomains()) {
+        const bypass = bypassRuleOf(domain);
+        if (!bypass) {
+          continue;
+        }
+        try {
+          config.insertBypassRule(bypass);
+          injected++;
+        } catch (e) {
+          // A single bad rule must not kill the whole override.
+          meow(`insertBypassRule(${bypass}) failed: ${e}`, 'meowVpnHost', meowLevel.WARN);
+        }
+      }
+    }
     webview.ProxyController.applyProxyOverride(config, () => {
-      meow(`applyProxy: override applied for [${node.name}] (${rule})`, 'meowVpnHost', meowLevel.WARN);
+      meow(`applyProxy: override applied for [${node.name}] (${rule}) routing=[${this.routing}] bypass=${injected}`,
+        'meowVpnHost', meowLevel.WARN);
+      this.bypassCount = injected;
       this.busy = false;
-      this.refreshCurrentTab();
+      this.refreshOpenTabs();
     });
-    // Safety: if the callback never lands, release the busy flag.
+    this.releaseBusyGuard();
+  }
+
+  /**
+   * Releases the busy flag if the apply callback never lands. The override
+   * can silently drop on a dead window, and a stuck spinner is worse than a
+   * stale one.
+   */
+  private releaseBusyGuard() {
     setTimeout(() => {
       this.busy = false;
     }, 5000);
   }
 
   /**
-   * Re-navigates the focused window's current tab so the page actually goes
-   * through the new proxy. The override only takes effect on the NEXT load,
-   * so without this the user would have to hit reload manually.
+   * The domains that stay on the local connection while the VPN is on: the
+   * curated list plus whatever the user added (#104).
+   *
+   * @returns The bare domain list, de-duplicated.
    */
-  private refreshCurrentTab() {
-    try {
-      const tabs = AppStorageV2.connect(meowTabsBunch, `meowTabsBunch_${getCreateMyApp().lastFocusedWindowId}`);
-      tabs?.refreshCurrent();
-    } catch (e) {
-      meow(`refreshCurrentTab failed: ${e}`, 'meowVpnHost', meowLevel.WARN);
+  directDomains(): string[] {
+    const merged: string[] = [];
+    const seen: Set<string> = new Set();
+    for (const domain of parseDomainList(meowVpnDirectBody())) {
+      if (!seen.has(domain)) {
+        seen.add(domain);
+        merged.push(domain);
+      }
+    }
+    const extra = getMySettings().settingsData[VPN_DIRECT_INDEX].value as string[];
+    for (const raw of extra ?? []) {
+      const domain = bareDomainOf(raw);
+      if (domain && !seen.has(domain)) {
+        seen.add(domain);
+        merged.push(domain);
+      }
+    }
+    return merged;
+  }
+
+  /**
+   * Changes the routing mode and re-applies whatever is live.
+   *
+   * @param mode The new mode.
+   */
+  setRouting(mode: meowVpnRouting) {
+    if (this.routing === mode) {
+      return;
+    }
+    this.routing = mode;
+    this.writeSetting(VPN_ROUTING_INDEX, mode);
+    meow(`setRouting: [${mode}]`, 'meowVpnHost', meowLevel.WARN);
+    if (!this.enabled) {
+      return; // Nothing is proxied yet; the choice lands on the next enable.
+    }
+    const node = this.findNodeByKey(this.activeNodeKey);
+    if (node) {
+      this.applyProxy(node);
+    }
+  }
+
+  /**
+   * Changes the routing mode from a segment-control index.
+   *
+   * @param index 0 = split, 1 = all, 2 = none.
+   */
+  setRoutingBySegment(index: number) {
+    this.setRouting(routingFromSegmentIndex(index));
+  }
+
+  /**
+   * Re-applies the override when the VPN is live. The panel edits the
+   * user's direct-domain array (#104) in place, so it calls this after every
+   * edit instead of the host mutating the array itself.
+   */
+  reapplyIfLive() {
+    if (!this.enabled) {
+      return;
+    }
+    const node = this.findNodeByKey(this.activeNodeKey);
+    if (node) {
+      this.applyProxy(node);
+    }
+  }
+
+  /**
+   * Re-navigates EVERY window's current tab so the pages actually go through
+   * the new routing. The override only takes effect on the NEXT load, so
+   * without this the user would have to hit reload manually.
+   */
+  private refreshOpenTabs() {
+    for (const windowId of getAllWindowIds()) {
+      try {
+        const tabs = AppStorageV2.connect(meowTabsBunch, `meowTabsBunch_${windowId}`);
+        tabs?.refreshCurrent();
+      } catch (e) {
+        meow(`refreshOpenTabs failed for [${windowId}]: ${e}`, 'meowVpnHost', meowLevel.WARN);
+      }
     }
   }
 
@@ -457,7 +620,7 @@ export class meowVpnHost {
   // =====================================================================
 
   /**
-   * Writes a setting entry (VPN trio only) and persists.
+   * Writes a setting entry (VPN quintet only) and persists.
    */
   private writeSetting(index: number, value: string | boolean) {
     const settings: meowManagedSettings = getMySettings();
