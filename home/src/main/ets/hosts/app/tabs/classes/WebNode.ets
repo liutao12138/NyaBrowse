@@ -232,6 +232,14 @@ struct MeowWeb {
             blocked.setResponseMimeType('text/javascript');
             return blocked;
           }
+          // Video sniffing, channel 3: the request URL itself.
+          //
+          // OnInterceptRequestEvent carries ONLY the request (no response mime),
+          // so sniff by URL extension instead. This is the channel that catches
+          // players living inside an iframe (maccms / AliPlayer sites), where the
+          // injected DOM scanner never sees the <video>, and streams served from
+          // a different host than the page.
+          this.pk.sniffFromRequestUrl(event.request.getRequestUrl());
           return undefined;
         })
         .onPermissionRequest((event) => {

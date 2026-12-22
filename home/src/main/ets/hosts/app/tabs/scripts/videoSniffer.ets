@@ -82,9 +82,28 @@ export function videoSnifferScript(): string {
     } catch (e) {}
   }
 
+  // Players are often built inside an iframe (maccms sites document.write an
+  // <iframe> around AliPlayer / DPlayer), and a MutationObserver on the main
+  // document never sees nodes in another document. Walk same-origin iframes so
+  // their <video>/<source> nodes are sniffed too. Cross-origin frames throw on
+  // contentDocument access and are simply skipped.
+  function scanFrames() {
+    try {
+      var fs = document.querySelectorAll('iframe');
+      for (var i = 0; i < fs.length; i++) {
+        try {
+          var d = fs[i].contentDocument;
+          if (!d) continue;
+          scanRoot(d);
+        } catch (e) {}
+      }
+    } catch (e) {}
+  }
+
   function scanAll() {
     try {
       scanRoot(document);
+      scanFrames();
     } catch (e) {}
   }
 
@@ -146,6 +165,20 @@ export function videoSnifferScript(): string {
       }
     });
     mo.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'data-src', 'srcset', 'data-video', 'data-url'] });
+    // Also watch same-origin frames: the observer above is bound to THIS
+    // document, so a <video> created inside an iframe never reaches it.
+    window.__meowSniffFrameObs = [];
+    try {
+      var ifs = document.querySelectorAll('iframe');
+      for (var fi = 0; fi < ifs.length; fi++) {
+        try {
+          var fd = ifs[fi].contentDocument;
+          if (!fd || !fd.documentElement) continue;
+          window.__meowSniffFrameObs.push(mo);
+          mo.observe(fd.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'data-src', 'srcset', 'data-video', 'data-url'] });
+        } catch (e) {}
+      }
+    } catch (e) {}
   } catch (e) {}
 
   // Periodic DOM re-scan (lazy players / SPA content).

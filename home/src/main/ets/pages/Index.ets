@@ -203,16 +203,18 @@ struct Index {
                 this.morePanel();
               }
 
-              // Tabs (Horizontal)
-              if (this.showingHorizontalTab) {
-                MeowTabsHorizontal({ myUi: this.myUi })
-                  .padding(this.myUi.titleTopCanShift && !titleBarPositionBottom() ? titleTopLeftRightMargin : 0);
-              }
               MeowTitleBar(this.myUi); // Title bar (single row: nav buttons + address + tabs/menu)
               // Note: the address bar is rendered inside MeowTitleBar now, so the
               // top area stays exactly ONE row in both wide and narrow mode.
               if (!this.myUi.myLayout.wideMode && this.myUi.dropHover) {
                 Text($r('app.string.ScratchingBoard_drop')).attributeModifier(new MooTextModifier()).width('100%').textAlign(TextAlign.Center);
+              }
+
+              // Tabs (Horizontal) - sits ABOVE the title bar in both positions, so the
+              // tab manager row (tabs / incognito / sleep) never drops to the bottom.
+              if (this.showingHorizontalTab) {
+                MeowTabsHorizontal({ myUi: this.myUi })
+                  .padding(this.myUi.titleTopCanShift && !titleBarPositionBottom() ? titleTopLeftRightMargin : 0);
               }
 
               // Additionals for top title bar

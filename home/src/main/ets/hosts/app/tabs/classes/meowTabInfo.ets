@@ -219,6 +219,22 @@ export class meowTabInfo {
   }
 
   /**
+   * Record a media resource seen in onInterceptRequest, judged by URL only.
+   *
+   * OnInterceptRequestEvent exposes just the request, so there is no response
+   * mime to test; the URL extension is the available signal. This is the one
+   * channel that still fires for players hidden inside an iframe (maccms sites
+   * whose player is a document.write'd <iframe> around AliPlayer) and for
+   * streams hosted on a different domain than the page.
+   * @param url The request URL.
+   */
+  sniffFromRequestUrl(url: string) {
+    if (!url) return;
+    if (!isDirectVideoUrl(url)) return;
+    this.addSniffedVideo(url, 'video', '');
+  }
+
+  /**
    * Open the in-page video player overlay for a sniffed URL.
    * @param url The media URL.
    * @param title The display title (defaults to page title).
@@ -474,6 +490,34 @@ export class meowTabInfo {
   }
 
   /**
+   * Run JS on this tab's web with the two crash modes of ArkWeb handled.
+   *
+   * 1. The tab may already be destroyed (sleep() sets `controller` to
+   *    undefined) while a queued setTimeout / setInterval callback still fires.
+   * 2. `runJavaScript` REJECTS with 17100001 ("The WebviewController must be
+   *    associated with a Web component") instead of throwing synchronously, so
+   *    a plain try/catch does not help. An unhandled rejection kills the app,
+   *    which is what made the browser crash right after closing a tab.
+   *
+   * Returns undefined when the call could not be made or failed.
+   */
+  safeRunJs(script: string, tag: string): Promise<string | undefined> {
+    const ctrl = this.controller;
+    if (!ctrl) return Promise.resolve(undefined);
+    let p: Promise<string>;
+    try {
+      p = ctrl.runJavaScript(script);
+    } catch (e) {
+      meow(`runJs threw (${tag}): ${e}`, `meowTabInfo][${tag}`, meowLevel.WARN);
+      return Promise.resolve(undefined);
+    }
+    return p.then((raw: string) => raw).catch((e: Error) => {
+      meow(`runJs rejected (${tag}): ${e?.message || e}`, `meowTabInfo][${tag}`, meowLevel.WARN);
+      return undefined;
+    });
+  }
+
+  /**
    * Collect sniffed video URLs from the page via runJavaScript.
    * Called after page load completes. The injected page script
    * (videoSnifferScript) pushes results to `window.__meowVideoSnifferResults`;
@@ -490,9 +534,10 @@ export class meowTabInfo {
     // would yield the reassigned (empty) array, not the JSON string.
     // Return the OBJECT (not JSON.stringify) — ArkWeb serializes objects
     // natively; returning a pre-stringified string gets double-quoted.
-    this.controller.runJavaScript(
-      '(function(){ var r = window.__meowVideoSnifferResults || []; window.__meowVideoSnifferResults = []; return r; })();'
-    ).then((raw: string) => {
+    this.safeRunJs(
+      '(function(){ var r = window.__meowVideoSnifferResults || []; window.__meowVideoSnifferResults = []; return r; })();',
+      'collectSniffedVideos'
+    ).then((raw: string | undefined) => {
       if (!raw) return;
       try {
         const results = JSON.parse(raw) as SniffResult[];
@@ -514,12 +559,11 @@ export class meowTabInfo {
    */
   logVideoProbe() {
     if (!this.controller) return;
-    this.controller.runJavaScript(
-      'window.__meowVideoProbe || ""'
-    ).then((raw: string) => {
+    this.safeRunJs(
+      'window.__meowVideoProbe || ""',
+      'probe'
+    ).then((raw: string | undefined) => {
       if (raw) meow(`PROBE video: ${raw}`, 'meowTabInfo][probe', meowLevel.INFO);
-    }).catch((e: Error) => {
-      meow(`PROBE failed: ${e?.message || e}`, 'meowTabInfo][probe', meowLevel.WARN);
     });
   }
 
@@ -530,7 +574,7 @@ export class meowTabInfo {
   async myUa() {
     let ua = '';
     try {
-      const raw = await this.controller?.runJavaScript('navigator.userAgent');
+      const raw = await this.safeRunJs('navigator.userAgent', 'myUa');
       // raw 形如:  "Mozilla/5.0 ..."
       ua = JSON.parse(raw || ''); // Parse and get real string.
     } catch (e) {
@@ -692,6 +736,10 @@ export class meowTabInfo {
 
     clearTimeout(this.saveHistoryTimeoutId);
     clearTimeout(this.wsBackupReqTmId);
+    // The player poller runs on its own controller and would otherwise keep
+    // firing at a web that no longer exists.
+    this.stopPlayerMediaPolling();
+    this.playerMediaController = undefined;
     this.requestDestroyNode();
 
     // setTimeout(() => {
@@ -1039,16 +1087,15 @@ export class meowTabInfo {
 
     // TEMP PROBE: dump what the player area actually contains.
     setTimeout(() => {
-      this.controller?.runJavaScript(
+      this.safeRunJs(
         'JSON.stringify({ali: typeof window.Aliplayer, def: typeof window.define, ' +
         'defAmd: (window.define && window.define.amd) || null, ' +
         'aliKeys: (window.Aliplayer ? Object.keys(window.Aliplayer).slice(0,8) : null), ' +
         'prism: document.querySelectorAll("[class*=prism],[id*=prism]").length, ' +
-        'vids: document.querySelectorAll("video").length})'
-      ).then((raw: string) => {
-        meow(`PROBE player: ${raw}`, 'meowTabInfo][probe', meowLevel.INFO);
-      }).catch((e: Error) => {
-        meow(`PROBE failed: ${e?.message || e}`, 'meowTabInfo][probe', meowLevel.WARN);
+        'vids: document.querySelectorAll("video").length})',
+        'probe'
+      ).then((raw: string | undefined) => {
+        if (raw) meow(`PROBE player: ${raw}`, 'meowTabInfo][probe', meowLevel.INFO);
       });
     }, 3000);
 

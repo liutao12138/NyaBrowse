@@ -40,6 +40,35 @@ struct MeowTabsSheet {
       .height(40)
       .padding({ left: standardSpacing * 0.5, right: standardSpacing * 0.25 });
 
+      // Action row - lives at the TOP of the sheet so tab management and the
+      // incognito button are the first thing the thumb reaches, not a footer.
+      Row({ space: standardSpacing * 0.5 }) {
+        this.FooterButton($r('sys.symbol.plus_square'), $r('app.string.TabsSheet_newTab'), () => {
+          animateToImmediately(defaultAnimation(), () => {
+            this.myUi.myTabs.newTabWrapped();
+          });
+          this.closeMe();
+        });
+        this.FooterButton($r('sys.symbol.eye_slash'), $r('app.string.TabsSheet_incognito'), () => {
+          animateToImmediately(defaultAnimation(), () => {
+            this.myUi.openIncognitoTab();
+          });
+          this.closeMe();
+        });
+        if (this.myUi.myTabs.recentlyClosed.length > 0) {
+          this.FooterButton($r('sys.symbol.undo'), $r('app.string.TabsSheet_reopen'), () => {
+            animateToImmediately(defaultAnimation(), () => {
+              this.myUi.myTabs.reopenLastClosedTab();
+            });
+            this.closeMe();
+          });
+        }
+        Blank();
+      }
+      .width('100%')
+      .height(56)
+      .padding({ left: standardSpacing * 0.5 });
+
       // Tab grid
       if (this.myUi.myTabs.tabs.length == 0) {
         Column({ space: standardSpacing * 0.5 }) {
@@ -70,33 +99,6 @@ struct MeowTabsSheet {
         .constraintSize({ maxHeight: 340 });
       }
 
-      // Footer actions
-      Row({ space: standardSpacing * 0.5 }) {
-        this.FooterButton($r('sys.symbol.plus_square'), $r('app.string.TabsSheet_newTab'), () => {
-          animateToImmediately(defaultAnimation(), () => {
-            this.myUi.myTabs.newTabWrapped();
-          });
-          this.closeMe();
-        });
-        this.FooterButton($r('sys.symbol.eye_slash'), $r('app.string.TabsSheet_incognito'), () => {
-          animateToImmediately(defaultAnimation(), () => {
-            this.myUi.openIncognitoTab();
-          });
-          this.closeMe();
-        });
-        if (this.myUi.myTabs.recentlyClosed.length > 0) {
-          this.FooterButton($r('sys.symbol.undo'), $r('app.string.TabsSheet_reopen'), () => {
-            animateToImmediately(defaultAnimation(), () => {
-              this.myUi.myTabs.reopenLastClosedTab();
-            });
-            this.closeMe();
-          });
-        }
-        Blank();
-      }
-      .width('100%')
-      .height(56)
-      .padding({ left: standardSpacing * 0.5 });
     }
     .width('100%')
     .padding(standardSpacing)

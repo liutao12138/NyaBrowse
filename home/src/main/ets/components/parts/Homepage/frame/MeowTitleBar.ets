@@ -2,7 +2,7 @@ import { defaultItemRadius } from "../../../../catstypicalframework/utils/ui";
 import { meowUiHost } from "../../../../hosts/system/windows/classes/meowUiHost";
 import { MooTextModifier } from "../../../common/MooTextModifier";
 import { standardComponentHeight, standardSpacing, textInputSlimHeight, titleTopLeftRightMargin, UnifiedButtonsType } from "../../../constants";
-import { titleBarPositionBottom } from "../../../settings";
+import { defaultAnimation, titleBarPositionBottom } from "../../../settings";
 import { MeowButtonsSlot } from "../../MeowButtons/MeowButtonsSlot";
 import { MeowAddressBar } from "../addressBar/MeowAddressBar";
 
@@ -25,6 +25,9 @@ export function MeowTitleBar(myUi: meowUiHost) {
 
     // Compact incognito badge - a small pill with just the eye-slash glyph,
     // so the single-row bar never overflows on narrow screens.
+    // Tapping it exits private browsing: closing the last private tab is what
+    // wipes the session traces (see meowTabsBunch.closeTab), so the badge is
+    // the one-click "leave incognito" affordance.
     if (myUi.myTabs.currentTab?.isIncognito) {
       SymbolGlyph($r('sys.symbol.eye_slash'))
         .fontSize(14)
@@ -32,8 +35,12 @@ export function MeowTitleBar(myUi: meowUiHost) {
         .padding(6)
         .borderRadius(textInputSlimHeight / 2)
         .backgroundColor($r('app.color.nya_button_active_bg'))
-        .hoverEffect(HoverEffect.None)
-        .hitTestBehavior(HitTestMode.None);
+        .hoverEffect(HoverEffect.Highlight)
+        .onClick(() => {
+          animateToImmediately(defaultAnimation(), () => {
+            myUi.myTabs.closeCurrent();
+          });
+        });
     }
 
     // The address bar lives IN the title bar so the whole top area stays ONE row.

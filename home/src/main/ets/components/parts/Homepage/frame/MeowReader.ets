@@ -295,6 +295,8 @@ struct MeowReader {
       `;
       this.readerWeb.runJavaScript(js).then((result: string) => {
         meow(`loadArticle: injected, result = ${result}`, 'MeowReader][loadArticle', meowLevel.INFO);
+      }).catch((e: Error) => {
+        meow(`loadArticle inject rejected: ${e?.message || e}`, 'MeowReader][loadArticle', meowLevel.WARN);
       });
     } catch (e) {
       meow(`loadArticle failed: ${e}`, 'MeowReader][loadArticle', meowLevel.ERROR);

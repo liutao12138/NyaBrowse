@@ -148,7 +148,11 @@ const ANTI_HIJACK_SCRIPT: string = `(function(){
  */
 export function injectAntiHijackScript(controller: webview.WebviewController): void {
   try {
-    controller.runJavaScript(ANTI_HIJACK_SCRIPT);
+    // runJavaScript REJECTS (not throws) when the webview is gone, so the
+    // rejection needs its own handler or it takes the app down with it.
+    controller.runJavaScript(ANTI_HIJACK_SCRIPT).catch((e: Error) => {
+      meow(`Anti-hijack inject rejected: ${e?.message || e}`, 'antiHijack][inject', meowLevel.WARN);
+    });
   } catch (e) {
     // The webview may not be ready yet; documentStart injection covers this case.
     meow(`Anti-hijack inject failed: ${e}`, 'antiHijack][inject', meowLevel.WARN);
