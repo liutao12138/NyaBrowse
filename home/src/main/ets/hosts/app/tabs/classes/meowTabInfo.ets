@@ -22,6 +22,7 @@ import lazy { meowHistoryEntry } from "../../../userdata/history/classes/meowHis
 import lazy { getMyDawn } from "../../downloads/scripts/helper";
 import lazy { enterIncognitoCookies } from "../scripts/incognito";
 import lazy { disableImages, disableJS, forceDark, viewableSchemes } from "../scripts/helpers";
+import lazy { jumpExternalUri } from "../../../../catstypicalframework/utils/url";
 import lazy { getCurrentAppUserAgent, intelligentTrackingPrevention, recordNewHistoryFromSettings, useAdBlock, userAgent4Slim, userAgent4SlimEnabled, userAgentRuleList, userHomeUrl, userNewTabUrl } from "../settings";
 import lazy { injectAntiHijackScript, installAntiHijackBridge, logOwnScripts } from "../scripts/antiHijack";
 import lazy { meowVideoSniffItem, isVideoMimeType, videoLabelFromUrl, isDirectVideoUrl } from "../scripts/videoSniffer";
@@ -159,6 +160,10 @@ export class meowTabInfo {
   // Redirect guard (abnormal-redirect / loop / chain detection)
   @Trace redirectChainLength: number = 0; // Length of the current navigation chain, for UI / logs.
   pendingRedirectUrl: string = ''; // A blocked navigation the user may still load (JUMP dialog → OK).
+  // Corner hint for a blocked / non-http navigation. Replaces the old full-screen
+  // JUMP dialog: the user asked for a small top-right notice instead.
+  @Trace jumpHintUrl: string = ''; // Empty = no hint shown.
+  jumpHintTimerId: number | undefined = undefined;
 
   constructor(myUi: meowUiHost, controller?: WebviewController, incognito: boolean = false) {
     this.myUi = myUi;
@@ -747,6 +752,7 @@ export class meowTabInfo {
       clearInterval(this.probeTimerId);
       this.probeTimerId = undefined;
     }
+    this.dismissJumpHint();
     this.requestDestroyNode();
 
     // setTimeout(() => {
@@ -1604,7 +1610,7 @@ export class meowTabInfo {
       // Ask for decision from the user to jump or not. Confirm → replay this
       // URL inside the tab; the tab is passed as the third param.
       meow(`Jump to [${url}]?`, 'meowTabInfo][requestload');
-      requestDialog(this.myUi.myDialog, openDialogRequestType.JUMP, [this.url, url, this, url], true);
+      this.showJumpHint(url);
     } else if (isFullPageUrl(url)) {
       // Abnormal-redirect guard: detect loops (the same page requested again
       // within a short window) and endless chains (too many navigations in a
@@ -1617,8 +1623,8 @@ export class meowTabInfo {
         this.pendingRedirectUrl = url;
         this.redirectChainLength = chain.urls().length;
         meow(`Blocked redirect [${verdict}] → [${url}] (${describeRedirectChain(chain)})`, 'meowTabInfo][requestload');
-        // Ask the user whether to load it anyway.
-        requestDialog(this.myUi.myDialog, openDialogRequestType.JUMP, [this.url, url, this, url], true);
+        // Small corner hint instead of the old full-screen dialog.
+        this.showJumpHint(url);
       } else {
         this.redirectChainLength = redirectChainOf(this).urls().length;
       }
@@ -1627,9 +1633,45 @@ export class meowTabInfo {
   }
 
   /**
-   * Called after the user confirmed a blocked navigation (JUMP dialog → OK).
-   * Loads the remembered URL inside this tab.
+   * Show the small top-right hint for a navigation the guard blocked.
+   * Auto-hides after `ms`; calling again restarts the timer.
    */
+  showJumpHint(url: string, ms: number = 6000) {
+    this.jumpHintUrl = url;
+    if (this.jumpHintTimerId != undefined) clearTimeout(this.jumpHintTimerId);
+    this.jumpHintTimerId = setTimeout(() => {
+      this.jumpHintUrl = '';
+      this.jumpHintTimerId = undefined;
+    }, ms);
+  }
+
+  /**
+   * The hint's "let it through" action. A blocked in-page navigation is replayed
+   * in this tab; a non-http scheme (magnet / tel / …) has no in-page meaning, so
+   * it is handed to the system instead.
+   */
+  acceptJumpHint() {
+    const url = this.jumpHintUrl;
+    this.dismissJumpHint();
+    if (!url) {
+      return;
+    }
+    if (viewableSchemes.includes(url.split(':')[0])) {
+      this.pendingRedirectUrl = url;
+      this.onRedirectPassed();
+    } else {
+      jumpExternalUri(url, getContext(this) as common.UIAbilityContext);
+    }
+  }
+
+  dismissJumpHint() {
+    if (this.jumpHintTimerId != undefined) {
+      clearTimeout(this.jumpHintTimerId);
+      this.jumpHintTimerId = undefined;
+    }
+    this.jumpHintUrl = '';
+  }
+
   onRedirectPassed() {
     const pending = this.pendingRedirectUrl;
     this.pendingRedirectUrl = '';

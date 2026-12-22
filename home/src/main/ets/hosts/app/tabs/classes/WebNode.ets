@@ -380,6 +380,61 @@ struct MeowWeb {
         .height('100%');
       }
 
+      // Blocked-navigation hint: a small top-right chip, replacing the old
+      // full-screen JUMP dialog. Tap the body to let it through, the x to drop.
+      if (this.pk.jumpHintUrl) {
+        Column() {
+          Row({ space: standardSpacing * 0.5 }) {
+            SymbolGlyph($r('sys.symbol.arrow_up_right'))
+              .fontSize(fontSizeJumpHint)
+              .fontColor([getColor(meowThemeColorType.FONT)]);
+            Text(this.pk.jumpHintUrl)
+              .attributeModifier(new MooTextModifier())
+              .fontSize(fontSizeJumpHint)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .constraintSize({ maxWidth: 180 });
+            Text($r('app.string.General_confirm'))
+              .attributeModifier(new MooTextModifier())
+              .fontSize(fontSizeJumpHint)
+              .fontColor(getColor(meowThemeColorType.FONT))
+              .hoverEffect(HoverEffect.Highlight)
+              .onClick(() => {
+                animateToImmediately(defaultAnimation(), () => {
+                  this.pk.acceptJumpHint();
+                });
+              });
+            SymbolGlyph($r('sys.symbol.xmark'))
+              .fontSize(fontSizeJumpHint)
+              .fontColor([getColor(meowThemeColorType.FONT)])
+              .opacity(0.6)
+              .hoverEffect(HoverEffect.Highlight)
+              .onClick(() => {
+                animateToImmediately(defaultAnimation(), () => {
+                  this.pk.dismissJumpHint();
+                });
+              });
+          }
+          .width('100%');
+        }
+        .padding({
+          left: standardSpacing * 0.75,
+          right: standardSpacing * 0.75,
+          top: standardSpacing * 0.5,
+          bottom: standardSpacing * 0.5
+        })
+        // The parent Stack aligns TopStart, so pin this chip to the top-right
+        // explicitly rather than fighting the alignment.
+        .position({ x: '100%', y: standardSpacing * 2 })
+        .markAnchor({ x: '100%', y: 0 })
+        .borderRadius(defaultInnerRadius)
+        .border({ width: useEffects() ? 1 : 0, color: $r('sys.color.icon_fourth') })
+        .backgroundColor(getColor(meowThemeColorType.PRIMARY))
+        .useEffect(useEffects(), EffectType.WINDOW_EFFECT)
+        .constraintSize({ maxWidth: 300 })
+        .alignItems(HorizontalAlign.Start);
+      }
+
       // Video sniffer prompt: floating chip listing detected videos (top-right).
       if (this.pk.showVideoSniffPrompt && this.pk.sniffedVideos.length > 0 && !this.pk.videoPlayerUrl) {
         Column() {
@@ -675,6 +730,7 @@ function WebBuilder(pk: meowTabInfo) {
 }
 
 const fontSizeSniffChip = 15;
+const fontSizeJumpHint = 13;
 const fontSizeSniffItem = 13;
 
 export class TabNodeController extends NodeController {
