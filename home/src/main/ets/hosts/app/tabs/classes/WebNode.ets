@@ -306,6 +306,7 @@ struct MeowWeb {
           this.pk.offsetX = meowPx2vp(event?.param.x() ?? 0);
           this.pk.offsetY = meowPx2vp(event?.param.y() ?? 0);
           this.pk.showMenu = true;
+          this.pk.editMenuOpen = false; // Reset the second-level submenu on each open.
           return true;
         })
         .bindContextMenu(this.pk.showMenu, this.MenuBuilder, {
@@ -314,6 +315,7 @@ struct MeowWeb {
           anchorPosition: { x: this.pk.offsetX, y: this.pk.offsetY },
           onDidDisappear: () => {
             this.pk.showMenu = false;
+            this.pk.editMenuOpen = false;
             this.pk.contextMenuResult?.closeContextMenu();
             this.pk.contextMenuResult = undefined;
           },
@@ -562,42 +564,52 @@ struct MeowWeb {
           }
         }); // Refresh
         MooSymbolButton({
-          icon: $r('sys.symbol.selector'), isEnabled: this.pk.isEditable, clickAction: () => {
-            this.pk.contextMenuResult?.selectAll();
-            this.pk.showMenu = false;
-          }
-        }); // Select all
-        MooSymbolButton({
-          icon: $r('sys.symbol.plus_square_dashed_on_square'), isEnabled: this.pk.isEditable, clickAction: () => {
-            this.pk.contextMenuResult?.paste();
-            this.pk.showMenu = false;
-          }
-        }); // Paste
-        MooSymbolButton({
-          icon: $r('sys.symbol.cut'), isEnabled: this.pk.isEditable, clickAction: () => {
-            this.pk.contextMenuResult?.cut();
-            this.pk.showMenu = false;
-          }
-        }); // Cut
-        MooSymbolButton({
-          icon: $r('sys.symbol.undo'), isEnabled: this.pk.isEditable, clickAction: () => {
-            this.pk.contextMenuResult?.undo();
-            this.pk.showMenu = false;
-          }
-        }); // Undo
-        MooSymbolButton({
-          icon: $r('sys.symbol.redo'), isEnabled: this.pk.isEditable, clickAction: () => {
-            this.pk.contextMenuResult?.redo();
-            this.pk.showMenu = false;
-          }
-        }); // Redo
-        MooSymbolButton({
           icon: $r('sys.symbol.trash'), clickAction: () => {
             this.removeLongPressedElement();
             this.pk.showMenu = false;
           }
         }); // Remove element (enhanced ad defense)
+        MooSymbolButton({
+          icon: $r('sys.symbol.list_bullet'), clickAction: () => {
+            this.pk.editMenuOpen = !this.pk.editMenuOpen;
+          }
+        }); // Edit submenu toggle
       }; // Always-on buttons of web control and edit.
+      // Second-level edit submenu (rarely used editing actions).
+      if (this.pk.editMenuOpen) {
+        Row() {
+          MooSymbolButton({
+            icon: $r('sys.symbol.selector'), isEnabled: this.pk.isEditable, clickAction: () => {
+              this.pk.contextMenuResult?.selectAll();
+              this.pk.showMenu = false;
+            }
+          }); // Select all
+          MooSymbolButton({
+            icon: $r('sys.symbol.plus_square_dashed_on_square'), isEnabled: this.pk.isEditable, clickAction: () => {
+              this.pk.contextMenuResult?.paste();
+              this.pk.showMenu = false;
+            }
+          }); // Paste
+          MooSymbolButton({
+            icon: $r('sys.symbol.cut'), isEnabled: this.pk.isEditable, clickAction: () => {
+              this.pk.contextMenuResult?.cut();
+              this.pk.showMenu = false;
+            }
+          }); // Cut
+          MooSymbolButton({
+            icon: $r('sys.symbol.undo'), isEnabled: this.pk.isEditable, clickAction: () => {
+              this.pk.contextMenuResult?.undo();
+              this.pk.showMenu = false;
+            }
+          }); // Undo
+          MooSymbolButton({
+            icon: $r('sys.symbol.redo'), isEnabled: this.pk.isEditable, clickAction: () => {
+              this.pk.contextMenuResult?.redo();
+              this.pk.showMenu = false;
+            }
+          }); // Redo
+        }; // Second-level edit buttons.
+      }
       // Specific panels
       if (this.pk.selectedText) {
         this.contentCardBuilder(this.pk.selectedText);

@@ -108,6 +108,7 @@ export class meowTabInfo {
   @Trace offsetX: number = 0;
   @Trace offsetY: number = 0;
   @Trace showMenu: boolean = false;
+  @Trace editMenuOpen: boolean = false; // Second-level edit submenu of the long-press menu
   // Context menu data
   contextMenuResult: WebContextMenuResult | undefined;
   @Trace linkUrl: string = '';
