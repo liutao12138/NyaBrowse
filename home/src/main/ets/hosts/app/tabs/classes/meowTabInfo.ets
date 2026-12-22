@@ -153,6 +153,9 @@ export class meowTabInfo {
   // its hands off playerTime so the thumb does not snap back mid-drag.
   playerSeeking: boolean = false;
   sniffSeenUrls: Set<string> = new Set<string>();
+  // The video-playback probe's interval. Held as a field so sleep() can stop
+  // it; otherwise it keeps firing at a destroyed web.
+  probeTimerId: number | undefined = undefined;
   // Redirect guard (abnormal-redirect / loop / chain detection)
   @Trace redirectChainLength: number = 0; // Length of the current navigation chain, for UI / logs.
   pendingRedirectUrl: string = ''; // A blocked navigation the user may still load (JUMP dialog → OK).
@@ -740,6 +743,10 @@ export class meowTabInfo {
     // firing at a web that no longer exists.
     this.stopPlayerMediaPolling();
     this.playerMediaController = undefined;
+    if (this.probeTimerId != undefined) {
+      clearInterval(this.probeTimerId);
+      this.probeTimerId = undefined;
+    }
     this.requestDestroyNode();
 
     // setTimeout(() => {
@@ -1101,11 +1108,15 @@ export class meowTabInfo {
 
     // Video playback probe: repeatedly log the page's video state so a stuck
     // video (MSE / Hls / error) is visible in hilog.
+    if (this.probeTimerId != undefined) clearInterval(this.probeTimerId);
     let probeCount = 0;
-    const probeTimer = setInterval(() => {
+    this.probeTimerId = setInterval(() => {
       probeCount++;
       this.logVideoProbe();
-      if (probeCount >= 5) clearInterval(probeTimer);
+      if (probeCount >= 5) {
+        clearInterval(this.probeTimerId);
+        this.probeTimerId = undefined;
+      }
     }, 2500);
 
     // Save history & web state
