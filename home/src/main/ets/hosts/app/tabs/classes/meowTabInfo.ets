@@ -1,6 +1,6 @@
 import { common } from "@kit.AbilityKit";
 import lazy { fastbuffer, url, util } from "@kit.ArkTS";
-import { AppStorageV2, UIContext } from "@kit.ArkUI";
+import { AppStorageV2, UIContext, window } from "@kit.ArkUI";
 import { webview } from "@kit.ArkWeb";
 import lazy { certificateManager, certificateManagerDialog } from "@kit.DeviceCertificateKit";
 import lazy { image } from "@kit.ImageKit";
@@ -155,6 +155,17 @@ export class meowTabInfo {
   // Whether the custom slider is being dragged. While true, the poller keeps
   // its hands off playerTime so the thumb does not snap back mid-drag.
   playerSeeking: boolean = false;
+  // Gesture-driven volume (0..1), mirrored into the <video> element by the
+  // media bridge. Adjusted by dragging on the right half of the video.
+  @Trace playerVolume: number = 1;
+  // Gesture-driven brightness (0..1). Adjusted by dragging on the left half;
+  // applied to the window via window.setWindowBrightness.
+  @Trace playerBrightness: number = 1;
+  // Which gesture zone is active: 'volume' (right half) / 'brightness' (left
+  // half) / '' (none). Drives the HUD overlay in MeowVideoPlayer.
+  @Trace playerGesture: string = '';
+  // 0..1 progress of the active gesture, for the HUD bar.
+  @Trace playerGestureValue: number = 0;
   sniffSeenUrls: Set<string> = new Set<string>();
   // The video-playback probe's interval. Held as a field so sleep() can stop
   // it; otherwise it keeps firing at a destroyed web.
@@ -272,6 +283,8 @@ export class meowTabInfo {
       this.playerDuration = 0;
       this.playerPaused = true;
       this.playerSeeking = false;
+      this.playerGesture = '';
+      this.playerGestureValue = 0;
     });
   }
 
@@ -340,6 +353,37 @@ export class meowTabInfo {
     ).catch((e: Error) => {
       meow(`togglePlayerVideo failed: ${e?.message || e}`, 'meowTabInfo][player', meowLevel.WARN);
     });
+  }
+
+  /**
+   * Set the player volume (0..1) and mirror it into the <video> element via
+   * the media bridge. Called from MeowVideoPlayer's right-half pan gesture.
+   */
+  setPlayerVolume(v: number) {
+    this.playerVolume = Math.min(1, Math.max(0, v));
+    if (!this.playerMediaController) return;
+    this.playerMediaController.runJavaScript(
+      `(window.__meowMediaVolume ? window.__meowMediaVolume(${this.playerVolume}) : false);`
+    ).catch((e: Error) => {
+      meow(`setPlayerVolume failed: ${e?.message || e}`, 'meowTabInfo][player', meowLevel.WARN);
+    });
+  }
+
+  /**
+   * Set the player brightness (0..1) and apply it to the window. Called from
+   * MeowVideoPlayer's left-half pan gesture.
+   */
+  setPlayerBrightness(b: number) {
+    this.playerBrightness = Math.min(1, Math.max(0, b));
+    try {
+      window.getLastWindow(getContext(this)).then((w) => {
+        w.setWindowBrightness(this.playerBrightness);
+      }).catch((e: Error) => {
+        meow(`setPlayerBrightness failed: ${e?.message || e}`, 'meowTabInfo][player', meowLevel.WARN);
+      });
+    } catch (e) {
+      meow(`setPlayerBrightness failed: ${e}`, 'meowTabInfo][player', meowLevel.WARN);
+    }
   }
 
   /**

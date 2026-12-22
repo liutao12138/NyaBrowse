@@ -30,6 +30,13 @@ import { getColor, useEffects } from '../../../settings';
 const playerSkipSeconds = 10;
 
 /**
+ * Gesture sensitivity: how much of a full-screen-height vertical drag maps
+ * to a full 0..1 range of volume / brightness. 0.5 means half a screen
+ * height of drag sweeps the whole range.
+ */
+const playerGestureSensitivity = 0.5;
+
+/**
  * Format seconds as m:ss (falls back to 0:00 for NaN / Infinity).
  */
 function playerTimeLabel(seconds: number): string {
@@ -50,6 +57,16 @@ struct MeowVideoPlayer {
   // Events
   @Event onClose: () => void;
 
+  /**
+   * Height of the gesture layer (the video area), used to normalise pan
+   * offsets into a 0..1 drag fraction. Falls back to a rough vp estimate.
+   */
+  private gestureAreaHeight(): number {
+    return this.gestureAreaHeightVp > 0 ? this.gestureAreaHeightVp : 400;
+  }
+
+  @Local gestureAreaHeightVp: number = 0;
+
   build() {
     Stack() {
       // Dimmed backdrop
@@ -60,28 +77,105 @@ struct MeowVideoPlayer {
         .height('100%');
 
       Column({ space: standardSpacing }) {
-        // The video web
-        Web({ src: this.videoUrl, controller: this.playerController })
-          .layoutWeight(1)
+        // The video web, wrapped with a gesture layer so a vertical pan on the
+        // left half adjusts brightness and on the right half adjusts volume.
+        Stack() {
+          Web({ src: this.videoUrl, controller: this.playerController })
+            .width('100%')
+            .height('100%')
+            .mediaPlayGestureAccess(false)
+            .backgroundColor(Color.Black)
+            .domStorageAccess(true)
+            .fileAccess(true)
+            .mixedMode(MixedMode.All)
+            .zoomAccess(false)
+            .hitTestBehavior(HitTestMode.None)
+            .runJavaScriptOnDocumentStart([
+              { script: videoMediaBridgeScript(), scriptRules: ['*'] }, // Media bridge for the custom controls
+            ])
+            .onAppear(() => {
+              // Hand the controller over so meowTabInfo can poll / seek this Web.
+              this.pk.playerMediaController = this.playerController;
+              this.pk.startPlayerMediaPolling();
+            })
+            .onDisAppear(() => {
+              this.pk.playerMediaController = undefined;
+              this.pk.stopPlayerMediaPolling();
+            });
+
+          // Gesture layer: left half = brightness, right half = volume.
+          Row() {
+            // Left half — brightness zone
+            Column()
+              .layoutWeight(1)
+              .height('100%')
+              .backgroundColor(Color.Transparent)
+              .gesture(
+                PanGesture({ direction: PanDirection.Vertical })
+                  .onActionStart(() => {
+                    this.pk.playerGesture = 'brightness';
+                    this.pk.playerGestureValue = this.pk.playerBrightness;
+                  })
+                  .onActionUpdate((e: GestureEvent) => {
+                    const dy = e.offsetY / (this.gestureAreaHeight() * playerGestureSensitivity);
+                    this.pk.setPlayerBrightness(this.pk.playerBrightness - dy);
+                    this.pk.playerGestureValue = this.pk.playerBrightness;
+                  })
+                  .onActionEnd(() => {
+                    // Keep the HUD visible briefly after release, like mainstream players.
+                    setTimeout(() => {
+                      if (this.pk.playerGesture === 'brightness') this.pk.playerGesture = '';
+                    }, 1500);
+                  })
+              );
+            // Right half — volume zone
+            Column()
+              .layoutWeight(1)
+              .height('100%')
+              .backgroundColor(Color.Transparent)
+              .gesture(
+                PanGesture({ direction: PanDirection.Vertical })
+                  .onActionStart(() => {
+                    this.pk.playerGesture = 'volume';
+                    this.pk.playerGestureValue = this.pk.playerVolume;
+                  })
+                  .onActionUpdate((e: GestureEvent) => {
+                    const dy = e.offsetY / (this.gestureAreaHeight() * playerGestureSensitivity);
+                    this.pk.setPlayerVolume(this.pk.playerVolume - dy);
+                    this.pk.playerGestureValue = this.pk.playerVolume;
+                  })
+                  .onActionEnd(() => {
+                    // Keep the HUD visible briefly after release, like mainstream players.
+                    setTimeout(() => {
+                      if (this.pk.playerGesture === 'volume') this.pk.playerGesture = '';
+                    }, 1500);
+                  })
+              );
+          }
           .width('100%')
-          .mediaPlayGestureAccess(false)
-          .backgroundColor(Color.Black)
-          .domStorageAccess(true)
-          .fileAccess(true)
-          .mixedMode(MixedMode.All)
-          .zoomAccess(false)
-          .runJavaScriptOnDocumentStart([
-            { script: videoMediaBridgeScript(), scriptRules: ['*'] }, // Media bridge for the custom controls
-          ])
-          .onAppear(() => {
-            // Hand the controller over so meowTabInfo can poll / seek this Web.
-            this.pk.playerMediaController = this.playerController;
-            this.pk.startPlayerMediaPolling();
-          })
-          .onDisAppear(() => {
-            this.pk.playerMediaController = undefined;
-            this.pk.stopPlayerMediaPolling();
+          .height('100%')
+          .onAreaChange((_o, n) => {
+            this.gestureAreaHeightVp = n.height as number;
           });
+
+          // HUD pill: shown while a gesture is active.
+          if (this.pk.playerGesture) {
+            Row({ space: standardSpacing * 0.5 }) {
+              Text(this.pk.playerGesture === 'volume' ? '🔊' : '☀')
+                .fontSize(20);
+              Text(`${Math.round(this.pk.playerGestureValue * 100)}%`)
+                .attributeModifier(new MooTextModifier())
+                .fontSize(14);
+            }
+            .padding({ left: standardSpacing, right: standardSpacing, top: standardSpacing * 0.5, bottom: standardSpacing * 0.5 })
+            .backgroundColor(Color.Black)
+            .opacity(0.7)
+            .borderRadius(defaultInnerRadius)
+            .margin({ bottom: standardSpacing * 2 });
+          }
+        }
+        .layoutWeight(1)
+        .width('100%');
 
         // Custom transport controls: the native bar's slider does not follow
         // a drag, so seek / play / pause are driven from here instead.

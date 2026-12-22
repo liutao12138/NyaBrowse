@@ -369,6 +369,17 @@ export function videoMediaBridgeScript(): string {
     } catch (e) { return false; }
   };
 
+  // Volume mirror: the right-half pan gesture in MeowVideoPlayer drives this,
+  // which sets the <video> element's volume (0..1).
+  window.__meowMediaVolume = function(v) {
+    try {
+      var el = getVideo();
+      if (!el) return false;
+      el.volume = Math.min(1, Math.max(0, v));
+      return true;
+    } catch (e) { return false; }
+  };
+
   // A plain timer covers every case: duration arriving late (HLS / progressive
   // download), seeks made from the NATIVE control bar, and play/pause made
   // from it. Event listeners would miss the native bar entirely.
