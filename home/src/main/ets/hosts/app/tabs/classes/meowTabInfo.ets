@@ -1637,6 +1637,12 @@ export class meowTabInfo {
    * Auto-hides after `ms`; calling again restarts the timer.
    */
   showJumpHint(url: string, ms: number = 6000) {
+    // The same target is often requested over and over (a page retrying a
+    // magnet / tel link, a redirect loop). Re-showing it would restart the
+    // timer forever and read as a duplicated hint, so keep the current one.
+    if (this.jumpHintUrl.toLowerCase() === url.toLowerCase()) {
+      return;
+    }
     this.jumpHintUrl = url;
     if (this.jumpHintTimerId != undefined) clearTimeout(this.jumpHintTimerId);
     this.jumpHintTimerId = setTimeout(() => {
