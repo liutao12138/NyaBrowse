@@ -38,6 +38,11 @@ export const meowVpnSources: meowVpnSourceInfo[] = [
     recommended: false,
   },
   {
+    id: 'au1rxx', label: 'Au1rxx', desc: 'HTTP-verified · hourly refresh',
+    url: 'https://github.com/Au1rxx/free-vpn-subscriptions/raw/main/output/clash.yaml',
+    recommended: false,
+  },
+  {
     id: 'daily', label: 'Daily Free', desc: '2000+ nodes · mostly dead',
     url: 'https://raw.githubusercontent.com/cbusifabcap/daily_free_vpn/main/README.md',
     recommended: false,
@@ -94,6 +99,69 @@ US ss|ss|64.204.147.72|19999|YWVzLTI1Ni1nY206WlJwZ2FCZUd4dEVOSVhndmhwa1pCS3o5R25
 NZ ss|ss|202.50.253.54|2999|YWVzLTI1Ni1nY206WlJwZ2FCZUd4dEVOSVhndmhwa1pCS3o5R25XUlMyZFljeDlPK2EyaXdOND0=@202.50.253.54|
 US ss 2|ss|76.9.109.9|19999|YWVzLTI1Ni1nY206WlJwZ2FCZUd4dEVOSVhndmhwa1pCS3o5R25XUlMyZFljeDlPK2EyaXdOND0=@76.9.109.9|
 IR ss|ss|151.242.31.162|19999|YWVzLTI1Ni1nY206WlJwZ2FCZUd4dEVOSVhndmhwa1pCS3o5R25XUlMyZFljeDlPK2EyaXdOND0=@151.242.31.162|
+`;
+
+const AU1RXX_BODY = `
+hysteria2-2173518372|hysteria2|8.211.175.236|8443|u63SxILNwtrQZ7Y1ZrFaZfsA|8.211.175.236|tls
+hysteria2-2178810326|hysteria2|129.225.181.46|8443|oracle_hy2_pass_2026|off|tls
+hysteria2-2183584905|hysteria2|zaobasg.890718.xyz|16435|dca14e9f-0501-4b65-b740-b801c09fd80c||tls
+hysteria2-2174419837|hysteria2|138.2.73.238|50160|f87376e17da040ed04c9665ce8972930|www.bing.com|tls
+hysteria2-2170929242|hysteria2|202.146.222.29|443|H7mP2xY9kJ4nQ8wR5tF6vB3z||tls
+trojan-2158697903|trojan|logical-kodiak.otter826.click|443|UX82473651||tls
+vless-2207879798|vless|136.176.200.7|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2176857899|vless|82.47.148.25|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2183558602|vless|82.47.148.7|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2181581207|vless|82.47.148.16|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2170213989|vless|85.234.83.253|443|03fcc618-b93d-6796-6aed-8a38c975d581|85.234.83.253|tls
+vless-2184221968|vless|82.47.148.34|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2186961460|vless|177.3.88.104|46977|5ace207a-c6e5-4d76-9341-c0726e628fe1|www.amazon.com|tls
+vless-2178408779|vless|151.247.44.16|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2207879835|vless|158.247.233.85|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2176633115|vless|38.207.136.179|443|aadf7985-9cc4-456b-b8ec-7cdd7d5f11a6|www.apple.com|tls
+vless-2180983938|vless|151.247.44.7|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2188475187|vless|178.83.114.25|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2179118270|vless|178.83.114.115|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2207670799|vless|82.110.49.16|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2170321846|vless|155.117.141.7|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2176188670|vless|66.90.116.78|443|29fa207c-e157-4aac-b0fb-1eda28031788|www.apple.com|tls
+vless-2150513212|vless|152.69.226.63|25555|27c5483f-17f4-48ae-9a04-def53d88440d||
+vless-2150056223|vless|66.90.116.135|443|6b9aec02-7ea9-4760-bbfa-738341571e01|www.apple.com|tls
+vless-2201148447|vless|147.136.86.16|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2207670797|vless|95.134.118.16|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2204386621|vless|178.83.114.43|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2183399621|vless|178.83.114.34|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2207879645|vless|158.247.218.240|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2182518362|vless|178.83.114.88|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2207879745|vless|158.247.239.153|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2193740562|vless|141.164.34.105|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2203017735|vless|149.88.107.38|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2207879751|vless|158.247.197.93|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2207352499|vless|217.119.143.18|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2166444290|vless|103.137.215.121|443|7d68db13-75fc-4b2f-a2c6-e4923dc3d308|www.apple.com|tls
+vless-2207879821|vless|178.83.114.79|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2196137155|vless|87.229.48.7|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2184066609|vless|164.37.216.7|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2207352493|vless|82.110.49.7|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2183401083|vless|176.126.194.43|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2180353813|vless|176.116.34.16|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2207880755|vless|45.43.192.88|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2196135776|vless|176.116.34.7|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2173348781|vless|176.126.194.7|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2183625706|vless|176.126.194.34|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2191158540|vless|185.122.130.16|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2178133237|vless|45.43.192.16|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2192590947|vless|45.43.206.70|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2201978620|vless|45.43.206.43|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2191613403|vless|178.83.114.106|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2169036132|vless|aisplay.ais.co.th|80|376a3c7f-f765-403d-ab16-b8ff7fed1f1a||
+vless-2187730250|vless|176.126.192.16|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2162309874|vless|aisplay.ais.co.th|80|12a4595e-70f1-4bbe-8ae8-eae3363c4891||
+vless-2181972845|vless|45.43.206.7|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2177093871|vless|176.126.194.25|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2184406217|vless|172.252.128.7|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2190578223|vless|45.43.206.106|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+vless-2187730248|vless|45.43.192.52|52014|652c1a22-1b2a-42f0-8b01-16de5ca99da3|cloudflare.com|tls
+trojan-2177338789|trojan|94.177.131.173|443|UX82473651|logical-kodiak.otter826.click|tls
 `;
 
 const DAILY_BODY = `
@@ -160,6 +228,8 @@ export function sourceBody(sourceId: string): string | null {
       return ERMAOZI_BODY;
     case 'pawdroid':
       return PAWROID_BODY;
+    case 'au1rxx':
+      return AU1RXX_BODY;
     case 'daily':
       return DAILY_BODY;
     default:
