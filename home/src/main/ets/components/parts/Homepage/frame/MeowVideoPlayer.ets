@@ -37,6 +37,13 @@ const playerSkipSeconds = 10;
 const playerGestureSensitivity = 0.5;
 
 /**
+ * Horizontal seek sensitivity: how much of a full-width horizontal drag maps
+ * to a full 0..duration sweep. 0.6 means 60% of the screen width sweeps the
+ * whole video.
+ */
+const playerSeekSensitivity = 0.6;
+
+/**
  * Format seconds as m:ss (falls back to 0:00 for NaN / Infinity).
  */
 function playerTimeLabel(seconds: number): string {
@@ -66,6 +73,49 @@ struct MeowVideoPlayer {
   }
 
   @Local gestureAreaHeightVp: number = 0;
+
+  /**
+   * True when the active pan is dominated by horizontal movement, i.e. the
+   * user is seeking rather than adjusting volume / brightness.
+   */
+  private isHorizontalSeek(e: GestureEvent): boolean {
+    return Math.abs(e.offsetX) > Math.abs(e.offsetY);
+  }
+
+  /**
+   * Map a horizontal pan to a seek target. Dragging right advances, dragging
+   * left rewinds; the offset is scaled so a full-width drag sweeps the whole
+   * duration. The HUD shows the target time; the actual seek lands on release.
+   */
+  private applyHorizontalSeek(e: GestureEvent): void {
+    const dur = this.pk.playerDuration > 0 ? this.pk.playerDuration : 1;
+    const frac = e.offsetX / (this.gestureAreaWidth() * playerSeekSensitivity);
+    const target = Math.min(dur, Math.max(0, this.pk.playerSeekStart + frac * dur));
+    this.pk.playerGesture = 'seek';
+    this.pk.playerSeekTarget = target;
+    this.pk.playerGestureValue = dur > 0 ? target / dur : 0;
+  }
+
+  private gestureAreaWidth(): number {
+    return this.gestureAreaWidthVp > 0 ? this.gestureAreaWidthVp : 800;
+  }
+
+  @Local gestureAreaWidthVp: number = 0;
+
+  /**
+   * End the active gesture. For a horizontal seek, commit the target; for
+   * volume / brightness just keep the HUD visible briefly after release.
+   */
+  private finishGesture(zone: string): void {
+    if (this.pk.playerGesture === 'seek') {
+      this.pk.seekPlayerVideo(this.pk.playerSeekTarget);
+    }
+    setTimeout(() => {
+      if (this.pk.playerGesture === zone || this.pk.playerGesture === 'seek') {
+        this.pk.playerGesture = '';
+      }
+    }, 1500);
+  }
 
   build() {
     Stack() {
@@ -103,7 +153,8 @@ struct MeowVideoPlayer {
               this.pk.stopPlayerMediaPolling();
             });
 
-          // Gesture layer: left half = brightness, right half = volume.
+          // Gesture layer: horizontal drag seeks; vertical drag on the left
+          // half adjusts brightness, on the right half adjusts volume.
           Row() {
             // Left half — brightness zone
             Column()
@@ -111,21 +162,23 @@ struct MeowVideoPlayer {
               .height('100%')
               .backgroundColor(Color.Transparent)
               .gesture(
-                PanGesture({ direction: PanDirection.Vertical })
+                PanGesture()
                   .onActionStart(() => {
+                    this.pk.playerSeekStart = this.pk.playerTime;
                     this.pk.playerGesture = 'brightness';
                     this.pk.playerGestureValue = this.pk.playerBrightness;
                   })
                   .onActionUpdate((e: GestureEvent) => {
-                    const dy = e.offsetY / (this.gestureAreaHeight() * playerGestureSensitivity);
-                    this.pk.setPlayerBrightness(this.pk.playerBrightness - dy);
-                    this.pk.playerGestureValue = this.pk.playerBrightness;
+                    if (this.isHorizontalSeek(e)) {
+                      this.applyHorizontalSeek(e);
+                    } else {
+                      const dy = e.offsetY / (this.gestureAreaHeight() * playerGestureSensitivity);
+                      this.pk.setPlayerBrightness(this.pk.playerBrightness - dy);
+                      this.pk.playerGestureValue = this.pk.playerBrightness;
+                    }
                   })
                   .onActionEnd(() => {
-                    // Keep the HUD visible briefly after release, like mainstream players.
-                    setTimeout(() => {
-                      if (this.pk.playerGesture === 'brightness') this.pk.playerGesture = '';
-                    }, 1500);
+                    this.finishGesture('brightness');
                   })
               );
             // Right half — volume zone
@@ -134,21 +187,23 @@ struct MeowVideoPlayer {
               .height('100%')
               .backgroundColor(Color.Transparent)
               .gesture(
-                PanGesture({ direction: PanDirection.Vertical })
+                PanGesture()
                   .onActionStart(() => {
+                    this.pk.playerSeekStart = this.pk.playerTime;
                     this.pk.playerGesture = 'volume';
                     this.pk.playerGestureValue = this.pk.playerVolume;
                   })
                   .onActionUpdate((e: GestureEvent) => {
-                    const dy = e.offsetY / (this.gestureAreaHeight() * playerGestureSensitivity);
-                    this.pk.setPlayerVolume(this.pk.playerVolume - dy);
-                    this.pk.playerGestureValue = this.pk.playerVolume;
+                    if (this.isHorizontalSeek(e)) {
+                      this.applyHorizontalSeek(e);
+                    } else {
+                      const dy = e.offsetY / (this.gestureAreaHeight() * playerGestureSensitivity);
+                      this.pk.setPlayerVolume(this.pk.playerVolume - dy);
+                      this.pk.playerGestureValue = this.pk.playerVolume;
+                    }
                   })
                   .onActionEnd(() => {
-                    // Keep the HUD visible briefly after release, like mainstream players.
-                    setTimeout(() => {
-                      if (this.pk.playerGesture === 'volume') this.pk.playerGesture = '';
-                    }, 1500);
+                    this.finishGesture('volume');
                   })
               );
           }
@@ -161,9 +216,12 @@ struct MeowVideoPlayer {
           // HUD pill: shown while a gesture is active.
           if (this.pk.playerGesture) {
             Row({ space: standardSpacing * 0.5 }) {
-              Text(this.pk.playerGesture === 'volume' ? '🔊' : '☀')
+              Text(this.pk.playerGesture === 'volume' ? '🔊'
+                : this.pk.playerGesture === 'seek' ? '⏩' : '☀')
                 .fontSize(20);
-              Text(`${Math.round(this.pk.playerGestureValue * 100)}%`)
+              Text(this.pk.playerGesture === 'seek'
+                ? `${playerTimeLabel(this.pk.playerSeekTarget)} / ${playerTimeLabel(this.pk.playerDuration)}`
+                : `${Math.round(this.pk.playerGestureValue * 100)}%`)
                 .attributeModifier(new MooTextModifier())
                 .fontSize(14);
             }

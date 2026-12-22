@@ -162,10 +162,17 @@ export class meowTabInfo {
   // applied to the window via window.setWindowBrightness.
   @Trace playerBrightness: number = 1;
   // Which gesture zone is active: 'volume' (right half) / 'brightness' (left
-  // half) / '' (none). Drives the HUD overlay in MeowVideoPlayer.
+  // half) / 'seek' (horizontal drag) / '' (none). Drives the HUD overlay in
+  // MeowVideoPlayer.
   @Trace playerGesture: string = '';
-  // 0..1 progress of the active gesture, for the HUD bar.
+  // 0..1 progress of the active gesture, for the HUD bar. For 'seek' this is
+  // the target position as a fraction of playerDuration.
   @Trace playerGestureValue: number = 0;
+  // Target seconds for the active horizontal seek gesture, applied on release.
+  @Trace playerSeekTarget: number = 0;
+  // Playback position (seconds) when a horizontal seek gesture started, used
+  // as the baseline the drag offset is added to.
+  @Trace playerSeekStart: number = 0;
   sniffSeenUrls: Set<string> = new Set<string>();
   // The video-playback probe's interval. Held as a field so sleep() can stop
   // it; otherwise it keeps firing at a destroyed web.
@@ -285,6 +292,8 @@ export class meowTabInfo {
       this.playerSeeking = false;
       this.playerGesture = '';
       this.playerGestureValue = 0;
+      this.playerSeekTarget = 0;
+      this.playerSeekStart = 0;
     });
   }
 
