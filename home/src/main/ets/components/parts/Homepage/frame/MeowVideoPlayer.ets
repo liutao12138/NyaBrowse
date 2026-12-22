@@ -44,6 +44,18 @@ const playerGestureSensitivity = 0.5;
 const playerSeekSensitivity = 0.6;
 
 /**
+ * Inertia: a fast flick adds an extra jump on release. The added amount is
+ * the release velocity (vp/s) times this factor, in seconds of playback.
+ * A flick of ~2000 vp/s therefore adds ~2000 * 0.02 = 40s.
+ */
+const playerSeekInertiaFactor = 0.02;
+/**
+ * Below this release velocity (vp/s) no inertia is added — a slow drag just
+ * lands where it was dragged to.
+ */
+const playerSeekInertiaThreshold = 400;
+
+/**
  * Format seconds as m:ss (falls back to 0:00 for NaN / Infinity).
  */
 function playerTimeLabel(seconds: number): string {
@@ -94,6 +106,8 @@ struct MeowVideoPlayer {
     this.pk.playerGesture = 'seek';
     this.pk.playerSeekTarget = target;
     this.pk.playerGestureValue = dur > 0 ? target / dur : 0;
+    // Sample the release velocity for the inertia jump on finishGesture.
+    this.seekReleaseVelocity = e.velocityX;
   }
 
   private gestureAreaWidth(): number {
@@ -102,13 +116,25 @@ struct MeowVideoPlayer {
 
   @Local gestureAreaWidthVp: number = 0;
 
+  // Horizontal release velocity (vp/s) of the active seek gesture, sampled on
+  // the last onActionUpdate. Used to add an inertia jump on release.
+  private seekReleaseVelocity: number = 0;
+
   /**
    * End the active gesture. For a horizontal seek, commit the target; for
    * volume / brightness just keep the HUD visible briefly after release.
    */
   private finishGesture(zone: string): void {
     if (this.pk.playerGesture === 'seek') {
-      this.pk.seekPlayerVideo(this.pk.playerSeekTarget);
+      let target = this.pk.playerSeekTarget;
+      // Fast flick: add an inertia jump proportional to the release velocity.
+      if (Math.abs(this.seekReleaseVelocity) > playerSeekInertiaThreshold) {
+        const dur = this.pk.playerDuration > 0 ? this.pk.playerDuration : 1;
+        const inertia = this.seekReleaseVelocity * playerSeekInertiaFactor;
+        target = Math.min(dur, Math.max(0, target + inertia));
+      }
+      this.pk.seekPlayerVideo(target);
+      this.seekReleaseVelocity = 0;
     }
     setTimeout(() => {
       if (this.pk.playerGesture === zone || this.pk.playerGesture === 'seek') {
