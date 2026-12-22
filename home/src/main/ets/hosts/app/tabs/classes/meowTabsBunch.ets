@@ -1,6 +1,6 @@
 import lazy { unifiedDataChannel } from "@kit.ArkData";
 import lazy { fastbuffer } from "@kit.ArkTS";
-import lazy { AppStorageV2 } from "@kit.ArkUI";
+import lazy { AppStorageV2, UIContext } from "@kit.ArkUI";
 import lazy { webview } from "@kit.ArkWeb";
 import lazy { meow, meowLevel } from "../../../../catstypicalframework/utils/catsLogger";
 import lazy { listFilesUnderDir, readArrayBuffer, saveHybridSafe } from "../../../../catstypicalframework/utils/storage";
@@ -12,6 +12,7 @@ import { meowUiHost } from "../../../system/windows/classes/meowUiHost";
 import lazy { getCreateMyApp } from "../../../system/windows/scripts/helpers";
 import lazy { getAllWindowIds } from "../../../system/windows/scripts/multiwindows";
 import { applyAdBlockerExceptions, applyEasyListFromDisk } from "../scripts/adBlocker";
+import { loadElementGuard } from "../scripts/elementGuard";
 import { useAdBlock } from "../settings";
 import { applyThirdPartyCookies } from "../scripts/cookies";
 import { countIncognitoTabs, enterIncognitoCookies, scrubIncognitoTraces } from "../scripts/incognito";
@@ -69,6 +70,11 @@ export class meowTabsBunch {
       applyAdBlockerExceptions();
       if (useAdBlock()) {
         await applyEasyListFromDisk();
+      }
+      // Long-press element guard (enhanced ad defense)
+      const guardCtx = UIContext.getLastFocusedUIContext()?.getHostContext();
+      if (guardCtx) {
+        await loadElementGuard(guardCtx.filesDir);
       }
       "设置的自定义规则文件在应用进程内对所有的Web组件生效，是一个应用级全局配置文件，并将持久化，应用重启后可继续工作。";
       // Finish

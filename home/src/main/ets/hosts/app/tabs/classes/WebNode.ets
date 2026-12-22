@@ -4,6 +4,7 @@ import lazy { antiHijackDocumentStartScript, isOwnScriptUrl, isScriptInjection }
 import lazy { videoSnifferScript } from '../scripts/videoSniffer';
 import lazy { readerExtractScript } from '../scripts/readerMode';
 import lazy { formAutofillScript } from '../scripts/formAutofill';
+import lazy { addElementGuardSignature, elementGuardDocumentStartScript, elementGuardSignaturesJson } from '../scripts/elementGuard';
 import lazy { MeowVideoPlayer } from '../../../../components/parts/Homepage/frame/MeowVideoPlayer';
 import lazy { MeowReader } from '../../../../components/parts/Homepage/frame/MeowReader';
 import lazy { meow, meowLevel } from '../../../../catstypicalframework/utils/catsLogger';
@@ -222,8 +223,17 @@ struct MeowWeb {
           { script: videoSnifferScript(), scriptRules: ['*'] }, // Video resource sniffer
           { script: readerExtractScript(), scriptRules: ['*'] }, // Reader mode extractor
           { script: formAutofillScript(), scriptRules: ['*'] }, // Sign-in form autofill (remember account per origin)
+          { script: elementGuardDocumentStartScript(), scriptRules: ['*'] }, // Long-press element guard (enhanced ad defense)
         ])
         .onInterceptRequest((event) => {
+          // Element guard signature feed (virtual URL fetched by the injected script).
+          if (event.request.getRequestUrl().endsWith('/__meow_element_guard__.json')) {
+            meow(`Element guard feed hit: ${event.request.getRequestUrl()}`, 'WebNode][onInterceptRequest');
+            const resp = new WebResourceResponse();
+            resp.setResponseData(elementGuardSignaturesJson());
+            resp.setResponseMimeType('application/json');
+            return resp;
+          }
           // Block dynamically injected scripts (hijack / redirect scripts).
           if (isScriptInjection(event.request, this.pk.url || '', isOwnScriptUrl)) {
             meow(`Blocked injected script: ${event.request.getRequestUrl()}`, 'WebNode][onInterceptRequest');
@@ -581,6 +591,12 @@ struct MeowWeb {
             this.pk.showMenu = false;
           }
         }); // Redo
+        MooSymbolButton({
+          icon: $r('sys.symbol.trash'), clickAction: () => {
+            this.removeLongPressedElement();
+            this.pk.showMenu = false;
+          }
+        }); // Remove element (enhanced ad defense)
       }; // Always-on buttons of web control and edit.
       // Specific panels
       if (this.pk.selectedText) {
@@ -604,6 +620,45 @@ struct MeowWeb {
     .onTouch((event) => {
       // Stop the menu from being closed.
       event.stopPropagation();
+    });
+  }
+
+  /**
+   * Removes the element under the long-press point from the live page and
+   * persists its signature so the same kind of element stays hidden on later
+   * loads. The signature mirrors elementGuard.ets: tag#host|src (or a#host|href).
+   */
+  removeLongPressedElement(): void {
+    const x = this.pk.offsetX;
+    const y = this.pk.offsetY;
+    const script = `(function () {
+      var el = document.elementFromPoint(${x}, ${y});
+      if (!el) return '';
+      var tag = el.tagName ? el.tagName.toLowerCase() : '';
+      var host = location.host || '';
+      var sig = '';
+      if (tag === 'img' || tag === 'iframe' || tag === 'video' || tag === 'source') {
+        var src = el.getAttribute('src') || '';
+        sig = src ? tag + '#' + host + '|' + src : '';
+      } else if (tag === 'a') {
+        var href = el.getAttribute('href') || '';
+        sig = href ? 'a#' + host + '|' + href : '';
+      }
+      if (sig) {
+        el.style.display = 'none';
+        var arr = [];
+        try { arr = JSON.parse(localStorage.getItem('__meowElGuard') || '[]'); } catch (e) { arr = []; }
+        if (arr.indexOf(sig) < 0) { arr.push(sig); localStorage.setItem('__meowElGuard', JSON.stringify(arr)); }
+      }
+      return sig;
+    })()`;
+    this.pk.safeRunJs(script, 'elementGuard').then((sig: string | undefined) => {
+      if (sig) {
+        const filesDir = this.getUIContext().getHostContext()?.filesDir;
+        if (filesDir) {
+          addElementGuardSignature(filesDir, sig);
+        }
+      }
     });
   }
 
