@@ -28,6 +28,7 @@ import lazy { injectAntiHijackScript, installAntiHijackBridge, logOwnScripts } f
 import lazy { meowVideoSniffItem, isVideoMimeType, videoLabelFromUrl, isDirectVideoUrl } from "../scripts/videoSniffer";
 import lazy { meowReaderArticlePart, readerEligible, readerPagedJs } from "../scripts/readerMode";
 import lazy { llmConfigured, llmSummarize } from "../../../../catstypicalframework/utils/llm";
+import lazy { getMyVpn } from "../../vpn/scripts/helpers";
 import lazy { describeRedirectChain, isFullPageUrl, redirectChainOf, redirectGuardClear, redirectGuardVerdict } from "../scripts/redirectGuard";
 import lazy { TabNodeController } from "./WebNode";
 interface getZoomLevelResult {
@@ -1613,6 +1614,16 @@ export class meowTabInfo {
       meow(`Jump to [${url}]?`, 'meowTabInfo][requestload');
       this.showJumpHint(url);
     } else if (isFullPageUrl(url)) {
+      // Dynamic VPN speed test: a fresh http(s) host that is not yet decided
+      // gets a direct-vs-node timing race in the background, so a domain that
+      // is faster locally stops riding the tunnel without needing a whitelist
+      // entry.
+      if (scheme === 'http' || scheme === 'https') {
+        const host = domainOf(url);
+        if (host) {
+          getMyVpn().probeDomainSpeed(host);
+        }
+      }
       // Abnormal-redirect guard: detect loops (the same page requested again
       // within a short window) and endless chains (too many navigations in a
       // row). A blocked URL is remembered and replayed when the user lets the

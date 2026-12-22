@@ -108,6 +108,16 @@ export class meowVpnHost {
   private latencyCache: Map<string, number> = new Map();
   /** True once restoreFromSettings() ran; guards duplicate restore. */
   private restored: boolean = false;
+  /**
+   * Per-domain speed verdicts from the dynamic probe: domain -> 'direct' when
+   * the local connection won, 'proxy' when the node won, '' while still
+   * testing. Domains marked 'direct' are injected as bypass rules on top of
+   * the curated list, so a domain that is faster locally never rides the
+   * tunnel even though it is not in the static whitelist.
+   */
+  private speedVerdicts: Map<string, string> = new Map();
+  /** Domains currently being probed, so we never double-probe. */
+  private probingDomains: Set<string> = new Set();
 
   // =====================================================================
   // Lifecycle
@@ -395,7 +405,15 @@ export class meowVpnHost {
     config.bypassHostnamesWithoutPeriod();
     let injected = 0;
     if (this.routing === meowVpnRouting.SPLIT) {
-      for (const domain of this.directDomains()) {
+      const domains = this.directDomains();
+      // Dynamic verdicts: domains the live probe found faster locally than
+      // through the node join the bypass list too.
+      for (const domain of this.speedVerdicts.keys()) {
+        if (this.speedVerdicts.get(domain) === 'direct' && !domains.includes(domain)) {
+          domains.push(domain);
+        }
+      }
+      for (const domain of domains) {
         const bypass = bypassRuleOf(domain);
         if (!bypass) {
           continue;
@@ -454,6 +472,77 @@ export class meowVpnHost {
       }
     }
     return merged;
+  }
+
+  /**
+   * Dynamic per-domain speed test. Called when a page navigation hits a host
+   * that is neither in the curated whitelist nor already decided. We time a
+   * direct TCP connect to the host and (when the VPN is live) a connect to
+   * the active node, then keep the faster side as a verdict. A 'direct'
+   * verdict makes the next applyProxy inject the host as a bypass rule, so
+   * the domain stops riding the tunnel even though it was never whitelisted.
+   *
+   * @param host The bare host of the navigation, '' to skip.
+   */
+  probeDomainSpeed(host: string) {
+    if (!host || !host.includes('.')) {
+      return;
+    }
+    if (this.probingDomains.has(host)) {
+      return;
+    }
+    const known = this.speedVerdicts.get(host);
+    if (known === 'direct' || known === 'proxy') {
+      return; // Already decided; trust it.
+    }
+    this.probingDomains.add(host);
+    const node = this.enabled ? this.findNodeByKey(this.activeNodeKey) : undefined;
+    const directMs = this.timeConnect(host, 443);
+    const proxyMs = node ? this.timeConnect(node.ip || node.server, node.port) : Promise.resolve(-1);
+    Promise.all([directMs, proxyMs]).then((res: number[]) => {
+      const direct = res[0];
+      const proxy = res[1];
+      let verdict = 'direct';
+      if (proxy >= 0 && (direct < 0 || proxy < direct)) {
+        verdict = 'proxy';
+      }
+      this.speedVerdicts.set(host, verdict);
+      this.probingDomains.delete(host);
+      meow(`probeDomainSpeed(${host}): direct=${direct}ms proxy=${proxy}ms -> ${verdict}`,
+        'meowVpnHost', meowLevel.WARN);
+      // A domain that wins locally should stop using the tunnel right away.
+      if (verdict === 'direct' && this.enabled && this.routing === meowVpnRouting.SPLIT) {
+        const live = this.findNodeByKey(this.activeNodeKey);
+        if (live) {
+          this.applyProxy(live);
+        }
+      }
+    }).catch((e: Error) => {
+      this.probingDomains.delete(host);
+      meow(`probeDomainSpeed(${host}) failed: ${e}`, 'meowVpnHost', meowLevel.WARN);
+    });
+  }
+
+  /**
+   * Times one TCP connect in milliseconds. -1 on failure / timeout.
+   *
+   * @param host Host to connect to.
+   * @param port Port to connect to.
+   * @returns The connect time, or -1.
+   */
+  private timeConnect(host: string, port: number): Promise<number> {
+    const sock = socket.constructTCPSocketInstance();
+    const start = Date.now();
+    return sock.connect({ address: { address: host, port: port }, timeout: PROBE_TIMEOUT })
+      .then(() => sock.close().then((): number => Date.now() - start))
+      .catch((): number => {
+        try {
+          sock.close();
+        } catch (e) {
+          // Already closed.
+        }
+        return -1;
+      });
   }
 
   /**
