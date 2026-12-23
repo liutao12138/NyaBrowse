@@ -101,7 +101,7 @@ struct Index {
               NodeContainer(this.myUi.myTabs.currentNode);
             }
             // Progress bar
-            MooProgress({ show: (this.myUi.myTabs.currentTab?.progress || -1) > 0, percentage: (this.myUi.myTabs.currentTab?.progress || -1) });
+            MooProgress({ show: (this.myUi.myTabs.currentTab?.progress || -1) > 0, percentage: (this.myUi.myTabs.currentTab?.progress || -1), barHeight: 3, rounded: true });
             // Control buttons overlay for windowed fullscreens.
             if (this.myUi.fullscreenStatus == meowUiFullscreenStatus.FULLSCREEN_WINDOWED && this.myApp.freeWindow) {
               MeowOverlays(this.myUi);
