@@ -379,6 +379,29 @@ export class meowTabInfo {
   }
 
   /**
+   * Grab a preview frame at `seconds` from the player's media bridge and hand
+   * the resulting dataURL to `onFrame`. Used by the progress-bar long-press
+   * preview. The JS side calls back via a registered global function.
+   */
+  grabPlayerFrame(seconds: number, onFrame: (dataUrl: string) => void) {
+    const ctrl = this.playerMediaController;
+    if (!ctrl) return;
+    // Kick the grab; the JS side stores the resulting dataURL in
+    // window.__meowFrameResult. ArkWeb's runJavaScript promise does not
+    // reliably carry the resolved value back, so read the global instead.
+    ctrl.runJavaScript(
+      `(window.__meowMediaFrame ? window.__meowMediaFrame(${seconds}) : Promise.resolve(null));`
+    ).catch(() => {});
+    setTimeout(() => {
+      ctrl.runJavaScript('window.__meowFrameB64 || ""').then((b64: string) => {
+        if (b64 && b64.length > 100) onFrame(b64);
+      }).catch((e: Error) => {
+        meow(`grabPlayerFrame failed: ${e?.message || e}`, 'meowTabInfo][player', meowLevel.WARN);
+      });
+    }, 1500);
+  }
+
+  /**
    * Set the player brightness (0..1) and apply it to the window. Called from
    * MeowVideoPlayer's left-half pan gesture.
    */

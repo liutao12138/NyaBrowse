@@ -11,6 +11,9 @@
  */
 
 import lazy { webview } from '@kit.ArkWeb';
+import { image } from '@kit.ImageKit';
+import lazy { arrayBuffer_2_pixelMap } from '../../../../catstypicalframework/utils/storage';
+import lazy { meow, meowLevel } from '../../../../catstypicalframework/utils/catsLogger';
 import { defaultInnerRadius } from '../../../../catstypicalframework/utils/ui';
 import { meowTabInfo } from '../../../../hosts/app/tabs/classes/meowTabInfo';
 import { videoMediaBridgeScript } from '../../../../hosts/app/tabs/scripts/videoSniffer';
@@ -54,6 +57,27 @@ const playerSeekInertiaFactor = 0.02;
  * lands where it was dragged to.
  */
 const playerSeekInertiaThreshold = 400;
+
+/**
+ * Pure-ArkTS base64 decode (cross-check for util.Base64Helper, which on the
+ * emulator returns corrupted bytes for some inputs). Returns the decoded bytes.
+ */
+function meowBase64Decode(b64: string): ArrayBuffer {
+  const table = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const clean = b64.replace(/[^A-Za-z0-9+/]/g, '');
+  const out = new Uint8Array(Math.floor(clean.length * 3 / 4));
+  let o = 0;
+  for (let i = 0; i < clean.length; i += 4) {
+    const c0 = table.indexOf(clean[i]);
+    const c1 = table.indexOf(clean[i + 1]);
+    const c2 = table.indexOf(clean[i + 2]);
+    const c3 = table.indexOf(clean[i + 3]);
+    out[o++] = (c0 << 2) | (c1 >> 4);
+    if (c2 >= 0) out[o++] = ((c1 & 15) << 4) | (c2 >> 2);
+    if (c3 >= 0) out[o++] = ((c2 & 3) << 6) | c3;
+  }
+  return out.buffer.slice(0, o);
+}
 
 /**
  * Format seconds as m:ss (falls back to 0:00 for NaN / Infinity).
@@ -120,6 +144,13 @@ struct MeowVideoPlayer {
   // the last onActionUpdate. Used to add an inertia jump on release.
   private seekReleaseVelocity: number = 0;
 
+  // Long-press preview frame (PixelMap) shown above the progress bar, and the
+  // playback time it corresponds to. Undefined = no preview.
+  @Local previewPixel: image.PixelMap | undefined = undefined;
+  @Local previewTime: number = 0;
+  // Timer that fires when the finger has held on the slider for 600ms.
+  private previewTimer: number = -1;
+
   /**
    * End the active gesture. For a horizontal seek, commit the target; for
    * volume / brightness just keep the HUD visible briefly after release.
@@ -141,6 +172,22 @@ struct MeowVideoPlayer {
         this.pk.playerGesture = '';
       }
     }, 1500);
+  }
+
+  /**
+   * Decode a base64 PNG body (from the media bridge) into a PixelMap and show
+   * it as the long-press preview frame. ArkUI Image() renders a PixelMap but
+   * not a runtime dataURL string, so the bridge hands over raw bytes.
+   */
+  private setPreviewPixel(b64: string): void {
+    if (!b64 || b64.length < 100) return;
+    // util.Base64Helper corrupts bytes on some builds, so decode in pure ArkTS.
+    const buf = meowBase64Decode(b64);
+    arrayBuffer_2_pixelMap(buf).then((pm: image.PixelMap | undefined) => {
+      if (pm) this.previewPixel = pm;
+    }).catch((e: Error) => {
+      meow(`preview pixel failed: ${e?.message || e}`, 'meowPlayer', meowLevel.WARN);
+    });
   }
 
   build() {
@@ -263,6 +310,7 @@ struct MeowVideoPlayer {
 
         // Custom transport controls: the native bar's slider does not follow
         // a drag, so seek / play / pause are driven from here instead.
+        Stack({ alignContent: Alignment.Top }) {
         Row({ space: standardSpacing * 0.5 }) {
           MooSymbolButton({
             icon: this.pk.playerPaused
@@ -310,9 +358,20 @@ struct MeowVideoPlayer {
               if (mode === SliderChangeMode.Begin) {
                 this.pk.playerSeeking = true;
                 this.pk.playerTime = value;
+                // Long-press detection: if the finger stays put for 600ms,
+                // treat it as a long-press and show a preview frame.
+                this.previewTime = value;
+                clearTimeout(this.previewTimer);
+                this.previewTimer = setTimeout(() => {
+                  this.pk.grabPlayerFrame(this.previewTime, (b64: string) => {
+                    this.setPreviewPixel(b64);
+                  });
+                }, 600);
               } else if (mode === SliderChangeMode.End || mode === SliderChangeMode.Click) {
                 this.pk.playerSeeking = false;
                 this.pk.seekPlayerVideo(value);
+                clearTimeout(this.previewTimer);
+                this.previewPixel = undefined;
               } else {
                 // Moving: preview the target position only.
                 this.pk.playerTime = value;
@@ -322,6 +381,27 @@ struct MeowVideoPlayer {
         .width('100%')
         .height(defaultMooSymbolSize + standardSpacing)
         .padding({ left: standardSpacing * 0.5, right: standardSpacing * 0.5 });
+
+        // Long-press preview frame, floated above the progress bar.
+        if (this.previewPixel) {
+          Column({ space: standardSpacing * 0.25 }) {
+            Image(this.previewPixel)
+              .width(160)
+              .height(90)
+              .objectFit(ImageFit.Cover)
+              .borderRadius(defaultInnerRadius * 0.5);
+            Text(playerTimeLabel(this.previewTime))
+              .attributeModifier(new MooTextModifier())
+              .fontSize(12);
+          }
+          .padding(standardSpacing * 0.5)
+          .backgroundColor(Color.Black)
+          .opacity(0.85)
+          .borderRadius(defaultInnerRadius)
+          .margin({ bottom: defaultMooSymbolSize + standardSpacing });
+        }
+        }
+        .width('100%');
 
         // Info & control bar
         Row({ space: standardSpacing }) {

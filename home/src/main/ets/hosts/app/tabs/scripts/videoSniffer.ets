@@ -380,6 +380,87 @@ export function videoMediaBridgeScript(): string {
     } catch (e) { return false; }
   };
 
+  // Frame grabber for the progress-bar long-press preview. Uses a hidden,
+  // muted preview <video> (same src) so grabbing a frame does not disturb the
+  // playing video. Returns a dataURL via the callback, or null on failure.
+  var previewVideo = null;
+  function ensurePreview() {
+    if (previewVideo) return previewVideo;
+    var src = getVideo() ? getVideo().currentSrc : '';
+    if (!src) return null;
+    previewVideo = document.createElement('video');
+    previewVideo.src = src;
+    previewVideo.muted = true;
+    previewVideo.preload = 'auto';
+    previewVideo.crossOrigin = 'anonymous';
+    previewVideo.style.position = 'fixed';
+    previewVideo.style.right = '0';
+    previewVideo.style.bottom = '0';
+    previewVideo.style.width = '32px';
+    previewVideo.style.height = '18px';
+    previewVideo.style.zIndex = '-1';
+    previewVideo.style.pointerEvents = 'none';
+    document.body.appendChild(previewVideo);
+    return previewVideo;
+  }
+
+  // Returns a Promise resolving to a dataURL (or null). ArkWeb serialises the
+  // resolved value back to the ArkTS .then() callback.
+  window.__meowMediaFrame = function(t) {
+    return new Promise(function(resolve) {
+      try {
+        var pv = ensurePreview();
+        if (!pv) { resolve(null); return; }
+        var grab = function() {
+          try {
+            var canvas = document.createElement('canvas');
+            canvas.width = pv.videoWidth || 320;
+            canvas.height = pv.videoHeight || 180;
+            var ctx = canvas.getContext('2d');
+            ctx.drawImage(pv, 0, 0, canvas.width, canvas.height);
+            var url = canvas.toDataURL('image/jpeg', 0.7);
+            // Small variant: ArkUI Image() renders short dataURLs but not the
+            // full 320px JPEG. Downscale to 160x90 to stay under the limit.
+            var small = '';
+            try {
+              var sc = document.createElement('canvas');
+              sc.width = 160; sc.height = 90;
+              sc.getContext('2d').drawImage(pv, 0, 0, 160, 90);
+              small = sc.toDataURL('image/png');
+              // Pure base64 body: ArkUI Image() renders a PixelMap built from
+              // these bytes, but not a runtime dataURL string.
+              window.__meowFrameB64 = small.split(',')[1] || '';
+            } catch (e) { small = ''; }
+            window.__meowFrameResult = url;
+            window.__meowFrameSmall = small;
+            window.__meowFrameDiag = 'rs=' + pv.readyState + ' vw=' + pv.videoWidth +
+              ' ct=' + pv.currentTime.toFixed(2) + ' len=' + url.length +
+              ' slen=' + small.length + ' pre=' + url.slice(0, 40);
+            resolve(url);
+          } catch (e) { window.__meowFrameDiag = 'ERR:' + e.message; resolve(null); }
+        };
+        var seekTo = function() {
+          if (Math.abs(pv.currentTime - t) < 0.05 && pv.readyState >= 2) {
+            grab();
+          } else {
+            pv.onseeked = function() {
+              // Give the decoder one frame to paint before drawing.
+              setTimeout(grab, 60);
+            };
+            pv.currentTime = t;
+          }
+        };
+        // The preview video loads asynchronously; wait for it to be ready
+        // before seeking, otherwise onseeked may never fire.
+        if (pv.readyState >= 2) {
+          seekTo();
+        } else {
+          pv.onloadeddata = seekTo;
+        }
+      } catch (e) { resolve(null); }
+    });
+  };
+
   // A plain timer covers every case: duration arriving late (HLS / progressive
   // download), seeks made from the NATIVE control bar, and play/pause made
   // from it. Event listeners would miss the native bar entirely.
