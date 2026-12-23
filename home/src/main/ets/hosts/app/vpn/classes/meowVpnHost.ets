@@ -35,13 +35,13 @@ import {
   meowVpnRouting,
   meowVpnSourceInfo,
   meowVpnSources,
-  nodeRule,
   parseSubscription,
   routingFromSegmentIndex,
   routingOf,
   sourceBody,
 } from "../scripts/subscriptions";
 import { bareDomainOf, bypassRuleOf, parseDomainList } from "../scripts/domains";
+import { meowVpnTunnel, MEOW_SOCKS_PORT } from "../scripts/meowVpnTunnel";
 import { readArrayBuffer, saveHybrid } from "../../../../catstypicalframework/utils/storage";
 
 // Settings indices, see defaultSettingsEntries.ets #92-#94, #103-#104
@@ -137,6 +137,8 @@ export class meowVpnHost {
   private autoRouteTimer: number = -1;
   /** True while an auto-route pass is running, so ticks never overlap. */
   private autoRouteRunning: boolean = false;
+  /** The local SOCKS5 bridge ArkWeb is pointed at (see meowVpnTunnel). */
+  private tunnel: meowVpnTunnel = new meowVpnTunnel();
 
   // =====================================================================
   // Lifecycle
@@ -491,6 +493,7 @@ export class meowVpnHost {
     this.enabled = false;
     this.writeSetting(VPN_ENABLED_INDEX, false);
     this.stopAutoRoute();
+    this.tunnel.stop();
     this.activeNodeKey = '';
     this.markActive();
     webview.ProxyController.removeProxyOverride(() => {
@@ -530,7 +533,12 @@ export class meowVpnHost {
     if (!node.ip) {
       node.ip = await this.resolveHost(node.server);
     }
-    const rule = nodeRule(node.name, node.server, node.port, node.ip);
+    // Point ArkWeb at the LOCAL bridge, not the node's native port: the node
+    // speaks its own protocol (anytls / ss / ...), while the bridge answers
+    // SOCKS5 on 127.0.0.1 and forwards to the node. The rule is therefore
+    // always the fixed local address.
+    const rule = `socks://127.0.0.1:${MEOW_SOCKS_PORT}`;
+    await this.tunnel.start(node);
     const config = new webview.ProxyConfig();
     if (this.routing === meowVpnRouting.NONE) {
       // The VPN is on but idle: keep the node picked, proxy nothing.
