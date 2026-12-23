@@ -36,7 +36,9 @@ struct MeowSuggestions {
   contents() {
     SuggestionsFrame({
       needScroll: this.myUi.myLayout.wideMode, myUi: this.myUi,
-      title: resource2String($r('app.string.Settings_category_history'), this.getUIContext().getHostContext()!), list: this.myUi.suggestionsHistories,
+      title: this.myUi.addressBarContentCurrentField.trim().length > 0
+        ? resource2String($r('app.string.Settings_category_history'), this.getUIContext().getHostContext()!)
+        : '最近访问', list: this.myUi.suggestionsHistories,
       clickAction: (url) => {
         this.visit(url);
       }

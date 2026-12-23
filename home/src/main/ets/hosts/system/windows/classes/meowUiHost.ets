@@ -672,18 +672,33 @@ export class meowUiHost {
     const queryTokens = tokenize(this.addressBarContentCurrentField);
 
     // History
-    if (queryTokens.size > 0 && maxResultsHistorian > 0) {
+    if (maxResultsHistorian > 0) {
       const myHistorian = AppStorageV2.connect(meowHistorian)!;
-      myHistorian.lookUpHistoryEntries(queryTokens, maxResultsHistorian, false, 0.8, true)
-        .then((resultsHistories) => {
-          if (myGeneration !== this.suggestionsRefreshId) {
-            return; // Not the latest request, drop.
-          }
-          const ordered = orderByPrefix(resultsHistories, this.addressBarContentCurrentField);
-          animateToImmediately(defaultAnimation(), () => {
-            this.suggestionsHistories = ordered;
+      if (queryTokens.size > 0) {
+        // Typed query: token-matched entries, prefix-ranked.
+        myHistorian.lookUpHistoryEntries(queryTokens, maxResultsHistorian, false, 0.8, true)
+          .then((resultsHistories) => {
+            if (myGeneration !== this.suggestionsRefreshId) {
+              return; // Not the latest request, drop.
+            }
+            const ordered = orderByPrefix(resultsHistories, this.addressBarContentCurrentField);
+            animateToImmediately(defaultAnimation(), () => {
+              this.suggestionsHistories = ordered;
+            });
           });
-        });
+      } else {
+        // Empty query: suggest the most recently visited pages instead.
+        // lookUpHistoryEntries('') returns entries newest-first (chunk order).
+        myHistorian.lookUpHistoryEntries('', maxResultsHistorian, false, 0.8, true)
+          .then((resultsHistories) => {
+            if (myGeneration !== this.suggestionsRefreshId) {
+              return; // Not the latest request, drop.
+            }
+            animateToImmediately(defaultAnimation(), () => {
+              this.suggestionsHistories = resultsHistories;
+            });
+          });
+      }
     } else {
       animateToImmediately(defaultAnimation(), () => {
         this.suggestionsHistories = [];

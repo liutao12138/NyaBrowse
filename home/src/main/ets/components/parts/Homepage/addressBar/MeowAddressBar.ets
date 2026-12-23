@@ -1,6 +1,10 @@
 import lazy { url } from '@kit.ArkTS';
+import lazy { common } from '@kit.AbilityKit';
+import lazy { BusinessError, pasteboard } from '@kit.BasicServicesKit';
 import lazy { meow, meowLevel } from '../../../../catstypicalframework/utils/catsLogger';
-import lazy { measureTextWidth } from '../../../../catstypicalframework/utils/ui';
+import lazy { copyText } from '../../../../catstypicalframework/utils/clipboard';
+import lazy { requestUserPermission } from '../../../../catstypicalframework/utils/permission';
+import lazy { measureTextWidth, toast } from '../../../../catstypicalframework/utils/ui';
 import { meowUiHost } from '../../../../hosts/system/windows/classes/meowUiHost';
 import { AddressBarStatuses } from '../../../../hosts/system/windows/scripts/addressBarStatuses';
 import { MooTextModifier } from '../../../common/MooTextModifier';
@@ -53,6 +57,29 @@ struct MeowAddressBar {
             this.AddressInputKeyword();
           } else {
             this.AddressInputNormal();
+          }
+          // Inline actions on the right edge of the pill: copy / paste / clear.
+          // Shown while focused (keyboard up) so the unfocused bar stays clean.
+          // Copy / clear only appear when there is content to act on.
+          if (this.myUi.addressBarFocused && this.myUi.addressBarStatus != AddressBarStatuses.SHIFTED) {
+            Row({ space: 2 }) {
+              if (this.hasContent) {
+                this.InlineAction($r('sys.symbol.doc_plaintext'), '复制', () => {
+                  copyText(this.myUi.addressBarContentMajor);
+                  toast('已复制', this.getUIContext());
+                });
+              }
+              this.InlineAction($r('sys.symbol.doc_plaintext_and_pencil'), '粘贴', () => {
+                this.pasteClipboard();
+              });
+              if (this.hasContent) {
+                this.InlineAction($r('sys.symbol.clean'), '清空', () => {
+                  this.myUi.setAddressBarContent('', true, true);
+                  this.myUi.setCurrentFieldContent('');
+                });
+              }
+            }
+            .padding({ right: 6 })
           }
         }
         .layoutWeight(1)
@@ -174,7 +201,64 @@ struct MeowAddressBar {
     this.myUi.requestAddressBarBlur(this.getUIContext());
   }
 
+  /**
+   * One inline action button inside the address pill (copy / paste / clear).
+   * Small neutral glyph, brand tint on press feedback via hover effect.
+   */
+  @Builder
+  InlineAction(icon: Resource, hint: string, action: () => void) {
+    SymbolGlyph(icon)
+      .fontSize(15)
+      .width(26)
+      .height(26)
+      .align(Alignment.Center)
+      .padding(4)
+      .borderRadius(13)
+      .fontColor([$r('sys.color.font_secondary')])
+      .hoverEffect(HoverEffect.Highlight)
+      .onClick(() => {
+        action();
+      })
+      .accessibilityText(hint);
+  }
+
+  /**
+   * Pastes the plain-text content of the system clipboard into the bar.
+   * Replaces the whole content (address bar semantics), then triggers the
+   * onChange pipeline by setting the field content so suggestions refresh.
+   */
+  async pasteClipboard() {
+    try {
+      // Reading the pasteboard needs READ_PASTEBOARD (user-grantable since API 12).
+      // Request it on first use; the dialog only shows once.
+      const ctx = this.getUIContext().getHostContext();
+      if (ctx) {
+        await requestUserPermission(ctx as common.UIAbilityContext, ['ohos.permission.READ_PASTEBOARD']);
+      }
+      const data = await pasteboard.getSystemPasteboard().getData();
+      let text = '';
+      if (data.hasMimeType(pasteboard.MIMETYPE_TEXT_PLAIN)) {
+        text = data.getPrimaryText();
+      }
+      if (text.length == 0) {
+        toast('剪贴板为空', this.getUIContext());
+        return;
+      }
+      this.myUi.setAddressBarContent(text, true, true);
+      this.myUi.setCurrentFieldContent(text);
+    } catch (e) {
+      const err = e as BusinessError;
+      meow(`Paste failed: ${err.code} ${err.message}`, 'MeowAddressBar][pasteClipboard', meowLevel.ERROR);
+      toast('粘贴失败', this.getUIContext());
+    }
+  }
+
   // Getters
+
+  @Computed
+  get hasContent() {
+    return this.myUi.addressBarContentMajor.trim().length > 0;
+  }
 
   @Computed
   get hasFreeSpace() {
