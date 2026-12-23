@@ -57,7 +57,9 @@ export function defaultButtonsAddressBarOnFocus() {
 }
 
 export function defaultButtonsAddressBar() {
-  return [UnifiedButtonsType.ADDRESS_KEYWORD_EXPAND, UnifiedButtonsType.ADDRESS_KEYWORD_SWITCH, UnifiedButtonsType.RE_SEARCH].join('\n');
+  // ADDRESS_KEYWORD_SWITCH (link-style search-keyword toggle) dropped per user
+  // request; still reachable from the button manager.
+  return [UnifiedButtonsType.ADDRESS_KEYWORD_EXPAND, UnifiedButtonsType.RE_SEARCH].join('\n');
 }
 
 export function defaultButtonsTitle() {

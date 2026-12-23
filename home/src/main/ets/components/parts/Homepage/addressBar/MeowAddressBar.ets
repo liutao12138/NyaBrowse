@@ -4,7 +4,7 @@ import lazy { measureTextWidth } from '../../../../catstypicalframework/utils/ui
 import { meowUiHost } from '../../../../hosts/system/windows/classes/meowUiHost';
 import { AddressBarStatuses } from '../../../../hosts/system/windows/scripts/addressBarStatuses';
 import { MooTextModifier } from '../../../common/MooTextModifier';
-import { fontSizeSmall, meowThemeColorType, standardSpacing, textInputSlimHeight } from '../../../constants';
+import { fontSizeSmall, meowThemeColorType, standardSpacing, textInputSlimHeight, UnifiedButtonsType } from '../../../constants';
 import { getColor, isPreferRightHand, meowButtonsAddressBarAlways, meowButtonsAddressBarOnFocus, showWindowTitle, useEffects, windowTitleOnAddressBar } from '../../../settings';
 import { MeowButtonsSlot } from '../../MeowButtons/MeowButtonsSlot';
 
@@ -63,9 +63,12 @@ struct MeowAddressBar {
         if (this.showOnFocusButtons) {
           MeowButtonsSlot(this.myUi, 77);
         }
-        // Always on
+        // Always on. Override drops the link-style ADDRESS_KEYWORD_SWITCH button
+        // (search-keyword toggle) per user request; it stayed reachable from the
+        // button manager. Hardcoded so old installs' persisted slot 78 never
+        // brings it back.
         if (this.showAlwaysOnButtons) {
-          MeowButtonsSlot(this.myUi, 78);
+          MeowButtonsSlot(this.myUi, 78, [UnifiedButtonsType.ADDRESS_KEYWORD_EXPAND, UnifiedButtonsType.RE_SEARCH]);
         }
 
         if (!(this.showOnFocusButtons || this.showAlwaysOnButtons) && this.myUi.myLayout.wideMode) {
