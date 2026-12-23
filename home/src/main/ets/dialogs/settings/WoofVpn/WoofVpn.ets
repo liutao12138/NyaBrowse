@@ -1,4 +1,4 @@
-import { SegmentButtonV2Items } from "@kit.ArkUI";
+import { SegmentButtonV2Items, UIContext } from "@kit.ArkUI";
 import { defaultRoundedRadius } from "../../../catstypicalframework/utils/ui";
 import { MooCapsuleButton } from "../../../components/common/MooCapsuleButton";
 import { MooStringArrayList } from "../../../components/common/MooStringArrayList";
@@ -231,6 +231,18 @@ struct VpnPanel {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1);
+      if (source.refreshable) {
+        SymbolGlyph($r('sys.symbol.arrow_down_to_line'))
+          .fontSize(18)
+          .fontColor([$r('app.color.nya_brand')])
+          .opacity(this.myVpn.busy ? 0.4 : 1)
+          .onClick(() => {
+            const hostCtx: Context | undefined = UIContext.getLastFocusedUIContext()?.getHostContext();
+            if (hostCtx) {
+              this.myVpn.refreshSource(source.id, hostCtx.filesDir);
+            }
+          });
+      }
     }
     .width('100%')
     .padding(standardSpacing * 0.75)

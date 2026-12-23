@@ -13,6 +13,9 @@
  * raw.githubusercontent.com, and avoids having to embed a YAML parser.
  */
 
+import { util } from '@kit.ArkTS';
+import { downloadFileHttp } from '../../../../catstypicalframework/utils/storage';
+
 /** One subscription source. */
 export interface meowVpnSourceInfo {
   id: string;
@@ -24,6 +27,8 @@ export interface meowVpnSourceInfo {
   url: string;
   /** Whether this is the recommended default. */
   recommended: boolean;
+  /** Whether this source can be refreshed from its URL at runtime. */
+  refreshable: boolean;
 }
 
 export const meowVpnSources: meowVpnSourceInfo[] = [
@@ -31,21 +36,25 @@ export const meowVpnSources: meowVpnSourceInfo[] = [
     id: 'ermaozi', label: 'Ermaozi', desc: 'Low latency · anytls / hysteria2',
     url: 'https://raw.githubusercontent.com/ermaozi01/free_clash_vpn/main/subscribe/clash.yml',
     recommended: true,
+    refreshable: true,
   },
   {
     id: 'pawdroid', label: 'Pawdroid', desc: '20 nodes · high survival, slower',
     url: 'https://raw.githubusercontent.com/Pawdroid/Free-servers/main/sub',
     recommended: false,
+    refreshable: true,
   },
   {
     id: 'crawler', label: 'Node Crawler', desc: '519 nodes · 5-layer verified',
     url: 'https://gcore.jsdelivr.net/gh/Berlinye555/vpn-node-crawler@main/output/clash.yaml',
     recommended: false,
+    refreshable: true,
   },
   {
     id: 'daily', label: 'Daily Free', desc: '2000+ nodes · mostly dead',
     url: 'https://raw.githubusercontent.com/cbusifabcap/daily_free_vpn/main/README.md',
     recommended: false,
+    refreshable: false,
   },
 ];
 
@@ -676,6 +685,265 @@ export function parseSubscription(sourceId: string, body: string): meowVpnNodeLi
     });
   }
   return nodes;
+}
+
+/**
+ * Decodes a Base64 subscription body into node records. The body is a
+ * whitespace-separated list of share URIs (ss:// vmess:// vless:// trojan://
+ * ...), exactly what the classic "Base64 列表" subscription returns.
+ */
+export async function parseBase64Subscription(sourceId: string, body: string): Promise<meowVpnNodeLite[]> {
+  const nodes: meowVpnNodeLite[] = [];
+  let decoded = '';
+  try {
+    const bin = await new util.Base64Helper().decode(body.replace(/\s+/g, ''));
+    decoded = util.TextDecoder.create().decodeToString(bin);
+  } catch (e) {
+    return nodes;
+  }
+  for (const rawLine of decoded.split('\n')) {
+    const line = rawLine.trim();
+    if (!line) {
+      continue;
+    }
+    const rec = await parseShareUri(sourceId, line);
+    if (rec) {
+      nodes.push(rec);
+    }
+  }
+  return nodes;
+}
+
+/**
+ * Parses one share URI (ss:// vmess:// vless:// trojan:// ...) into a record.
+ * Returns null when the URI is not recognisable.
+ */
+async function parseShareUri(sourceId: string, uri: string): Promise<meowVpnNodeLite | null> {
+  const hashAt = uri.indexOf('#');
+  const name = hashAt >= 0 ? decodeURIComponent(uri.substring(hashAt + 1)) : '';
+  const body = hashAt >= 0 ? uri.substring(0, hashAt) : uri;
+  if (uri.startsWith('vmess://')) {
+    return await parseVmessUri(sourceId, body, name);
+  }
+  if (uri.startsWith('vless://') || uri.startsWith('trojan://')) {
+    return parseAuthHostUri(sourceId, uri.startsWith('vless://') ? 'vless' : 'trojan', body, name);
+  }
+  if (uri.startsWith('ss://')) {
+    return await parseSsUri(sourceId, body, name);
+  }
+  return null;
+}
+
+/** vmess://<base64 JSON> */
+async function parseVmessUri(sourceId: string, body: string, name: string): Promise<meowVpnNodeLite | null> {
+  let json = '';
+  try {
+    const bin = await new util.Base64Helper().decode(body.replace(/\s+/g, ''));
+    json = util.TextDecoder.create().decodeToString(bin);
+  } catch (e) {
+    return null;
+  }
+  let obj: Record<string, string>;
+  try {
+    obj = JSON.parse(json) as Record<string, string>;
+  } catch (e) {
+    return null;
+  }
+  const port = Number.parseInt(obj['port'] ?? '', 10);
+  if (!Number.isFinite(port) || !obj['add']) {
+    return null;
+  }
+  return {
+    name: name || obj['ps'] || 'vmess',
+    type: 'vmess',
+    server: obj['add'],
+    port: port,
+    credential: obj['id'] ?? '',
+    sni: obj['sni'] ?? obj['host'] ?? '',
+    tls: obj['tls'] === 'tls' || obj['tls'] === 'true',
+    sourceId: sourceId,
+  };
+}
+
+/** vless://uuid@host:port?params  /  trojan://password@host:port?params */
+function parseAuthHostUri(sourceId: string, type: string, body: string, name: string): meowVpnNodeLite | null {
+  const at = body.indexOf('@');
+  if (at < 0) {
+    return null;
+  }
+  const cred = body.substring(0, at);
+  let rest = body.substring(at + 1);
+  const q = rest.indexOf('?');
+  const qs = q >= 0 ? rest.substring(q + 1) : '';
+  if (q >= 0) {
+    rest = rest.substring(0, q);
+  }
+  const colon = rest.lastIndexOf(':');
+  if (colon < 0) {
+    return null;
+  }
+  const server = rest.substring(0, colon);
+  const port = Number.parseInt(rest.substring(colon + 1), 10);
+  if (!Number.isFinite(port) || !server) {
+    return null;
+  }
+  let sni = '';
+  const sniMatch = qs.match(/(?:^|&)sni=([^&]+)/);
+  if (sniMatch) {
+    sni = decodeURIComponent(sniMatch[1]);
+  }
+  return {
+    name: name || type,
+    type: type,
+    server: server,
+    port: port,
+    credential: cred,
+    sni: sni,
+    tls: true,
+    sourceId: sourceId,
+  };
+}
+
+/** ss://<base64 method:password>@host:port  (SIP002) */
+async function parseSsUri(sourceId: string, body: string, name: string): Promise<meowVpnNodeLite | null> {
+  const at = body.indexOf('@');
+  if (at < 0) {
+    return null;
+  }
+  let credPart = body.substring(0, at);
+  let hostPort = body.substring(at + 1);
+  const q = hostPort.indexOf('?');
+  if (q >= 0) {
+    hostPort = hostPort.substring(0, q);
+  }
+  // SIP002: credPart is base64 of "method:password". Older formats may be plain.
+  let credential = credPart;
+  try {
+    const bin = await new util.Base64Helper().decode(credPart);
+    const decoded = util.TextDecoder.create().decodeToString(bin);
+    if (decoded.includes(':')) {
+      credential = decoded;
+    }
+  } catch (e) {
+    // keep raw
+  }
+  const colon = hostPort.lastIndexOf(':');
+  if (colon < 0) {
+    return null;
+  }
+  const server = hostPort.substring(0, colon);
+  const port = Number.parseInt(hostPort.substring(colon + 1), 10);
+  if (!Number.isFinite(port) || !server) {
+    return null;
+  }
+  return {
+    name: name || 'ss',
+    type: 'ss',
+    server: server,
+    port: port,
+    credential: credential,
+    sni: '',
+    tls: false,
+    sourceId: sourceId,
+  };
+}
+
+/**
+ * Parses a Clash YAML body (the `proxies:` list) into node records. Handles
+ * vless / vmess / trojan / ss / hysteria2 / anytls; skips group entries
+ * (type select/url-test/...) and anything missing a port.
+ */
+export function parseYamlSubscription(sourceId: string, body: string): meowVpnNodeLite[] {
+  const nodes: meowVpnNodeLite[] = [];
+  const lines = body.split('\n');
+  let inProxies = false;
+  let cur: Record<string, string> = {};
+  const flush = (): void => {
+    const rec = yamlRecordToLite(sourceId, cur);
+    if (rec) {
+      nodes.push(rec);
+    }
+    cur = {};
+  };
+  for (const rawLine of lines) {
+    const line = rawLine.replace(/\r$/, '');
+    if (!inProxies) {
+      if (/^proxies\s*:/.test(line)) {
+        inProxies = true;
+      }
+      continue;
+    }
+    const entryStart = /^\s*-\s/.test(line);
+    if (!entryStart && /^\S/.test(line)) {
+      // left the proxies block (next top-level key)
+      flush();
+      break;
+    }
+    if (entryStart) {
+      flush();
+      const kv = line.replace(/^\s*-\s+/, '');
+      const eq = kv.indexOf(':');
+      if (eq > 0) {
+        cur[kv.substring(0, eq).trim()] = kv.substring(eq + 1).trim();
+      }
+      continue;
+    }
+    const kv = line.trim();
+    const eq = kv.indexOf(':');
+    if (eq > 0) {
+      cur[kv.substring(0, eq).trim()] = kv.substring(eq + 1).trim();
+    }
+  }
+  flush();
+  return nodes;
+}
+
+/** Turns one collected YAML proxy block into a node record, or null. */
+function yamlRecordToLite(sourceId: string, cur: Record<string, string>): meowVpnNodeLite | null {
+  const type = cur['type'] ?? '';
+  if (!type || type === 'select' || type === 'url-test' || type === 'fallback') {
+    return null;
+  }
+  const server = cur['server'] ?? '';
+  const port = Number.parseInt(cur['port'] ?? '', 10);
+  if (!server || !Number.isFinite(port)) {
+    return null;
+  }
+  let credential = cur['password'] ?? cur['uuid'] ?? '';
+  let sni = cur['sni'] ?? cur['servername'] ?? '';
+  let tls = cur['tls'] === 'true' || type === 'trojan' || type === 'hysteria2' || type === 'anytls';
+  return {
+    name: cur['name'] ?? type,
+    type: type,
+    server: server,
+    port: port,
+    credential: credential,
+    sni: sni,
+    tls: tls,
+    sourceId: sourceId,
+  };
+}
+
+/**
+ * Fetches a source's URL and parses it into node records, choosing the parser
+ * by body shape: Base64 list vs Clash YAML. Returns an empty array on any
+ * failure so the caller can fall back to the inline body.
+ */
+export async function fetchSubscription(sourceId: string, url: string): Promise<meowVpnNodeLite[]> {
+  try {
+    const buf = await downloadFileHttp(url);
+    if (!buf) {
+      return [];
+    }
+    const text = util.TextDecoder.create().decodeToString(new Uint8Array(buf));
+    const trimmed = text.trim();
+    if (trimmed.startsWith('proxies:') || /\n\s*-\s+name:/.test(trimmed) || trimmed.includes('type:')) {
+      return parseYamlSubscription(sourceId, text);
+    }
+    return parseBase64Subscription(sourceId, text);
+  } catch (e) {
+    return [];
+  }
 }
 
 /**

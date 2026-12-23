@@ -18,8 +18,9 @@
  * (scripts/vpn/bench.py).
  */
 
-import { AppStorageV2 } from "@kit.ArkUI";
+import { AppStorageV2, UIContext } from "@kit.ArkUI";
 import { socket } from "@kit.NetworkKit";
+import { util } from "@kit.ArkTS";
 import { webview } from "@kit.ArkWeb";
 import lazy { meow, meowLevel } from "../../../../catstypicalframework/utils/catsLogger";
 import { meowManagedSettings } from "../../../userdata/settings/classes/meowManagedSettings";
@@ -28,7 +29,9 @@ import { meowTabsBunch } from "../../tabs/classes/meowTabsBunch";
 import { getAllWindowIds } from "../../../system/windows/scripts/multiwindows";
 import { meowVpnNode } from "./meowVpnNode";
 import {
+  fetchSubscription,
   meowVpnDirectBody,
+  meowVpnNodeLite,
   meowVpnRouting,
   meowVpnSourceInfo,
   meowVpnSources,
@@ -39,6 +42,7 @@ import {
   sourceBody,
 } from "../scripts/subscriptions";
 import { bareDomainOf, bypassRuleOf, parseDomainList } from "../scripts/domains";
+import { readArrayBuffer, saveHybrid } from "../../../../catstypicalframework/utils/storage";
 
 // Settings indices, see defaultSettingsEntries.ets #92-#94, #103-#104
 const VPN_SOURCE_INDEX = 92; // 'vpn_source'
@@ -102,6 +106,10 @@ export class meowVpnHost {
 
   /** sourceId -> parsed nodes. */
   private nodeCache: Map<string, meowVpnNode[]> = new Map();
+  /** sourceId -> nodes refreshed from the network (override the inline body). */
+  private refreshOverrides: Map<string, meowVpnNode[]> = new Map();
+  /** True once the persisted refresh overrides have been loaded from disk. */
+  private overridesLoaded: boolean = false;
   /** host -> DNS answer. */
   private dnsCache: Map<string, meowVpnDnsEntry> = new Map();
   /** nodeKey -> last measured latency. */
@@ -129,7 +137,7 @@ export class meowVpnHost {
    * first call does the work. Called from flows.onLoadContent, which may run
    * BEFORE the settings file has been read — see the retry below.
    */
-  restoreFromSettings(triesLeft: number = RESTORE_MAX_TRIES) {
+  async restoreFromSettings(triesLeft: number = RESTORE_MAX_TRIES) {
     if (this.restored) {
       return;
     }
@@ -169,6 +177,11 @@ export class meowVpnHost {
     meow(`restoreFromSettings: source=[${sourceId}] node=[${node}] on=${on} routing=[${this.routing}]`,
       'meowVpnHost', meowLevel.WARN);
     this.activeSourceId = sourceId;
+    // Apply any persisted network refresh before resolving nodes.
+    const hostCtx: Context | undefined = UIContext.getLastFocusedUIContext()?.getHostContext();
+    if (hostCtx) {
+      await this.loadRefreshOverrides(hostCtx.filesDir);
+    }
     this.nodes = this.ensureNodes(sourceId);
     this.enabled = on;
     if (on) {
@@ -210,12 +223,19 @@ export class meowVpnHost {
   }
 
   /**
-   * Parses a source's inline body into nodes and caches them.
+   * Parses a source's inline body into nodes and caches them. A network
+   * refresh override (see refreshSource) wins over the inline body.
    */
   ensureNodes(sourceId: string): meowVpnNode[] {
     const cached = this.nodeCache.get(sourceId);
     if (cached) {
       return cached;
+    }
+    const override = this.refreshOverrides.get(sourceId);
+    if (override) {
+      this.nodeCache.set(sourceId, override);
+      meow(`ensureNodes: using refreshed nodes for [${sourceId}] (${override.length})`, 'meowVpnHost', meowLevel.WARN);
+      return override;
     }
     const body = sourceBody(sourceId);
     const nodes: meowVpnNode[] = [];
@@ -227,6 +247,114 @@ export class meowVpnHost {
     this.nodeCache.set(sourceId, nodes);
     meow(`ensureNodes: parsed ${nodes.length} nodes from [${sourceId}]`, 'meowVpnHost', meowLevel.WARN);
     return nodes;
+  }
+
+  /**
+   * Loads the persisted refresh overrides from filesDir/vpn-refresh.json.
+   * Safe to call repeatedly; only the first call does any IO.
+   *
+   * @param filesDir The filesDir.
+   */
+  async loadRefreshOverrides(filesDir: string): Promise<void> {
+    if (this.overridesLoaded) {
+      return;
+    }
+    this.overridesLoaded = true;
+    try {
+      const buf = await readArrayBuffer(filesDir + '/vpn-refresh.json');
+      if (!buf) {
+        return;
+      }
+      const text = util.TextDecoder.create().decodeToString(new Uint8Array(buf));
+      const parsed = JSON.parse(text) as Record<string, meowVpnNodeLite[]>;
+      for (const sourceId of Object.keys(parsed)) {
+        const recs = parsed[sourceId];
+        if (!Array.isArray(recs) || recs.length === 0) {
+          continue;
+        }
+        const nodes: meowVpnNode[] = [];
+        for (const rec of recs) {
+          nodes.push(meowVpnNode.fromRecord(rec.name, rec.server, rec.port, rec.type, rec.credential, rec.sni, rec.tls, rec.sourceId));
+        }
+        this.refreshOverrides.set(sourceId, nodes);
+      }
+      meow(`loadRefreshOverrides: loaded ${this.refreshOverrides.size} refreshed sources`, 'meowVpnHost', meowLevel.WARN);
+    } catch (e) {
+      meow(`loadRefreshOverrides failed: ${e}`, 'meowVpnHost', meowLevel.WARN);
+    }
+  }
+
+  /**
+   * Persists the current refresh overrides to filesDir/vpn-refresh.json.
+   *
+   * @param filesDir The filesDir.
+   */
+  private async saveRefreshOverrides(filesDir: string): Promise<void> {
+    const out: Record<string, meowVpnNodeLite[]> = {};
+    this.refreshOverrides.forEach((nodes: meowVpnNode[], sourceId: string): void => {
+      const recs: meowVpnNodeLite[] = [];
+      for (const n of nodes) {
+        recs.push({
+          name: n.name, type: n.type, server: n.server, port: n.port,
+          credential: n.credential, sni: n.sni, tls: n.tls, sourceId: n.sourceId,
+        });
+      }
+      out[sourceId] = recs;
+    });
+    try {
+      await saveHybrid(filesDir + '/vpn-refresh.json', JSON.stringify(out), true);
+    } catch (e) {
+      meow(`saveRefreshOverrides failed: ${e}`, 'meowVpnHost', meowLevel.ERROR);
+    }
+  }
+
+  /**
+   * Refreshes a source from its URL: fetches the body, parses it (Base64 or
+   * YAML), stores the result as an override, and re-applies if this source is
+   * the active one. Returns the refreshed node count, or -1 on failure.
+   *
+   * @param sourceId The source to refresh.
+   * @param filesDir The filesDir.
+   */
+  async refreshSource(sourceId: string, filesDir: string): Promise<number> {
+    const info = this.sourceInfo(sourceId);
+    if (!info || !info.refreshable) {
+      meow(`refreshSource: [${sourceId}] not refreshable`, 'meowVpnHost', meowLevel.WARN);
+      return -1;
+    }
+    this.busy = true;
+    try {
+      const recs = await fetchSubscription(sourceId, info.url);
+      if (recs.length === 0) {
+        meow(`refreshSource: [${sourceId}] returned 0 nodes, keeping inline body`, 'meowVpnHost', meowLevel.WARN);
+        return -1;
+      }
+      const nodes: meowVpnNode[] = [];
+      for (const rec of recs) {
+        nodes.push(meowVpnNode.fromRecord(rec.name, rec.server, rec.port, rec.type, rec.credential, rec.sni, rec.tls, rec.sourceId));
+      }
+      this.refreshOverrides.set(sourceId, nodes);
+      this.nodeCache.delete(sourceId);
+      await this.saveRefreshOverrides(filesDir);
+      meow(`refreshSource: [${sourceId}] refreshed to ${nodes.length} nodes`, 'meowVpnHost', meowLevel.WARN);
+      if (sourceId === this.activeSourceId) {
+        this.nodes = nodes;
+        if (this.enabled) {
+          const target = this.findNodeByKey(this.activeNodeKey) ?? this.bestNodeOf(nodes);
+          if (target) {
+            this.activeNodeKey = this.nodeKey(target);
+            this.markActive();
+            this.applyProxy(target);
+          }
+        }
+      }
+      return nodes.length;
+    } catch (e) {
+      meow(`refreshSource: [${sourceId}] failed: ${e}`, 'meowVpnHost', meowLevel.ERROR);
+      return -1;
+    } finally {
+      this.busy = false;
+    }
   }
 
   /**
