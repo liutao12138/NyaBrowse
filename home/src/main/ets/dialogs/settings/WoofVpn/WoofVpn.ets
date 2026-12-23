@@ -1,4 +1,5 @@
 import { SegmentButtonV2Items, UIContext } from "@kit.ArkUI";
+import { resource2String } from "../../../catstypicalframework/utils/resource";
 import { defaultRoundedRadius } from "../../../catstypicalframework/utils/ui";
 import { MooCapsuleButton } from "../../../components/common/MooCapsuleButton";
 import { MooStringArrayList } from "../../../components/common/MooStringArrayList";
@@ -147,7 +148,7 @@ struct VpnPanel {
                 },
               });
               if (this.myVpn.enabled && this.myVpn.bypassCount > 0) {
-                Text(`${$r('app.string.Vpn_routing_bypassed')} ${this.myVpn.bypassCount}`)
+                Text(resource2String($r('app.string.Vpn_routing_bypassed'), this.getUIContext().getHostContext()!) + ` ${this.myVpn.bypassCount}`)
                   .fontSize(12)
                   .fontColor(getColor(meowThemeColorType.FONT))
                   .opacity(0.6)
@@ -262,11 +263,11 @@ struct VpnPanel {
       Stack() {
         Circle()
           .width(20).height(20)
-          .fill(node.active ? $r('app.color.nya_brand') : Color.Transparent)
+          .fill(this.isActive(node) ? $r('app.color.nya_brand') : Color.Transparent)
           .stroke(getColor(meowThemeColorType.FONT))
           .strokeWidth(1.5)
-          .opacity(node.active ? 1 : 0.5);
-        if (node.active) {
+          .opacity(this.isActive(node) ? 1 : 0.5);
+        if (this.isActive(node)) {
           Circle().width(8).height(8).fill(Color.White);
         }
       }
@@ -274,7 +275,7 @@ struct VpnPanel {
       Column() {
         Row({ space: standardSpacing * 0.5 }) {
           Text(node.name).attributeModifier(new MooTextModifier(mooTextType.TITLE)).fontSize(15);
-          if (node.active) {
+          if (this.isActive(node)) {
             Text($r('app.string.Vpn_active'))
               .fontSize(11)
               .fontColor(Color.White)
@@ -299,7 +300,7 @@ struct VpnPanel {
     .width('100%')
     .padding(standardSpacing * 0.75)
     .borderRadius(defaultRoundedRadius)
-    .backgroundColor(node.active ? $r('app.color.nya_button_active_bg') : Color.Transparent)
+    .backgroundColor(this.isActive(node) ? $r('app.color.nya_button_active_bg') : Color.Transparent)
     .onClick(() => {
       this.myVpn.pickNode(this.myVpn.nodeKey(node));
       if (!this.myVpn.enabled) {
@@ -309,6 +310,15 @@ struct VpnPanel {
   }
 
   // --- Getters ---
+
+  /**
+   * Whether a node is the active one. Reads the @Trace activeNodeKey instead
+   * of the plain (non-reactive) node.active field, so the radio lights up
+   * the moment pickNode lands.
+   */
+  isActive(node: meowVpnNode): boolean {
+    return this.myVpn.activeNodeKey === this.myVpn.nodeKey(node);
+  }
 
   /**
    * The stored routing mode (#103) as a raw string.
@@ -340,7 +350,7 @@ struct VpnPanel {
     if (!this.myVpn.enabled) {
       return '';
     }
-    const active = this.myVpn.nodes.find((n: meowVpnNode) => n.active);
+    const active = this.myVpn.nodes.find((n: meowVpnNode) => this.isActive(n));
     if (active) {
       return `${active.name} · ${active.latencyLabel}`;
     }
