@@ -57,6 +57,13 @@ const DNS_CACHE_TTL = 4 * 60 * 60 * 1000;
 // Per-node probe budget.
 const PROBE_TIMEOUT = 4000;
 
+// Auto-routing: while the VPN is on, a background pass re-measures every node
+// of the active source and switches to the fastest when the current one has
+// gone dead or another node is clearly better.
+const AUTO_ROUTE_INTERVAL_MS = 60 * 1000;
+// A challenger must beat the current node by this much to trigger a switch.
+const AUTO_ROUTE_MARGIN_MS = 80;
+
 // restoreFromSettings may run before the settings file has been read
 // (flows.onLoadContent does not await earlyOnWindowStageCreate). Poll until
 // meowManagedSettings.ready flips, ~2.4 s of patience in total.
@@ -126,6 +133,10 @@ export class meowVpnHost {
   private speedVerdicts: Map<string, string> = new Map();
   /** Domains currently being probed, so we never double-probe. */
   private probingDomains: Set<string> = new Set();
+  /** Handle of the pending auto-route tick (setTimeout id), -1 when idle. */
+  private autoRouteTimer: number = -1;
+  /** True while an auto-route pass is running, so ticks never overlap. */
+  private autoRouteRunning: boolean = false;
 
   // =====================================================================
   // Lifecycle
@@ -191,6 +202,7 @@ export class meowVpnHost {
         this.markActive();
         this.applyProxy(target);
       }
+      this.scheduleAutoRoute();
     }
   }
 
@@ -346,6 +358,7 @@ export class meowVpnHost {
             this.markActive();
             this.applyProxy(target);
           }
+          this.scheduleAutoRoute();
         }
       }
       return nodes.length;
@@ -376,6 +389,7 @@ export class meowVpnHost {
         this.markActive();
         this.applyProxy(target);
       }
+      this.scheduleAutoRoute();
     }
   }
 
@@ -461,6 +475,7 @@ export class meowVpnHost {
   enable() {
     this.enabled = true;
     this.writeSetting(VPN_ENABLED_INDEX, true);
+    this.scheduleAutoRoute();
     if (!this.activeNodeKey || !this.findNodeByKey(this.activeNodeKey)) {
       this.pickNode('');
     } else {
@@ -475,6 +490,7 @@ export class meowVpnHost {
   disable() {
     this.enabled = false;
     this.writeSetting(VPN_ENABLED_INDEX, false);
+    this.stopAutoRoute();
     this.activeNodeKey = '';
     this.markActive();
     webview.ProxyController.removeProxyOverride(() => {
@@ -830,6 +846,89 @@ export class meowVpnHost {
       this.latencyCache.set(key, node.latency);
       meow(`probe ${node.name} (${target}): ${node.latencyLabel}`, 'meowVpnHost', meowLevel.WARN);
     }
+  }
+
+  // =====================================================================
+  // Auto routing
+  // =====================================================================
+
+  /**
+   * Keeps the auto-route loop alive while the VPN is on. Called after every
+   * enable / restore; a no-op when already scheduled. The loop stops itself
+   * when the VPN goes off.
+   */
+  scheduleAutoRoute() {
+    if (this.autoRouteTimer >= 0) {
+      return;
+    }
+    this.autoRouteTick();
+  }
+
+  /**
+   * Stops the auto-route loop (called when the VPN is disabled).
+   */
+  stopAutoRoute() {
+    if (this.autoRouteTimer >= 0) {
+      clearTimeout(this.autoRouteTimer);
+      this.autoRouteTimer = -1;
+    }
+  }
+
+  /**
+   * One tick: measure every node of the active source in parallel, then pick
+   * the fastest. The current node keeps its seat unless it is dead or a
+   * challenger beats it by the margin — that keeps the tunnel from hopping
+   * around on tiny fluctuations.
+   */
+  private autoRouteTick() {
+    this.autoRouteTimer = -1;
+    if (!this.enabled || this.autoRouteRunning) {
+      return;
+    }
+    this.autoRouteRunning = true;
+    const current = this.findNodeByKey(this.activeNodeKey);
+    const pass: Promise<void>[] = [];
+    for (const n of this.nodes) {
+      if (!n.usable) {
+        continue;
+      }
+      pass.push(this.probeOne(n).catch((): void => {}));
+    }
+    Promise.all(pass).then((): void => {
+      this.autoRouteRunning = false;
+      if (!this.enabled) {
+        return;
+      }
+      const best = this.bestNodeOf(this.nodes);
+      if (!best) {
+        return;
+      }
+      const bestKey = this.nodeKey(best);
+      const currentLat = current ? (this.latencyCache.get(this.nodeKey(current)) ?? -1) : -1;
+      const bestLat = this.latencyCache.get(bestKey) ?? -1;
+      let shouldSwitch = false;
+      if (!current) {
+        shouldSwitch = true; // No active node at all: take the best.
+      } else if (currentLat < 0) {
+        shouldSwitch = true; // Current node is dead: replace it.
+      } else if (bestLat >= 0 && bestLat < currentLat - AUTO_ROUTE_MARGIN_MS) {
+        shouldSwitch = true; // Clear winner.
+      }
+      if (shouldSwitch && bestKey !== this.activeNodeKey) {
+        meow(`autoRoute: switching ${this.activeNodeKey} -> ${bestKey} (${bestLat}ms vs ${currentLat}ms)`,
+          'meowVpnHost', meowLevel.WARN);
+        this.pickNode(bestKey);
+      }
+      // Keep the loop going.
+      this.autoRouteTimer = setTimeout((): void => {
+        this.autoRouteTick();
+      }, AUTO_ROUTE_INTERVAL_MS);
+    }).catch((): void => {
+      this.autoRouteRunning = false;
+      this.autoRouteTimer = setTimeout((): void => {
+        this.autoRouteTick();
+      }, AUTO_ROUTE_INTERVAL_MS);
+    });
   }
 
   // =====================================================================
