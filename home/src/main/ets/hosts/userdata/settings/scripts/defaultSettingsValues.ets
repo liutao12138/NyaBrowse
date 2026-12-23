@@ -57,9 +57,9 @@ export function defaultButtonsAddressBarOnFocus() {
 }
 
 export function defaultButtonsAddressBar() {
-  // ADDRESS_KEYWORD_SWITCH (link-style search-keyword toggle) dropped per user
-  // request; still reachable from the button manager.
-  return [UnifiedButtonsType.ADDRESS_KEYWORD_EXPAND, UnifiedButtonsType.RE_SEARCH].join('\n');
+  // Slot 78 (always-on address bar buttons) kept empty for a clean address bar.
+  // AKS / AKE / RE_SEARCH stay reachable from the button manager.
+  return '';
 }
 
 export function defaultButtonsTitle() {

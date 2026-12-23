@@ -4,9 +4,15 @@ import lazy { measureTextWidth } from '../../../../catstypicalframework/utils/ui
 import { meowUiHost } from '../../../../hosts/system/windows/classes/meowUiHost';
 import { AddressBarStatuses } from '../../../../hosts/system/windows/scripts/addressBarStatuses';
 import { MooTextModifier } from '../../../common/MooTextModifier';
-import { fontSizeSmall, meowThemeColorType, standardSpacing, textInputSlimHeight, UnifiedButtonsType } from '../../../constants';
-import { getColor, isPreferRightHand, meowButtonsAddressBarAlways, meowButtonsAddressBarOnFocus, showWindowTitle, useEffects, windowTitleOnAddressBar } from '../../../settings';
+import { fontSizeSmall, meowThemeColorType, standardSpacing, textInputSlimHeight } from '../../../constants';
+import { getColor, isPreferRightHand, meowButtonsAddressBarOnFocus, showWindowTitle, useEffects, windowTitleOnAddressBar } from '../../../settings';
 import { MeowButtonsSlot } from '../../MeowButtons/MeowButtonsSlot';
+
+// Slot 78 (always-on address bar buttons) is intentionally empty: the link-style
+// keyword switch, the shifted-state expand toggle and re-search were all dropped
+// to keep the address bar clean. Hardcoded override so old installs' persisted
+// slot 78 never brings them back; buttons remain reachable from the button manager.
+const addressBarAlwaysButtons: string[] = [];
 
 /**
  * The address bar.
@@ -63,12 +69,9 @@ struct MeowAddressBar {
         if (this.showOnFocusButtons) {
           MeowButtonsSlot(this.myUi, 77);
         }
-        // Always on. Override drops the link-style ADDRESS_KEYWORD_SWITCH button
-        // (search-keyword toggle) per user request; it stayed reachable from the
-        // button manager. Hardcoded so old installs' persisted slot 78 never
-        // brings it back.
+        // Always on: intentionally empty (see addressBarAlwaysButtons).
         if (this.showAlwaysOnButtons) {
-          MeowButtonsSlot(this.myUi, 78, [UnifiedButtonsType.ADDRESS_KEYWORD_EXPAND, UnifiedButtonsType.RE_SEARCH]);
+          MeowButtonsSlot(this.myUi, 78, addressBarAlwaysButtons);
         }
 
         if (!(this.showOnFocusButtons || this.showAlwaysOnButtons) && this.myUi.myLayout.wideMode) {
@@ -196,7 +199,7 @@ struct MeowAddressBar {
 
   @Computed
   get showAlwaysOnButtons() {
-    return meowButtonsAddressBarAlways().length > 0;
+    return addressBarAlwaysButtons.length > 0;
   }
 }
 
