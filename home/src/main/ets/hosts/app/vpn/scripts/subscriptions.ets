@@ -34,7 +34,7 @@ export interface meowVpnSourceInfo {
 export const meowVpnSources: meowVpnSourceInfo[] = [
   {
     id: 'ermaozi', label: 'Ermaozi', desc: 'Low latency · anytls / hysteria2',
-    url: 'https://raw.githubusercontent.com/ermaozi01/free_clash_vpn/main/subscribe/clash.yml',
+    url: 'https://gcore.jsdelivr.net/gh/ermaozi01/free_clash_vpn@main/subscribe/clash.yml',
     recommended: true,
     refreshable: true,
   },
@@ -52,9 +52,9 @@ export const meowVpnSources: meowVpnSourceInfo[] = [
   },
   {
     id: 'daily', label: 'Daily Free', desc: '2000+ nodes · mostly dead',
-    url: 'https://raw.githubusercontent.com/cbusifabcap/daily_free_vpn/main/README.md',
+    url: 'https://gcore.jsdelivr.net/gh/cbusifabcap/daily_free_vpn@main/README.md',
     recommended: false,
-    refreshable: false,
+    refreshable: true,
   },
 ];
 
@@ -715,6 +715,25 @@ export async function parseBase64Subscription(sourceId: string, body: string): P
 }
 
 /**
+ * Parses a plain-text body of share URIs (one per line, no Base64 wrapper)
+ * into node records. Used by sources whose README is itself the list.
+ */
+export async function parsePlainListSubscription(sourceId: string, body: string): Promise<meowVpnNodeLite[]> {
+  const nodes: meowVpnNodeLite[] = [];
+  for (const rawLine of body.split('\n')) {
+    const line = rawLine.trim();
+    if (!line || !/^(ss|vmess|vless|trojan):\/\//.test(line)) {
+      continue;
+    }
+    const rec = await parseShareUri(sourceId, line);
+    if (rec) {
+      nodes.push(rec);
+    }
+  }
+  return nodes;
+}
+
+/**
  * Parses one share URI (ss:// vmess:// vless:// trojan:// ...) into a record.
  * Returns null when the URI is not recognisable.
  */
@@ -940,7 +959,17 @@ export async function fetchSubscription(sourceId: string, url: string): Promise<
     if (trimmed.startsWith('proxies:') || /\n\s*-\s+name:/.test(trimmed) || trimmed.includes('type:')) {
       return parseYamlSubscription(sourceId, text);
     }
-    return parseBase64Subscription(sourceId, text);
+    let b64: meowVpnNodeLite[] = [];
+    try {
+      b64 = await parseBase64Subscription(sourceId, text);
+    } catch (e2) {
+      // Not Base64 at all (e.g. a markdown README): fall through.
+    }
+    if (b64.length > 0) {
+      return b64;
+    }
+    // Not Base64: try a plain list of share URIs (one per line).
+    return await parsePlainListSubscription(sourceId, text);
   } catch (e) {
     return [];
   }
