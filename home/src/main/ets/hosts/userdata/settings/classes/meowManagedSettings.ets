@@ -84,27 +84,34 @@ export class meowManagedSettings {
 
     const kvObj = re.data;
     const changes: string[] = [];
+    let patched = false;
 
-    // 2. Traverse the default configuration array
-    for (let i = 0; i < this.settingsData.length; i++) {
-      const entry: meowSettingsEntry = this.settingsData[i];
+    // 2. Traverse the default configuration array. Any throw inside must not
+    // strand `ready` at false — that would wedge every consumer that polls
+    // it (VPN restore, background preset, ...).
+    try {
+      for (let i = 0; i < this.settingsData.length; i++) {
+        const entry: meowSettingsEntry = this.settingsData[i];
 
-      // 3. Directly search for the key in jsonObj
-      // Looking up by string key in Record<string, string> is an O(1) operation, very fast
-      let jsonValue: string | undefined = kvObj[entry.key];
-      // Use !== undefined to check if the key exists
-      if (jsonValue !== undefined) {
-        // Only update if this configuration is present in the JSON
-        const thisChange = entry.setValueFromString(jsonValue, true);
-        if (thisChange.length == 3) {
-          // Some changes are made.
-          changes.push(`${thisChange[0].toUpperCase()}\n${compareDiff(thisChange[1], thisChange[2])}`);
+        // 3. Directly search for the key in jsonObj
+        // Looking up by string key in Record<string, string> is an O(1) operation, very fast
+        let jsonValue: string | undefined = kvObj[entry.key];
+        // Use !== undefined to check if the key exists
+        if (jsonValue !== undefined) {
+          // Only update if this configuration is present in the JSON
+          const thisChange = entry.setValueFromString(jsonValue, true);
+          if (thisChange.length == 3) {
+            // Some changes are made.
+            changes.push(`${thisChange[0].toUpperCase()}\n${compareDiff(thisChange[1], thisChange[2])}`);
+          }
         }
       }
-    }
 
-    changes.sort();
-    const patched = this.applyPatches();
+      changes.sort();
+      patched = this.applyPatches();
+    } catch (e) {
+      meow(`[initFrom] traverse/patch threw: ${e}`, 'meowSettings][initFrom', meowLevel.ERROR);
+    }
 
     meow(`Loaded settings from ${settingsFilePath} (${Date.now() - startTime} ms)`, 'meowSettings][initFrom', meowLevel.INFO);
     this.ready = true;

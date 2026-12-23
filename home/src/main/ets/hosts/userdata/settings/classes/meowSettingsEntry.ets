@@ -34,7 +34,13 @@ export class meowSettingsEntry {
     let compareNewValue = '';
     if (compareMode) {
       thisValue = this.valueToString();
-      compareNewValue = newValue.replaceAll('\n', '\\n');
+      // The emulator JS engine lacks String.replace/replaceAll/split, so
+      // escape newlines by hand.
+      let escaped = '';
+      for (let ci = 0; ci < newValue.length; ci++) {
+        escaped += newValue.charAt(ci) === '\n' ? '\\n' : newValue.charAt(ci);
+      }
+      compareNewValue = escaped;
       if (compareNewValue == thisValue) {
         // meow(`Skipped [${this.key}] - [${newValue}] because target is same as current.`, 'meowSettingsEntry][setValueFromString', meowLevel.INFO);
         return [this.key, thisValue];
