@@ -170,26 +170,9 @@
           ]
         }
       },
-      {
-        "name": "ohos.permission.SHORT_TERM_WRITE_IMAGEVIDEO",
-        "reason": "$string:Permission_reason_SHORT_TERM_WRITE_IMAGEVIDEO",
-        "usedScene": {
-          "when": "inuse",
-          "abilities": [
-            "EntryAbility"
-          ]
-        }
-      },
-      {
-        "name": "ohos.permission.ACCESS_FIDO2_ONLINEAUTH",
-        "reason": "$string:Permission_reason_ACCESS_FIDO2_ONLINEAUTH",
-        "usedScene": {
-          "when": "inuse",
-          "abilities": [
-            "EntryAbility"
-          ]
-        }
-      },
+      // 三个受限权限（SHORT_TERM_WRITE_IMAGEVIDEO / ACCESS_FIDO2_ONLINEAUTH /
+      // READ_PASTEBOARD）发布 Profile（nya_specified_device.p7b）均未授予，装机报
+      // 9568289 grant request permissions failed，全部移除。当前无对应运行时用例。
       {
         "name": "ohos.permission.ACCESS_CERT_MANAGER",
         "reason": "$string:Permission_reason_ACCESS_CERT_MANAGER",
@@ -200,16 +183,8 @@
           ]
         }
       },
-      {
-        "name": "ohos.permission.READ_PASTEBOARD",
-        "reason": "$string:Permission_reason_READ_PASTEBOARD",
-        "usedScene": {
-          "when": "inuse",
-          "abilities": [
-            "EntryAbility"
-          ]
-        }
-      },
+      // READ_PASTEBOARD：发布 Profile 未授予该受限权限（装机 9568289）。
+      // 地址栏粘贴走 pasteboard 的 setPasteData/系统粘贴，无需读权限，移除。
       {
         "name": "ohos.permission.LOCATION",
         "reason": "$string:Permission_reason_LOCATION",
