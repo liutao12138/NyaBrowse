@@ -20,6 +20,13 @@ enum updateTag {
  */
 export const updateHistories: updateHistory[] = [
   {
+    version: '2.3.0',
+    date: '2026 12',
+    tag: [updateTag.MEOW, updateTag.FIX, updateTag.BETA],
+    description_zh: 'VPN 大 overhaul：订阅源现在可从 URL 运行时刷新（Base64 + Clash YAML 解析器，每日源走 jsDelivr 镜像），新增 Node Crawler 519 节点源；按域名动态测速选边，直连获胜的域名自动进旁路清单；VPN 开启时后台巡检自动切到最快节点。\n地址栏新增内联复制/粘贴/清空，空查询显示最近访问；防跳转拦截改为右上角小提示条并按 URL 去重；长按菜单可移除元素并持久屏蔽同类（广告防御增强），低频操作收进二级子菜单。\n修复：runJavaScript 未捕获 rejection 与关标签后定时器打已销毁 controller 导致的闪退、视频探针定时器泄漏、设置加载遍历崩溃等。',
+    description_en: 'Big VPN overhaul: subscriptions can now refresh from a URL at runtime (Base64 + Clash YAML parsers; daily source mirrored via jsDelivr), plus a new Node Crawler source with 519 nodes; per-domain dynamic speed test picks the faster side, and direct-connect winners join the bypass list; a background latency pass auto-switches to the fastest node while VPN is on.\nAddress bar gains inline copy / paste / clear, and shows recent visits on an empty query; redirect-block notices become a top-right toast deduplicated by URL; the long-press menu can remove elements and persistently block their kind (stronger ad defense), with rare actions folded into a second-level submenu.\nFixes: crashes from unhandled runJavaScript rejections and timers hitting destroyed controllers after tab close, video-probe timer leaks, and a throwing settings-load traversal.',
+  },
+  {
     version: '2.2.0',
     date: '2026 12',
     tag: [updateTag.MEOW, updateTag.BETA],
