@@ -533,6 +533,22 @@
       "value": "Once ad blocking is on, these domains get a paw-don from the Great Filter! You can also turn this whole feature off at the bottom."
     },
     {
+      "name": "AdBlocker_subs_title",
+      "value": "Rule subscriptions"
+    },
+    {
+      "name": "AdBlocker_subs_add",
+      "value": "Add"
+    },
+    {
+      "name": "AdBlocker_subs_refresh",
+      "value": "Refresh now"
+    },
+    {
+      "name": "AdBlocker_subs_refreshing",
+      "value": "Refreshing…"
+    },
+    {
       "name": "WebImages",
       "value": "Web Images Blocklist"
     },

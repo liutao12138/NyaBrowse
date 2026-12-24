@@ -533,6 +533,22 @@
       "value": "启用广告过滤之后，此列表中的域名将会在大过滤器爪下得到赦免！你也可以在底下直接把整个功能关掉。"
     },
     {
+      "name": "AdBlocker_subs_title",
+      "value": "规则订阅"
+    },
+    {
+      "name": "AdBlocker_subs_add",
+      "value": "添加"
+    },
+    {
+      "name": "AdBlocker_subs_refresh",
+      "value": "立即刷新"
+    },
+    {
+      "name": "AdBlocker_subs_refreshing",
+      "value": "刷新中…"
+    },
+    {
       "name": "WebImages",
       "value": "网页图片黑名单"
     },

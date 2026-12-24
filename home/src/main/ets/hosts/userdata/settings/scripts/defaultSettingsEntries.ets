@@ -163,4 +163,6 @@ export let defaultSettingsEntries: meowSettingsEntry[] = [
   new meowSettingsEntry('night_manual', meowSettingsEntryType.BOOLEAN, 'false'), // #105, force dark between the two hours below regardless of sunrise / sunset
   new meowSettingsEntry('night_manual_from', meowSettingsEntryType.NUMBER, '23'), // #106, manual dark window start hour (0-23)
   new meowSettingsEntry('night_manual_to', meowSettingsEntryType.NUMBER, '7'), // #107, manual dark window end hour (0-23)
+  // Ad blocker rule subscriptions (uBlock Origin format, see adBlocker.ets)
+  new meowSettingsEntry('adblock_subscriptions', meowSettingsEntryType.STRING_ARRAY, ''), // #108, subscription URLs refreshed into filesDir/easylist
 ];
