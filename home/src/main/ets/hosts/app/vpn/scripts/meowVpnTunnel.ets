@@ -61,6 +61,8 @@ class meowTunnelSession {
   up: socket.TCPSocket | null = null;
   /** True when the upstream is a TLS socket (anytls / trojan). */
   upTls: boolean = false;
+  /** The live TLS socket once the handshake is up (RAW pump target). */
+  tls: socket.TLSSocket | null = null;
   /** True once the client side is closed. */
   closed: boolean = false;
   /** How client bytes are carried upstream. */
@@ -183,8 +185,16 @@ export class meowVpnTunnel {
       const pending = sess.buf;
       sess.buf = new Uint8Array(0);
       this.anytlsSendFrame(sess, sess.tlsUp, 0x02 /* cmdPSH */, sess.anytlsStream, pending);
+    } else if (sess.stage === 2 && sess.mode === meowPipeMode.RAW && sess.tls) {
+      // RAW over TLS (vmess / trojan / vless): pump client bytes straight into
+      // the TLS stream. Without this the HTTP request never leaves the bridge.
+      const pending = sess.buf;
+      sess.buf = new Uint8Array(0);
+      sess.tls.send(pending.buffer).catch((e: Error): void => {
+        meow(`tls forward failed id=${sess.client.clientId}: ${e}`, 'meowVpnTunnel', meowLevel.WARN);
+      });
     }
-    // stage 2 RAW / SS: bytes are pumped by the upstream handler / mode.
+    // stage 2 plain SS: bytes are pumped by the upstream handler / mode.
   }
 
   /**
@@ -362,6 +372,7 @@ export class meowVpnTunnel {
         }
         this.sendRaw(sess, new Uint8Array([0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0]));
         sess.mode = meowPipeMode.RAW;
+        sess.tls = tls;
         if (sess.buf.length > 0) {
           const pending = sess.buf;
           sess.buf = new Uint8Array(0);
@@ -425,6 +436,7 @@ export class meowVpnTunnel {
         sess.mode = meowPipeMode.ANYTLS;
         sess.anytlsStream = 1;
         sess.tlsUp = tls;
+        sess.tls = tls;
         // Order is fixed by the protocol: auth packet, then cmdSettings (a
         // server that sees cmdSYN first rejects the session), then cmdSYN to
         // open the stream, then the SOCKS destination as the stream's first
@@ -497,6 +509,7 @@ export class meowVpnTunnel {
         });
         this.sendRaw(sess, new Uint8Array([0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0]));
         sess.mode = meowPipeMode.RAW;
+        sess.tls = tls;
         if (sess.buf.length > 0) {
           const pending = sess.buf;
           sess.buf = new Uint8Array(0);
@@ -566,6 +579,7 @@ export class meowVpnTunnel {
         meow(`vmess tls up ${node.server}:${node.port}`, 'meowVpnTunnel', meowLevel.WARN);
         this.sendRaw(sess, new Uint8Array([0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0]));
         sess.mode = meowPipeMode.RAW;
+        sess.tls = tls;
         this.vmessEnvelope(sess.destHost, sess.destPort, node.credential)
           .then((head: Uint8Array): void => {
             if (sess.closed) {
