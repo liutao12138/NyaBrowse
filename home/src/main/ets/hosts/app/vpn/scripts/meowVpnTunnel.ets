@@ -1074,9 +1074,12 @@ class meowQuicConn {
     if (!this.udp) {
       return;
     }
+    // The datagram family must match the bound socket family (IPv6 nodes bind
+    // '::' with family 2; IPv4 nodes bind '0.0.0.0' with family 1).
+    const family = this.server.indexOf(':') >= 0 ? 2 : 1;
     await this.udp.send({
       data: data.buffer,
-      address: { address: this.server, port: this.port, family: 2 },
+      address: { address: this.server, port: this.port, family: family },
     });
   }
 
