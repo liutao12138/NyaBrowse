@@ -49,6 +49,7 @@ interface PlayerMediaState {
   t: number; // currentTime, seconds
   d: number; // duration, seconds (0 when unknown / live)
   p: boolean; // paused
+  r: number; // playbackRate (1 = normal)
 }
 
 /**
@@ -164,6 +165,9 @@ export class meowTabInfo {
   // Gesture-driven volume (0..1), mirrored into the <video> element by the
   // media bridge. Adjusted by dragging on the right half of the video.
   @Trace playerVolume: number = 1;
+  // Playback rate of the overlay video (1 = normal). Cycled by the transport
+  // bar's speed button; mirrored into the <video> element by the media bridge.
+  @Trace playerRate: number = 1;
   // Gesture-driven brightness (0..1). Adjusted by dragging on the left half;
   // applied to the window via window.setWindowBrightness.
   @Trace playerBrightness: number = 1;
@@ -280,6 +284,7 @@ export class meowTabInfo {
     this.playerDuration = 0;
     this.playerPaused = true;
     this.playerSeeking = false;
+    this.playerRate = 1;
     animateToImmediately(defaultAnimation(), () => {
       this.showVideoSniffPrompt = false;
     });
@@ -296,6 +301,7 @@ export class meowTabInfo {
       this.playerDuration = 0;
       this.playerPaused = true;
       this.playerSeeking = false;
+      this.playerRate = 1;
       this.playerGesture = '';
       this.playerGestureValue = 0;
       this.playerSeekTarget = 0;
@@ -335,6 +341,7 @@ export class meowTabInfo {
         const s = JSON.parse(raw) as PlayerMediaState;
         this.playerDuration = s.d || 0;
         this.playerPaused = !!s.p;
+        if (s.r && s.r > 0) this.playerRate = s.r;
         // Do not overwrite the position while the user is dragging the slider.
         if (!this.playerSeeking) this.playerTime = s.t || 0;
       } catch (e) {
@@ -381,6 +388,20 @@ export class meowTabInfo {
       `(window.__meowMediaVolume ? window.__meowMediaVolume(${this.playerVolume}) : false);`
     ).catch((e: Error) => {
       meow(`setPlayerVolume failed: ${e?.message || e}`, 'meowTabInfo][player', meowLevel.WARN);
+    });
+  }
+
+  /**
+   * Set the player playback rate and mirror it into the <video> element via
+   * the media bridge. Called from MeowVideoPlayer's transport speed button.
+   */
+  setPlayerRate(r: number) {
+    this.playerRate = Math.min(16, Math.max(0.0625, r));
+    if (!this.playerMediaController) return;
+    this.playerMediaController.runJavaScript(
+      `(window.__meowMediaRate ? window.__meowMediaRate(${this.playerRate}) : false);`
+    ).catch((e: Error) => {
+      meow(`setPlayerRate failed: ${e?.message || e}`, 'meowTabInfo][player', meowLevel.WARN);
     });
   }
 

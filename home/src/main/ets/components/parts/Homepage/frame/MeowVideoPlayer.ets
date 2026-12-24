@@ -33,6 +33,18 @@ import { getColor, useEffects } from '../../../settings';
 const playerSkipSeconds = 10;
 
 /**
+ * Playback-rate ladder cycled by the transport bar's speed button. 1 = normal.
+ */
+const playerRateSteps: number[] = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
+
+/**
+ * Format a playback rate as a compact label (1 -> "1x", 1.25 -> "1.25x").
+ */
+function playerRateLabel(rate: number): string {
+  return `${Number(rate.toFixed(2))}x`;
+}
+
+/**
  * Gesture sensitivity: how much of a full-screen-height vertical drag maps
  * to a full 0..1 range of volume / brightness. 0.5 means half a screen
  * height of drag sweeps the whole range.
@@ -342,6 +354,24 @@ struct MeowVideoPlayer {
               this.pk.seekPlayerVideo(Math.min(limit, this.pk.playerTime + playerSkipSeconds));
             }
           });
+
+          // Speed button: cycles the playback-rate ladder, mirroring into the
+          // <video> element through the media bridge. The label doubles as the
+          // current-rate readout.
+          MooSymbolButton({
+            icon: $r('sys.symbol.video_speed'),
+            clickAction: () => {
+              const cur = playerRateSteps.indexOf(this.pk.playerRate);
+              const idx = cur < 0 ? 2 : cur;
+              this.pk.setPlayerRate(playerRateSteps[(idx + 1) % playerRateSteps.length]);
+            }
+          });
+
+          Text(playerRateLabel(this.pk.playerRate))
+            .attributeModifier(new MooTextModifier())
+            .fontSize(12)
+            .opacity(this.pk.playerRate === 1 ? 0.45 : 0.9)
+            .padding({ left: standardSpacing * 0.25, right: standardSpacing * 0.25 });
 
           Slider({
             value: this.pk.playerTime,

@@ -369,6 +369,17 @@ export function videoMediaBridgeScript(): string {
     } catch (e) { return false; }
   };
 
+  // Playback rate mirror: the transport bar's speed button cycles through
+  // the supported rates and sets this on the <video> element.
+  window.__meowMediaRate = function(r) {
+    try {
+      var v = getVideo();
+      if (!v) return false;
+      v.playbackRate = Math.min(16, Math.max(0.0625, r));
+      return true;
+    } catch (e) { return false; }
+  };
+
   // Volume mirror: the right-half pan gesture in MeowVideoPlayer drives this,
   // which sets the <video> element's volume (0..1).
   window.__meowMediaVolume = function(v) {
