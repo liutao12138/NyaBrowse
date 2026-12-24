@@ -36,6 +36,11 @@ import { meowVpnNode } from "../classes/meowVpnNode";
 // listener can never drift apart.
 export const MEOW_SOCKS_PORT = 1080;
 
+// Hard deadline for a node TLS handshake. The SDK's own connect timeout can be
+// ignored when the peer accepts TCP but never answers ClientHello, which would
+// otherwise leave the session pending forever with no log at all.
+const MEOW_TLS_HANDSHAKE_MS = 8000;
+
 /** How a node's bytes are carried once the TCP connection is up. */
 enum meowPipeMode {
   /** Raw passthrough (trojan / anytls: the upstream TLS carries them). */
@@ -100,6 +105,9 @@ export class meowVpnTunnel {
     if (this.listening && this.server) {
       return; // Already up; the node switch is handled by stop()+start().
     }
+    // `listening` without a server means a previous stop() left the flag set;
+    // clear it so we rebuild the listener instead of silently no-opping.
+    this.listening = false;
     const srv = socket.constructTCPSocketServerInstance();
     this.server = srv;
     const addr: socket.NetAddress = { address: '127.0.0.1', port: MEOW_SOCKS_PORT, family: 1 };
@@ -134,6 +142,16 @@ export class meowVpnTunnel {
         this.server.off('connect');
       } catch (e) {
         // Nothing subscribed.
+      }
+      // The listener has to actually go away, not just lose its callback: a
+      // surviving server keeps 127.0.0.1:1080 bound with nobody reading it, so
+      // the next start() sees `listening` still true, returns early and never
+      // re-subscribes 'connect'. Every proxy connection then piles up in
+      // CLOSE_WAIT and pages time out.
+      try {
+        this.server.close();
+      } catch (e) {
+        // Already closed.
       }
       this.server = null;
     }
@@ -215,6 +233,7 @@ export class meowVpnTunnel {
     this.sendRaw(sess, new Uint8Array([0x05, 0x00]));
     sess.buf = new Uint8Array(0);
     sess.stage = 1;
+    meow(`socks greeting ok id=${sess.client.clientId}`, 'meowVpnTunnel', meowLevel.WARN);
     this.socksRequest(sess);
   }
 
@@ -266,7 +285,56 @@ export class meowVpnTunnel {
     sess.destPort = port;
     sess.buf = sess.buf.subarray(5 + addrLen + 2);
     sess.stage = 2;
+    meow(`socks request id=${sess.client.clientId} -> ${host}:${port} type=[${this.activeNode?.type}]`,
+      'meowVpnTunnel', meowLevel.WARN);
     this.openUpstream(sess);
+  }
+
+  /**
+   * Runs a TLS bind+connect with our own deadline.
+   *
+   * `TLSConnectOptions.timeout` does not rescue a stalled handshake on every
+   * build: the connect promise can simply never settle, so neither then nor
+   * catch runs and the session hangs with no log at all until the browser
+   * gives up (ERR_CONNECTION_CLOSED). Racing an explicit timer keeps the
+   * failure visible and lets us tear the session down.
+   */
+  private tlsHandshake(tls: socket.TLSSocket, node: meowVpnNode,
+    sec?: socket.TLSSecureOptions): Promise<void> {
+    const opts: socket.TLSConnectOptions = {
+      address: { address: node.server, port: node.port },
+      secureOptions: sec ?? {},
+      skipRemoteValidation: true,
+      timeout: MEOW_TLS_HANDSHAKE_MS,
+    };
+    return new Promise<void>((resolve: (v: void) => void, reject: (e: Error) => void): void => {
+      let done = false;
+      const timer = setTimeout((): void => {
+        if (done) {
+          return;
+        }
+        done = true;
+        reject(new Error(`tls handshake timeout ${MEOW_TLS_HANDSHAKE_MS}ms`));
+      }, MEOW_TLS_HANDSHAKE_MS);
+      tls.bind({ address: '0.0.0.0', port: 0, family: 1 })
+        .then((): Promise<void> => tls.connect(opts))
+        .then((): void => {
+          if (done) {
+            return;
+          }
+          done = true;
+          clearTimeout(timer);
+          resolve();
+        })
+        .catch((e: Error): void => {
+          if (done) {
+            return;
+          }
+          done = true;
+          clearTimeout(timer);
+          reject(e);
+        });
+    });
   }
 
   /**
@@ -359,13 +427,8 @@ export class meowVpnTunnel {
         }
       }
     });
-    const opts: socket.TLSConnectOptions = {
-      address: { address: node.server, port: node.port },
-      secureOptions: {},
-      skipRemoteValidation: true,
-    };
-    tls.bind({ address: '0.0.0.0', port: 0, family: 1 })
-      .then((): Promise<void> => tls.connect(opts))
+    meow(`tls connecting ${node.server}:${node.port} type=[${node.type}]`, 'meowVpnTunnel', meowLevel.WARN);
+    this.tlsHandshake(tls, node)
       .then((): void => {
         if (sess.closed) {
           return;
@@ -421,13 +484,8 @@ export class meowVpnTunnel {
       // reference clients all offer TLSv1.3 and TLSv1.2 together.
       protocols: [socket.Protocol.TLSv13, socket.Protocol.TLSv12],
     };
-    const opts: socket.TLSConnectOptions = {
-      address: { address: node.server, port: node.port },
-      secureOptions: sec,
-      skipRemoteValidation: true,
-    };
-    tls.bind({ address: '0.0.0.0', port: 0, family: 1 })
-      .then((): Promise<void> => tls.connect(opts))
+    meow(`tls connecting ${node.server}:${node.port} type=[${node.type}]`, 'meowVpnTunnel', meowLevel.WARN);
+    this.tlsHandshake(tls, node)
       .then((): void => {
         if (sess.closed) {
           return;
@@ -492,13 +550,8 @@ export class meowVpnTunnel {
         }
       }
     });
-    const opts: socket.TLSConnectOptions = {
-      address: { address: node.server, port: node.port },
-      secureOptions: {},
-      skipRemoteValidation: true,
-    };
-    tls.bind({ address: '0.0.0.0', port: 0, family: 1 })
-      .then((): Promise<void> => tls.connect(opts))
+    meow(`tls connecting ${node.server}:${node.port} type=[${node.type}]`, 'meowVpnTunnel', meowLevel.WARN);
+    this.tlsHandshake(tls, node)
       .then((): void => {
         if (sess.closed) {
           return;
@@ -555,24 +608,14 @@ export class meowVpnTunnel {
     const sec: socket.TLSSecureOptions = {
       protocols: [socket.Protocol.TLSv13, socket.Protocol.TLSv12],
     };
-    const opts: socket.TLSConnectOptions = {
-      address: { address: node.server, port: node.port },
-      secureOptions: sec,
-      skipRemoteValidation: true,
-      timeout: 8000,
-    };
-    // The vmess node is a bare IP:port; if the TLS handshake stalls we would
-    // otherwise sit on it forever, so give connect a hard deadline.
-    const timer = setTimeout((): void => {
-      if (!sess.closed) {
-        meow(`vmess connect deadline ${node.server}:${node.port}`, 'meowVpnTunnel', meowLevel.WARN);
-        this.fail(sess);
-      }
-    }, 10000);
     tls.bind({ address: '0.0.0.0', port: 0, family: 1 })
-      .then((): Promise<void> => tls.connect(opts))
+      .then((): Promise<void> => tls.connect({
+        address: { address: node.server, port: node.port },
+        secureOptions: sec,
+        skipRemoteValidation: true,
+        timeout: MEOW_TLS_HANDSHAKE_MS,
+      }))
       .then((): void => {
-        clearTimeout(timer);
         if (sess.closed) {
           return;
         }
@@ -603,7 +646,6 @@ export class meowVpnTunnel {
           });
       })
       .catch((e: Error): void => {
-        clearTimeout(timer);
         meow(`vmess upstream ${node.server}:${node.port} failed: code=${(e as BusinessError).code} msg=${(e as BusinessError).message}`, 'meowVpnTunnel', meowLevel.WARN);
         this.fail(sess);
       });
