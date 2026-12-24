@@ -117,6 +117,10 @@
       "value": "Nothing here. ヽ（´ー｀）┌"
     },
     {
+      "name": "SearchInPage_noTab",
+      "value": "No tab to search in."
+    },
+    {
       "name": "General_noChange",
       "value": "No changes. ヽ（´ー｀）┌"
     },
@@ -263,6 +267,14 @@
     {
       "name": "Settings_category_appearance_colors_nightAutoToggle",
       "value": "Night auto toggle (sunrise / sunset)"
+    },
+    {
+      "name": "Settings_category_appearance_colors_nightManual",
+      "value": "Manual dark window (hours)"
+    },
+    {
+      "name": "Settings_category_appearance_colors_nightManualHint",
+      "value": "Dark from the start hour to the end hour; the window may wrap past midnight."
     },
     {
       "name": "Settings_category_history",
@@ -597,6 +609,10 @@
       "value": "󰁱  Focus address bar"
     },
     {
+      "name": "KeyShortcuts_searchInPage",
+      "value": "󰖳  Search in page"
+    },
+    {
       "name": "KeyShortcuts_fullscreen",
       "value": "󰖶  Fullscreen"
     },
@@ -811,6 +827,34 @@
     {
       "name": "Downloads_custom",
       "value": "Custom Download"
+    },
+    {
+      "name": "Downloads_filter_all",
+      "value": "All"
+    },
+    {
+      "name": "Downloads_filter_image",
+      "value": "Images"
+    },
+    {
+      "name": "Downloads_filter_video",
+      "value": "Videos"
+    },
+    {
+      "name": "Downloads_filter_audio",
+      "value": "Audio"
+    },
+    {
+      "name": "Downloads_filter_archive",
+      "value": "Archives"
+    },
+    {
+      "name": "Downloads_filter_doc",
+      "value": "Docs"
+    },
+    {
+      "name": "Downloads_filter_other",
+      "value": "Other"
     },
     {
       "name": "Downloads_overview",

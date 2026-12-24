@@ -9,6 +9,7 @@ export class meowKeyboardMan {
   @Trace closeTab: meowKeyBind = new meowKeyBind('w', [ModifierKey.CTRL]);
   @Trace showTabs: meowKeyBind = new meowKeyBind('a', [ModifierKey.CTRL, ModifierKey.SHIFT]);
   @Trace focusAddress: meowKeyBind = new meowKeyBind('d', [ModifierKey.ALT]);
+  @Trace searchInPage: meowKeyBind = new meowKeyBind('f', [ModifierKey.CTRL]);
   @Trace fullscreen: meowKeyBind = new meowKeyBind(FunctionKey.F11, []);
   @Trace history: meowKeyBind = new meowKeyBind('h', [ModifierKey.CTRL]);
   @Trace refresh: meowKeyBind = new meowKeyBind(FunctionKey.F5, []);
@@ -23,11 +24,11 @@ export class meowKeyboardMan {
   applyKeysTimeoutId: number | undefined;
 
   // Put them all in one place
-  // Note: `zones` (Alt+Z) and `searchInPage` (Ctrl+F) used to live here. They were
-  // removed together with their dialogs / bars, so the indices below MUST stay in
-  // sync with `shortcutsStrings` (and with the persisted `key_shortcuts` list).
+  // Note: `zones` (Alt+Z) used to live here. It was removed together with the
+  // Zones dialog, so the indices below MUST stay in sync with `shortcutsStrings`
+  // (and with the persisted `key_shortcuts` list).
   @Trace shortcuts: meowKeyBind[] = [
-    this.newTab, this.closeTab, this.showTabs, this.focusAddress,
+    this.newTab, this.closeTab, this.showTabs, this.focusAddress, this.searchInPage,
     this.fullscreen, this.history, this.refresh, this.print, this.newWindow,
     this.pin, this.save, this.fullscreenWindowed, this.esc,
     this.sidebar
@@ -37,6 +38,7 @@ export class meowKeyboardMan {
     $r('app.string.KeyShortcuts_closeTab'),
     $r('app.string.KeyShortcuts_showTabs'),
     $r('app.string.KeyShortcuts_focusAddress'),
+    $r('app.string.KeyShortcuts_searchInPage'),
     $r('app.string.KeyShortcuts_fullscreen'),
     $r('app.string.KeyShortcuts_history'),
     $r('app.string.KeyShortcuts_refresh'),

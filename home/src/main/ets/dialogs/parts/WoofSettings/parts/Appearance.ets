@@ -1,5 +1,6 @@
 import { MooCapsuleButton } from "../../../../components/common/MooCapsuleButton";
 import { MooSwitch } from "../../../../components/common/MooSwitch";
+import { MooTextInputV2 } from "../../../../components/common/MooTextInputV2";
 import { MooTextModifier } from "../../../../components/common/MooTextModifier";
 import { UniContentCard } from "../../../../components/common/UniContentCard";
 import { defaultInnerRadius } from "../../../../catstypicalframework/utils/ui";
@@ -99,6 +100,38 @@ struct SettingsAppearance {
             this.mySettings.setByIndex(96, r);
           }
         });
+        // Manual dark window: hours, independent of sunrise / sunset.
+        MooSwitch({
+          text: $r('app.string.Settings_category_appearance_colors_nightManual'),
+          isOn: this.mySettings.settingsData[105].value as boolean,
+          onChange: (r) => {
+            this.mySettings.setByIndex(105, r);
+          }
+        });
+        if (this.mySettings.settingsData[105].value as boolean) {
+          Row({ space: standardSpacing }) {
+            MooTextInputV2({
+              text: `${this.mySettings.settingsData[106].value as number}`,
+              onChange: (c) => {
+                const n = parseInt(c);
+                if (!isNaN(n) && n >= 0 && n <= 23) {
+                  this.mySettings.setByIndex(106, n);
+                }
+              }
+            });
+            Text('→').attributeModifier(new MooTextModifier());
+            MooTextInputV2({
+              text: `${this.mySettings.settingsData[107].value as number}`,
+              onChange: (c) => {
+                const n = parseInt(c);
+                if (!isNaN(n) && n >= 0 && n <= 23) {
+                  this.mySettings.setByIndex(107, n);
+                }
+              }
+            });
+          };
+          Text($r('app.string.Settings_category_appearance_colors_nightManualHint')).attributeModifier(new MooTextModifier()).opacity(0.6).width('100%');
+        }
       };
 
       // Backdrop. Thumbnails rather than a list of names: a gradient has to be

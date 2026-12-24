@@ -134,6 +134,11 @@ struct MeowWeb {
         .onControllerAttached(() => {
           this.pk.onControllerAttached();
         })
+        .onSearchResultReceive((event) => {
+          // In-page search results (searchAllAsync). The old search died here:
+          // nobody consumed this callback, so the counter stayed 0/0 forever.
+          this.pk.onSearchResultReceive(event.activeMatchOrdinal, event.numberOfMatches, event.isDoneCounting);
+        })
         .onTitleReceive(() => {
           this.pk.onTitle();
         })

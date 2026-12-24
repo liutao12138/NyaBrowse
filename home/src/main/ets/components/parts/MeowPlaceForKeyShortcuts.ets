@@ -54,6 +54,12 @@ export function MeowPlaceForKeyShortcuts(
         meow(`Focus Address Failed: ${e}`, `MeowPlaceForShortcuts`, meowLevel.WARN);
       }
     });
+    Blank().keyboardShortcut(myKey.searchInPage.value, myKey.searchInPage.keys, () => {
+      animateToImmediately(defaultAnimation(), () => {
+        myUi.inPageSearchShow = true;
+      });
+      meow(`Search In Page!`, `MeowPlaceForShortcuts`, meowLevel.WARN);
+    });
     Blank().keyboardShortcut(myKey.fullscreen.value, myKey.fullscreen.keys, () => {
       myUi.fullscreenFull();
       meow(`Fullscreen!`, `MeowPlaceForShortcuts`, meowLevel.WARN);

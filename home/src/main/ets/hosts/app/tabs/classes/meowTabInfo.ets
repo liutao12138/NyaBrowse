@@ -105,6 +105,12 @@ export class meowTabInfo {
   // History
   @Trace saveHistoryTimeoutId: number | undefined;
   lastSavedHistoryEntries: meowHistoryEntry[] = [];
+  // In-page search (Ctrl+F)
+  @Trace searchInputKey: string = ''; // Text currently in the search box.
+  @Trace searchedSearchKey: string = ''; // The query the last search ran for.
+  @Trace isSearching: boolean = false; // A search is active (matches highlighted).
+  @Trace searchResultIdx: number = -1; // Active match ordinal (0-based), -1 = none.
+  @Trace searchResultCount: number = 0; // Total matches.
   // Context menu UI
   @Trace offsetX: number = 0;
   @Trace offsetY: number = 0;
@@ -752,10 +758,85 @@ export class meowTabInfo {
   /**
    * Called when the tab is being closed.
    */
+  /**
+   * In-page search: run the query currently in the search box.
+   * Results arrive asynchronously through onSearchResultReceive (WebNode).
+   */
+  searchInPage() {
+    try {
+      this.controller?.searchAllAsync(this.searchInputKey);
+      this.isSearching = true;
+      this.searchedSearchKey = this.searchInputKey || '';
+      meow(`Submit in-page search for [${this.searchInputKey}]!`, 'meowTabInfo][searchInPage', meowLevel.INFO);
+    } catch (e) {
+      meow(`Failed to submit in-page search for [${this.searchInputKey}]: ${e}`, 'meowTabInfo][searchInPage', meowLevel.ERROR);
+    }
+  }
+
+  /**
+   * Jump to the previous match.
+   */
+  searchLast() {
+    try {
+      this.controller?.searchNext(false);
+    } catch (e) {
+      meow(`Failed to search last for [${this.searchedSearchKey}]: ${e}`, 'meowTabInfo][searchLast', meowLevel.ERROR);
+    }
+  }
+
+  /**
+   * Jump to the next match.
+   */
+  searchNext() {
+    try {
+      this.controller?.searchNext(true);
+    } catch (e) {
+      meow(`Failed to search next for [${this.searchedSearchKey}]: ${e}`, 'meowTabInfo][searchNext', meowLevel.ERROR);
+    }
+  }
+
+  /**
+   * Cancel the search and clear the highlights.
+   */
+  searchCancel() {
+    try {
+      this.controller?.clearMatches();
+    } catch (e) {
+      meow(`Failed to clear matches for [${this.searchedSearchKey}]: ${e}`, 'meowTabInfo][searchCancel', meowLevel.ERROR);
+    }
+    this.resetSearch();
+  }
+
+  /**
+   * Feed a search result event (from onSearchResultReceive) into the state.
+   * @param activeMatchOrdinal 0-based ordinal of the active match.
+   * @param numberOfMatches Total matches found.
+   * @param done True when the search operation finished.
+   */
+  onSearchResultReceive(activeMatchOrdinal: number, numberOfMatches: number, done: boolean) {
+    this.searchResultIdx = activeMatchOrdinal;
+    this.searchResultCount = numberOfMatches;
+    if (done) {
+      this.isSearching = false;
+    }
+  }
+
+  /**
+   * Drop all search state (tab close / new search).
+   */
+  resetSearch() {
+    this.searchInputKey = '';
+    this.searchedSearchKey = '';
+    this.isSearching = false;
+    this.searchResultIdx = -1;
+    this.searchResultCount = 0;
+  }
+
   onClose(preserveWebState: boolean = false) {
     clearTimeout(this.saveHistoryTimeoutId);
     clearTimeout(this.wsBackupReqTmId);
     redirectGuardClear(this);
+    this.resetSearch(); // Drop any active in-page search with the tab.
     // Always purge the on-disk state files: an incognito tab may have written
     // some before being flagged, and normal tabs must leave no trace either.
     // Exception: a closed tab kept on the recently-closed stack preserves its

@@ -117,6 +117,10 @@
       "value": "空空如也。ヽ（´ー｀）┌"
     },
     {
+      "name": "SearchInPage_noTab",
+      "value": "没有可查找的标签页。"
+    },
+    {
       "name": "General_noChange",
       "value": "无变更。ヽ（´ー｀）┌"
     },
@@ -263,6 +267,14 @@
     {
       "name": "Settings_category_appearance_colors_nightAutoToggle",
       "value": "夜间自动切换（日出 / 日落）"
+    },
+    {
+      "name": "Settings_category_appearance_colors_nightManual",
+      "value": "手动深色时段（小时）"
+    },
+    {
+      "name": "Settings_category_appearance_colors_nightManualHint",
+      "value": "从起始小时到结束小时保持深色，时段可跨午夜。"
     },
     {
       "name": "Settings_category_history",
@@ -573,6 +585,10 @@
       "value": "󰁱  聚焦地址栏"
     },
     {
+      "name": "KeyShortcuts_searchInPage",
+      "value": "󰖳  页内查找"
+    },
+    {
       "name": "KeyShortcuts_fullscreen",
       "value": "󰖶  全屏"
     },
@@ -787,6 +803,34 @@
     {
       "name": "Downloads_custom",
       "value": "自定义下载"
+    },
+    {
+      "name": "Downloads_filter_all",
+      "value": "全部"
+    },
+    {
+      "name": "Downloads_filter_image",
+      "value": "图片"
+    },
+    {
+      "name": "Downloads_filter_video",
+      "value": "视频"
+    },
+    {
+      "name": "Downloads_filter_audio",
+      "value": "音频"
+    },
+    {
+      "name": "Downloads_filter_archive",
+      "value": "压缩包"
+    },
+    {
+      "name": "Downloads_filter_doc",
+      "value": "文档"
+    },
+    {
+      "name": "Downloads_filter_other",
+      "value": "其他"
     },
     {
       "name": "Downloads_overview",

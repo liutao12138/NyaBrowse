@@ -81,6 +81,8 @@ export class meowUiHost {
   @Trace titleBarHidden: boolean = false;
   // Standalone tab switcher sheet (Pure-browser style). Toggled by the tabs button.
   @Trace showTabsSheet: boolean = false;
+  // In-page search bar (Ctrl+F). Shown as a bottom overlay when open.
+  @Trace inPageSearchShow: boolean = false;
   @Trace sidebarPage: string = UnifiedButtonsType.HISTORIES;
   @Trace showSidebar: boolean = false;
   @Trace sideAreaWidth: number = 0; // The side area includes all things (Vertical tabs, side bar panels)
@@ -247,6 +249,15 @@ export class meowUiHost {
 
     if (this.addressBarFocused) {
       this.requestAddressBarBlur(uiContext);
+      return true;
+    }
+
+    // Close the in-page search bar (Ctrl+F) first.
+    if (this.inPageSearchShow) {
+      animateToImmediately(defaultAnimation(), () => {
+        this.inPageSearchShow = false;
+      });
+      this.myTabs.currentTabSearchCancel();
       return true;
     }
 

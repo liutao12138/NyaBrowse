@@ -46,6 +46,26 @@ export function nightModeDesired(date: Date = new Date(), latitude: number = DEF
 }
 
 /**
+ * Returns true if the manual dark window covers the given time.
+ * The window runs from `from` (inclusive) to `to` (exclusive) and may wrap
+ * past midnight (e.g. from 23 to 7 covers 23:00 - 06:59).
+ * @param date The moment to evaluate.
+ * @param from Start hour (0-23).
+ * @param to End hour (0-23).
+ * @returns true when dark.
+ */
+export function nightManualWindowCovers(date: Date, from: number, to: number): boolean {
+  const h = date.getHours();
+  if (from === to) {
+    return false; // A zero-length window never covers.
+  }
+  if (from < to) {
+    return h >= from && h < to; // Same-day window, e.g. 1 - 7.
+  }
+  return h >= from || h < to; // Wrapping window, e.g. 23 - 7.
+}
+
+/**
  * Applies the desired night mode when the setting is on. Call this on launch
  * and from the periodic refresh timer.
  *
@@ -57,11 +77,21 @@ export function refreshNightMode() {
   if (!mySettings || !mySettings.ready) {
     return; // Settings not loaded yet; retry on the next tick.
   }
-  if (!(mySettings.settingsData[96].value as boolean)) {
-    return; // Auto toggle off: the system color mode wins again.
+  const autoOn = mySettings.settingsData[96].value as boolean;
+  const manualOn = mySettings.settingsData[105].value as boolean;
+  if (!autoOn && !manualOn) {
+    return; // Neither auto nor manual: the system color mode wins again.
+  }
+  // Manual window wins over the solar rule when both are on.
+  let desiredDark: boolean;
+  if (manualOn) {
+    const from = mySettings.settingsData[106].value as number;
+    const to = mySettings.settingsData[107].value as number;
+    desiredDark = nightManualWindowCovers(new Date(), from, to);
+  } else {
+    desiredDark = nightModeDesired();
   }
   const myApp = getCreateMyApp();
-  const desiredDark = nightModeDesired();
   if (myApp.dark === desiredDark) {
     return; // Already there.
   }
@@ -72,5 +102,5 @@ export function refreshNightMode() {
       myUi.updateWindowBackgroundColor();
     }
   }
-  meow(`Night mode auto toggle switched to ${desiredDark ? 'dark' : 'light'}.`, 'nightMode', meowLevel.INFO);
+  meow(`Night mode switched to ${desiredDark ? 'dark' : 'light'} (${manualOn ? 'manual window' : 'auto toggle'}).`, 'nightMode', meowLevel.INFO);
 }

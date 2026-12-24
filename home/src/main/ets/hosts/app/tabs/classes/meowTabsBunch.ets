@@ -625,6 +625,80 @@ export class meowTabsBunch {
     printWeb(this.currentTab?.controller);
   }
 
+  // --- In-page search (Ctrl+F) ---
+
+  /**
+   * Sets the current tab's search box text.
+   */
+  currentTabSearchSetKey(searchKey: string) {
+    if (this.currentTab) {
+      this.currentTab.searchInputKey = searchKey;
+    }
+  }
+
+  /**
+   * Runs the current search box query on the current tab.
+   */
+  currentTabSearchSubmit() {
+    this.currentTab?.searchInPage();
+  }
+
+  /**
+   * Jumps to the previous match on the current tab.
+   */
+  currentTabSearchLast() {
+    this.currentTab?.searchLast();
+  }
+
+  /**
+   * Jumps to the next match on the current tab.
+   */
+  currentTabSearchNext() {
+    this.currentTab?.searchNext();
+  }
+
+  /**
+   * Cancels the search on the current tab.
+   */
+  currentTabSearchCancel() {
+    this.currentTab?.searchCancel();
+  }
+
+  /**
+   * The current tab's search box text.
+   */
+  get currentTabSearchInputKey() {
+    return this.currentTab?.searchInputKey;
+  }
+
+  /**
+   * The query the current tab last searched for.
+   */
+  get currentTabSearchSearchedKey() {
+    return this.currentTab?.searchedSearchKey;
+  }
+
+  /**
+   * Whether the current tab has an active search.
+   */
+  get currentTabSearchIsSearching() {
+    return this.currentTab?.isSearching;
+  }
+
+  /**
+   * The active match ordinal on the current tab (0-based, -1 = none).
+   */
+  get currentTabSearchIdx() {
+    return this.currentTab?.searchResultIdx;
+  }
+
+  /**
+   * The total match count on the current tab.
+   */
+  get currentTabSearchResultCount() {
+    return this.currentTab?.searchResultCount;
+  }
+
   saveCurrent() {
     archiveWeb(this.currentTab?.controller);
   }

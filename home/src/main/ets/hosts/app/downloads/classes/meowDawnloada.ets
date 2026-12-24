@@ -2,6 +2,8 @@ import lazy { common } from "@kit.AbilityKit";
 import lazy { AppStorageV2, UIContext } from "@kit.ArkUI";
 import lazy { webview } from "@kit.ArkWeb";
 import lazy { fastbuffer } from "@kit.ArkTS";
+import { fileIo as fs } from "@kit.CoreFileKit";
+import { http } from "@kit.NetworkKit";
 import { isBackgroundDataTransferRunning, publishDownloadNotice, requestBackgroundDataTransfer, stopBackgroundDataTransfer, updateBackgroundDataTransferProcess } from "../../../../catstypicalframework/utils/background";
 import lazy { meow, meowLevel } from "../../../../catstypicalframework/utils/catsLogger";
 import { readArrayBuffer, saveHybridSafe, addUnitsToSize, makeFilenameLegal, retrieveDownloadDirectory, showInFiles, uri_2_path } from "../../../../catstypicalframework/utils/storage";
@@ -33,6 +35,8 @@ export class meowDawnloada {
   // Queue: meowDawnloadaItems waiting for a concurrency slot (PENDING state).
   private queuedItems: meowDawnloadaItem[] = [];
   private savingQueued: boolean = false;
+  // Type filter: '' = all, otherwise a category key (see downloadFilterCategories).
+  @Trace filter: string = '';
 
   constructor(savePath: string = '') {
     this.savePath = savePath;
@@ -182,8 +186,10 @@ export class meowDawnloada {
         const name = item.getSuggestedFileName() || meowItem.fileName || 'download';
         targetPath = uri_2_path(name);
       }
-      item.start(targetPath);
       meowItem.targetPath = targetPath;
+      // Resume from the bytes already on disk when the server supports Range;
+      // a plain start() would overwrite the partial file from zero.
+      this.downloadResumable(item.getUrl(), targetPath, meowItem.fileName);
       meow(`retryDownload: [${item.getGuid()}][${item.getUrl()}] → [${targetPath}]`, 'meowDawnloada][retryDownload', meowLevel.WARN);
       if (!isBackgroundDataTransferRunning()) {
         requestBackgroundDataTransfer();
@@ -297,6 +303,82 @@ export class meowDawnloada {
   }
 
   /**
+   * Download a url with HTTP Range resume support.
+   *
+   * The webview download path cannot resume a broken transfer, so this manual
+   * path exists for retry: it probes the server for Range support, then appends
+   * to the existing file from the byte we already have. Falls back to a plain
+   * GET when the server ignores Range (no 206).
+   * @param url The url to download.
+   * @param targetPath The absolute destination path (existing bytes are kept).
+   * @param fileName The file name for the record.
+   */
+  async downloadResumable(url: string, targetPath: string, fileName: string) {
+    meow(`downloadResumable: [${url}] → [${targetPath}]`, 'meowDawnloada][downloadResumable', meowLevel.WARN);
+    const context = UIContext.getLastFocusedUIContext()?.getHostContext() as common.UIAbilityContext;
+    if (!context) {
+      meow(`downloadResumable: no context`, 'meowDawnloada][downloadResumable', meowLevel.ERROR);
+      return;
+    }
+    // Existing bytes on disk = the resume offset.
+    let start = 0;
+    try {
+      const file = fs.openSync(targetPath, fs.OpenMode.READ_ONLY);
+      const stat = fs.statSync(targetPath);
+      start = stat.size;
+      fs.closeSync(file);
+    } catch (e) {
+      start = 0; // No file yet: fresh download.
+    }
+    // Probe + fetch with Range when possible.
+    const headers: Record<string, string> = {};
+    if (start > 0) {
+      headers['Range'] = `bytes=${start}-`;
+    }
+    const request = http.createHttp();
+    request.request(url, {
+      method: http.RequestMethod.GET,
+      header: headers,
+      expectDataType: http.HttpDataType.ARRAY_BUFFER,
+      connectTimeout: 15000,
+      readTimeout: 60000
+    }, (err, resp) => {
+      try { request.destroy(); } catch (e) { /* ignore */ }
+      if (err) {
+        meow(`downloadResumable failed: ${err.message}`, 'meowDawnloada][downloadResumable', meowLevel.ERROR);
+        return;
+      }
+      const code = resp?.responseCode ?? 0;
+      if (code === 416) {
+        // Already have everything (or the server says the range is unsatisfiable).
+        meow(`downloadResumable: 416 for [${url}], nothing to do`, 'meowDawnloada][downloadResumable', meowLevel.WARN);
+        return;
+      }
+      if (code !== 200 && code !== 206) {
+        meow(`downloadResumable: HTTP ${code} for [${url}]`, 'meowDawnloada][downloadResumable', meowLevel.ERROR);
+        return;
+      }
+      const data = resp?.result as ArrayBuffer;
+      if (!data) {
+        meow(`downloadResumable: empty body for [${url}]`, 'meowDawnloada][downloadResumable', meowLevel.ERROR);
+        return;
+      }
+      if (code === 206 && start > 0) {
+        // Append to the existing file.
+        const file = fs.openSync(targetPath, fs.OpenMode.READ_WRITE);
+        fs.writeSync(file.fd, data, { offset: start });
+        fs.closeSync(file);
+      } else {
+        // 200 (fresh) or a server that ignored Range: write from scratch.
+        const file = fs.openSync(targetPath, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
+        fs.writeSync(file.fd, data);
+        fs.closeSync(file);
+      }
+      meow(`downloadResumable done: [${url}] ${start}+${data.byteLength} bytes`, 'meowDawnloada][downloadResumable', meowLevel.WARN);
+    });
+  }
+
+  /**
    * Get the meowDawnloadaItem of a webview.WebDownloadItem.
    * @param webDlItem The webview.WebDownloadItem.
    * @returns The meowDawnloadaItem or undefined if not found (Which indicates a bug).
@@ -374,6 +456,43 @@ export class meowDawnloada {
       next.state = webview.WebDownloadState.IN_PROGRESS;
     }
     this.savingQueued = false;
+  }
+
+  // --- Type filter ---
+
+  /**
+   * The category a download belongs to, derived from its MIME type.
+   * @param mimeType The item's MIME type.
+   * @returns A category key: 'image' | 'video' | 'audio' | 'archive' | 'doc' | 'other'.
+   */
+  static categoryOf(mimeType: string): string {
+    const t = (mimeType || '').toLowerCase();
+    if (t.startsWith('image/')) {
+      return 'image';
+    }
+    if (t.startsWith('video/')) {
+      return 'video';
+    }
+    if (t.startsWith('audio/')) {
+      return 'audio';
+    }
+    if (t.includes('zip') || t.includes('rar') || t.includes('7z') || t.includes('tar') || t.includes('gzip') || t.includes('x-bzip') || t.includes('x-xz')) {
+      return 'archive';
+    }
+    if (t.includes('pdf') || t.includes('document') || t.includes('word') || t.includes('excel') || t.includes('powerpoint') || t.includes('text')) {
+      return 'doc';
+    }
+    return 'other';
+  }
+
+  /**
+   * The filtered list shown in the panel.
+   */
+  get filteredItems(): meowDawnloadaItem[] {
+    if (!this.filter) {
+      return this.items;
+    }
+    return this.items.filter((item) => meowDawnloada.categoryOf(item.mimeType) === this.filter);
   }
 
   // --- Persistence ---

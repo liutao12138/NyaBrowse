@@ -24,6 +24,7 @@ export const standardComponentHeight = 40;
 export const standardSpacing = 8;
 export const minimumCardWidth = 520; // Minimum width required for cards (e.g. in a multi-column waterFlow)
 export const textInputSlimHeight = 36;
+export const searchInPageInputId = `MeowSearchInPage_input`; // Focus id of the in-page search bar input.
 
 export const meowFlexOptions: FlexOptions = {
   wrap: FlexWrap.Wrap,

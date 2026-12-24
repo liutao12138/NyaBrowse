@@ -159,4 +159,8 @@ export let defaultSettingsEntries: meowSettingsEntry[] = [
   // VPN split tunneling
   new meowSettingsEntry('vpn_routing', meowSettingsEntryType.STRING, 'split'), // #103, 'split' | 'all' | 'none', see meowVpnRouting
   new meowSettingsEntry('vpn_direct_domains', meowSettingsEntryType.STRING_ARRAY, ''), // #104, extra domains kept on the local connection while the VPN is on
+  // Night mode manual window
+  new meowSettingsEntry('night_manual', meowSettingsEntryType.BOOLEAN, 'false'), // #105, force dark between the two hours below regardless of sunrise / sunset
+  new meowSettingsEntry('night_manual_from', meowSettingsEntryType.NUMBER, '23'), // #106, manual dark window start hour (0-23)
+  new meowSettingsEntry('night_manual_to', meowSettingsEntryType.NUMBER, '7'), // #107, manual dark window end hour (0-23)
 ];

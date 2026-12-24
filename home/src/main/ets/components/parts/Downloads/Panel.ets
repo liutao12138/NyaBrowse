@@ -29,14 +29,32 @@ export struct DownloadsPanel {
 
   build() {
     Column({ space: standardSpacing }) {
+      // Type filter chips
+      if (this.myDawn.items.length > 0) {
+        Scroll() {
+          Row({ space: standardSpacing }) {
+            this.filterChip('', $r('app.string.Downloads_filter_all'));
+            this.filterChip('image', $r('app.string.Downloads_filter_image'));
+            this.filterChip('video', $r('app.string.Downloads_filter_video'));
+            this.filterChip('audio', $r('app.string.Downloads_filter_audio'));
+            this.filterChip('archive', $r('app.string.Downloads_filter_archive'));
+            this.filterChip('doc', $r('app.string.Downloads_filter_doc'));
+            this.filterChip('other', $r('app.string.Downloads_filter_other'));
+          }
+        }
+        .scrollable(ScrollDirection.Horizontal)
+        .scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring)
+        .width('100%');
+      }
       Scroll() {
         Column({ space: standardSpacing }) {
-          if (this.myDawn.items.length == 0) {
+          if (this.myDawn.filteredItems.length == 0) {
             Text($r('app.string.General_empty')).attributeModifier(new MooTextModifier(mooTextType.TITLE))
               .layoutWeight(1).width('100%')
               .opacity(0.5).textAlign(TextAlign.Center).padding(standardSpacing * 2);
           } else {
-            Repeat(this.myDawn.items)
+            Repeat(this.myDawn.filteredItems)
               .each((item) => {
                 UniContentCard({
                   title: `${item.item.fileName} (${item.item.progress}%)`, icon: symbolForFileType(item.item.mimeType),
@@ -189,6 +207,22 @@ export struct DownloadsPanel {
     }
     .padding(this.needPadding ? standardSpacing : 0)
     .layoutWeight(1);
+  }
+
+  /**
+   * A type-filter chip. The active one is highlighted.
+   * @param key The category key ('' = all).
+   * @param label The chip label.
+   */
+  @Builder
+  filterChip(key: string, label: ResourceStr) {
+    MooCapsuleButton({
+      text: label,
+      clickAction: () => {
+        this.myDawn.filter = key;
+      }
+    })
+    .opacity(this.myDawn.filter == key ? 1 : 0.55);
   }
 
   /**
