@@ -361,8 +361,20 @@ struct MeowVideoPlayer {
           MooSymbolButton({
             icon: $r('sys.symbol.video_speed'),
             clickAction: () => {
+              // Exact hit advances one step; an off-ladder rate (a site that
+              // set its own playbackRate) lands on the nearest step instead of
+              // snapping back to 1x.
               const cur = playerRateSteps.indexOf(this.pk.playerRate);
-              const idx = cur < 0 ? 2 : cur;
+              let idx: number;
+              if (cur >= 0) {
+                idx = cur;
+              } else {
+                idx = 0;
+                for (let i = 1; i < playerRateSteps.length; i++) {
+                  if (Math.abs(playerRateSteps[i] - this.pk.playerRate) <
+                    Math.abs(playerRateSteps[idx] - this.pk.playerRate)) idx = i;
+                }
+              }
               this.pk.setPlayerRate(playerRateSteps[(idx + 1) % playerRateSteps.length]);
             }
           });

@@ -337,10 +337,11 @@ export function videoMediaBridgeScript(): string {
       window.__meowMediaState = {
         t: v ? v.currentTime : 0,
         d: v && isFinite(v.duration) ? v.duration : 0,
-        p: v ? v.paused : true
+        p: v ? v.paused : true,
+        r: v ? v.playbackRate : 1
       };
     } catch (e) {
-      window.__meowMediaState = { t: 0, d: 0, p: true };
+      window.__meowMediaState = { t: 0, d: 0, p: true, r: 1 };
     }
   }
 
