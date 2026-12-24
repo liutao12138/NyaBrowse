@@ -314,6 +314,69 @@ export class meowHistoryChunk {
   }
 
   /**
+   * Retitles the entries at the given timestamps, in place — both the on-disk
+   * chunk file and the in-memory entries cache. Used when a later visit to the
+   * same URL carries a fresher title: instead of delete-then-readd (which loses
+   * the original timestamp and position), we just rewrite the title line.
+   * @param titleByTime Map of timestamp -> new title.
+   * @returns true if the file was rewritten (or nothing needed rewriting).
+   */
+  async retitleHistory(titleByTime: Map<number, string>): Promise<boolean> {
+    if (titleByTime.size === 0) {
+      return true;
+    }
+    const startTime = Date.now();
+
+    // Read full text.
+    let text = '';
+    try {
+      text = fastbuffer.from(await readArrayBufferConcurrent(this.chunkPath)).toString();
+    } catch (e) {
+      meow(`Error reading file: ${e}`, 'meowHistoryChunk][retitleHistory', meowLevel.ERROR);
+      return false;
+    }
+
+    // Rewrite title lines (each entry is 3 lines: title / url / time).
+    const lines = text.split('\n');
+    let changed = false;
+    for (let i = 0; i + 2 < lines.length; i += 3) {
+      const ts = parseInt(lines[i + 2], 10);
+      if (!Number.isNaN(ts) && titleByTime.has(ts)) {
+        const newTitle = titleByTime.get(ts)!;
+        if (lines[i] != newTitle) {
+          lines[i] = newTitle;
+          changed = true;
+        }
+      }
+    }
+    if (!changed) {
+      return true; // Nothing to do.
+    }
+
+    // Write.
+    const saveResult = await saveHybridSafe(this.chunkPath, lines.join('\n'), true) as boolean;
+    if (!saveResult) {
+      meow(`Failed to save chunk ${this.chunkPath} after retitling`, 'meowHistoryChunk][retitleHistory', meowLevel.ERROR);
+      return false;
+    }
+
+    // Sync the in-memory cache and rebuild the index (titles are tokenized).
+    if (this.entries) {
+      for (const entry of this.entries) {
+        const newTitle = titleByTime.get(entry.time);
+        if (newTitle != undefined && entry.title != newTitle) {
+          entry.title = newTitle;
+          entry.tokens = undefined; // Force re-tokenize on next index build.
+        }
+      }
+    }
+    await buildIndexToDisk(this.indexBasePath, this, false);
+    await this.loadIndexFromDisk(true);
+    meow(`Retitled ${titleByTime.size} entries in [${this.chunkPath}] (${Date.now() - startTime} ms)`, 'meowHistoryChunk][retitleHistory', meowLevel.INFO);
+    return true;
+  }
+
+  /**
    * Get the size of the chunk.
    * @returns The size.
    */

@@ -10,7 +10,11 @@ export function protectedResourceTypes_2_Permissions(prts: string[]) {
   let permissions: Permissions[] = [];
   for (const prt of prts) {
     switch (prt) {
-      // TODO: ProtectedResourceType.MidiSysex
+      case ProtectedResourceType.MidiSysex:
+        // MIDI sysex is a MIDI-device capability, not a runtime user-grantable
+        // permission: no ohos.permission.* maps to it, so there is nothing to
+        // request. Kept as an explicit no-op so the mapping stays total.
+        break;
       case ProtectedResourceType.AUDIO_CAPTURE:
         if (!permissions.includes('ohos.permission.MICROPHONE')) {
           permissions.push('ohos.permission.MICROPHONE');

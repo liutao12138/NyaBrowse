@@ -58,7 +58,11 @@ export class meowUiHost {
   @Trace windowAlias: string = '';
   @Trace windowObj: window.Window | undefined;
   @Trace windowStage: window.WindowStage | undefined;
-  @Trace workingDir: string; // TODO: Should be changed after setting ON / OFF being a zone.
+  // Working directory of this window's tab states. Lives under zones/<alias>
+  // when launched with a zone alias, else under continues/<windowId>. It is
+  // reassigned by setWindowAlias() (zone rename) and by earlyOnWindowStageCreate
+  // (restore path), so it must stay a plain @Trace field, not a getter.
+  @Trace workingDir: string;
   @Trace isZone: boolean = false;
   // Wants
   launchWant: Want;

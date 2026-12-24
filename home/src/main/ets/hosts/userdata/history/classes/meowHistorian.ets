@@ -224,6 +224,52 @@ export class meowHistorian {
   }
 
   /**
+   * Retitles existing history entries in place, by timestamp. Used when a
+   * later visit to the same URL brings a fresher title: the old entries keep
+   * their timestamps and positions, only the title line is rewritten.
+   * @param titleByTime Map of timestamp -> new title.
+   * @returns true if all affected chunks were rewritten.
+   */
+  async retitleHistory(titleByTime: Map<number, string>): Promise<boolean> {
+    if (!this.tryLock()) {
+      meow(`Busy. Rejected retitle.`, 'meowHistorian][retitleHistory', meowLevel.WARN);
+      return false;
+    }
+    try {
+      if (titleByTime.size === 0) {
+        return true;
+      }
+      const startTime = Date.now();
+
+      // Group timestamps by their chunk file, then retitle each affected chunk.
+      const pathTsMap = new Map<string, Map<number, string>>();
+      titleByTime.forEach((newTitle: string, ts: number) => {
+        const filePath = `${this.chunkBasePath}/${this.historyChunkName(ts)}`;
+        let map = pathTsMap.get(filePath);
+        if (!map) {
+          map = new Map<number, string>();
+          pathTsMap.set(filePath, map);
+        }
+        map.set(ts, newTitle);
+      });
+
+      const tasks: Promise<boolean>[] = [];
+      pathTsMap.forEach((map: Map<number, string>, filePath: string) => {
+        const chunkIndex: number = this.chunks.findIndex(ck => ck.chunkPath == filePath);
+        if (chunkIndex >= 0) {
+          tasks.push(this.chunks[chunkIndex].retitleHistory(map));
+        }
+      });
+      const results = await Promise.all(tasks);
+
+      meow(`Retitled history. (${Date.now() - startTime} ms)`, 'meowHistorian][retitleHistory', meowLevel.INFO);
+      return results.every(r => r);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /**
    * Empties the whole history: deletes every chunk file together with its index
    * files, drops the in-memory chunks and rewinds `lastUpdate`.
    *

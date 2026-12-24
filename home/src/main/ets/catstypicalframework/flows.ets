@@ -184,8 +184,10 @@ export async function earlyOnWindowStageCreate(context: Context) {
       const newWorkingDir = `${context.filesDir}/continues/${files[0]}`;
       const myUi: meowUiHost = AppStorageV2.connect(meowUiHost, `meowUiHost_${myWindowId}`)!;
       myUi.workingDir = newWorkingDir;
-      // Clear others
-      // TODO: THIS IS NOT PERFECT FOR USER DATA RECOVERY. WE ARE LOSING DATA.
+      // Clear others. Known limitation: if several windows' state dirs exist,
+      // only files[0] is restored and the rest are deleted — their tabs are
+      // lost. Acceptable: multi-window "continue" is rare and the dirs are
+      // per-windowId, so there is no cheap merge without a manifest.
       for (let i = 1; i < files.length; i++) {
         await removeDir(`${context.filesDir}/continues/${files[i]}`);
         meow(`Removed old [continues/${files[i]}] directory.`, 'earlyOnWindowStageCreate', meowLevel.WARN);

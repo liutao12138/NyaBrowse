@@ -471,8 +471,9 @@ export async function fileCopy(fullSourcePath: string, fullDestUri: string, over
     return false;
   }
 
-  // Copy
-  // TODO: Try to figure out a better way to copy with HarmonyOS APIs.
+  // Copy. fileIo has no streaming copy that also handles sandbox URIs, so we
+  // read the whole buffer and re-save it. Fine for the settings/bookmark sizes
+  // this is used for; would matter only for very large files.
   const a = await readArrayBuffer(fullSourcePath);
   if (a == undefined) {
     console.error(`[fileCopy] fileIo.copyFile(${fullSourcePath}, ${fullDestUri}, ${overwrite}) failed: arrayBuffer is undefined!`);

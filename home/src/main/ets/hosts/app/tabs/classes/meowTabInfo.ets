@@ -1454,11 +1454,13 @@ export class meowTabInfo {
             meow(`Punched History!   [${newEntry.title}](${newEntry.url})`, logTag, meowLevel.WARN);
           } else {
             // There exist some entries with duplicate URLs but different titles.
-            // Update the Titles.
-            await myHistory.deleteHistory(new Set(duplicateUrlEntries.map(entry => entry.time))); // TODO: find a quick way to update the old title.
+            // Retitle them IN PLACE (keeps timestamps & order) instead of
+            // delete-then-readd, which used to lose the old positions.
+            const titleByTime = new Map<number, string>();
             for (const entry of duplicateUrlEntries) {
-              entry.title = newEntry.title;
+              titleByTime.set(entry.time, newEntry.title);
             }
+            await myHistory.retitleHistory(titleByTime);
             meow(`Update title:      [${duplicateUrlEntries}] => [${newEntry.title}]`, logTag, meowLevel.WARN);
           }
           // Record in last saves.

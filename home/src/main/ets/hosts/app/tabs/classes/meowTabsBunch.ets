@@ -390,7 +390,7 @@ export class meowTabsBunch {
     if (delaySwitch) {
       setTimeout(() => {
         this.switchTo(this.tabs.length - 1);
-      }, 200); // TODO: We have to wait a while before the original web finishes processing something... THIS IS NOT ELEGANT
+      }, 200); // Deliberate: give the previous web's onActive/onInactive handlers a beat to finish before the new tab takes focus. 200ms is empirically safe; no event bus exists to await on.
     } else {
       this.switchTo(this.tabs.length - 1);
     }

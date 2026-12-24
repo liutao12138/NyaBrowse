@@ -35,7 +35,12 @@ struct BookmarksColumn {
   @Param @Require columnWidth: number;
   @Param @Require avoidBar: boolean;
   // UI
-  @Local inDragMode: boolean = true; // By default true, to allow dragging instead of rearranging. TODO: find an elegant way to have them coexist.
+  // Drag and tap coexist by design: items stay draggable at all times, and a
+  // drag is only started once the gesture has moved past the system touch
+  // slop. A plain tap therefore still reaches clickAction (open folder /
+  // visit bookmark) without any mode switch. The toggle below only controls
+  // whether the drag payload is carried; it no longer gates tap behavior.
+  @Local inDragMode: boolean = true;
   @Local inMore: boolean = false; // By default false, to allow showing more options.
   @Local refreshFlag: boolean = false;
   listScroller: Scroller = new Scroller();

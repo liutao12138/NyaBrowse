@@ -109,8 +109,9 @@ struct MeowWeb {
         .onlineImageAccess(!this.pk.xImage)
         .zoomControlAccess(getMySettings().settingsData[87].value as boolean) // Allow / block zoom
         .onKeyEvent((event) => {
-          // Listen to ctrl +-
-          // TODO: this is to keep the time order correct, NOT ELEGENT
+          // Listen to ctrl +-. The 10ms deferral lets the Web component's own
+          // key handling settle first, so the zoom level it reports is already
+          // updated when we re-read it. Not elegant, but ordering is what matters.
           setTimeout(() => {
             let ctrl: boolean | undefined = false;
             try {
