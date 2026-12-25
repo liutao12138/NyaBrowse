@@ -1,7 +1,7 @@
 import { defaultItemRadius } from "../../../../catstypicalframework/utils/ui";
 import { meowUiHost } from "../../../../hosts/system/windows/classes/meowUiHost";
 import { MooTextModifier } from "../../../common/MooTextModifier";
-import { standardComponentHeight, standardSpacing, textInputSlimHeight, titleTopLeftRightMargin, UnifiedButtonsType } from "../../../constants";
+import { defaultMooSymbolSize, standardComponentHeight, standardSpacing, textInputSlimHeight, titleTopLeftRightMargin, UnifiedButtonsType } from "../../../constants";
 import { defaultAnimation, secondRowAutoCollapse, titleBarPositionBottom } from "../../../settings";
 import { MeowButtonsSlot } from "../../MeowButtons/MeowButtonsSlot";
 import { MeowAddressBar } from "../addressBar/MeowAddressBar";
@@ -59,16 +59,27 @@ export function MeowTitleBar(myUi: meowUiHost, onToggleSecondRow?: () => void) {
 
       // New tab / incognito live in the tab switcher sheet (tabs button) and the more panel.
 
+      // Dedicated handle for the second row: a chevron that flips with the
+      // row state. The address bar swallows taps on the middle of the bar, so
+      // the row toggle lives here instead of on the bar itself.
+      SymbolGlyph(myUi.secondRowExpanded ? $r('sys.symbol.chevron_up') : $r('sys.symbol.chevron_down'))
+        .width(defaultMooSymbolSize)
+        .height(defaultMooSymbolSize)
+        .align(Alignment.Center)
+        .padding(5)
+        .borderRadius(defaultMooSymbolSize / 2)
+        .fontSize(21)
+        .hoverEffect(HoverEffect.Highlight)
+        .onClick(() => {
+          onToggleSecondRow?.();
+        })
+        .fontColor([$r('app.color.nya_button_ink')])
+
       MeowButtonsSlot(myUi, 79, compactTitleButtons);
     }
     .padding(myUi.titleTopCanShift && !titleBarPositionBottom() && (!myUi.showTabs || myUi.showingVerticalTabs) ? titleTopLeftRightMargin : 0)
     .height(textInputSlimHeight)
     .width('100%')
-    // Tapping the bar (not a button) toggles the second row. Buttons inside
-    // stop propagation themselves, so this never fights a button click.
-    .onClick(() => {
-      onToggleSecondRow?.();
-    })
 
     // Second row: page-action buttons under the title bar. Collapsed by
     // default; tapping the title bar toggles it, and choosing a button here
