@@ -310,14 +310,19 @@ export class meowVpnTunnel {
     return new Promise<void>((resolve: (v: void) => void, reject: (e: Error) => void): void => {
       let done = false;
       const timer = setTimeout((): void => {
+        meow(`tlsHandshake TIMER fired done=${done} ${node.server}`, 'meowVpnTunnel', meowLevel.WARN);
         if (done) {
           return;
         }
         done = true;
         reject(new Error(`tls handshake timeout ${MEOW_TLS_HANDSHAKE_MS}ms`));
       }, MEOW_TLS_HANDSHAKE_MS);
+      meow(`tlsHandshake begin ${node.server}:${node.port} type=[${node.type}]`, 'meowVpnTunnel', meowLevel.WARN);
       tls.bind({ address: '0.0.0.0', port: 0, family: 1 })
-        .then((): Promise<void> => tls.connect(opts))
+        .then((): Promise<void> => {
+          meow(`tlsHandshake bound, connecting ${node.server}:${node.port}`, 'meowVpnTunnel', meowLevel.WARN);
+          return tls.connect(opts);
+        })
         .then((): void => {
           if (done) {
             return;
