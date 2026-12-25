@@ -211,8 +211,12 @@ export class meowVpnTunnel {
       sess.tls.send(pending.buffer).catch((e: Error): void => {
         meow(`tls forward failed id=${sess.client.clientId}: ${e}`, 'meowVpnTunnel', meowLevel.WARN);
       });
+    } else if (sess.stage === 2 && sess.mode === meowPipeMode.SS && sess.up && this.activeNode) {
+      // SS: every later client write is a fresh AEAD frame; decrypt and pump.
+      const pending = sess.buf;
+      sess.buf = new Uint8Array(0);
+      this.ssDrainBuf(pending, sess, this.activeNode, sess.up);
     }
-    // stage 2 plain SS: bytes are pumped by the upstream handler / mode.
   }
 
   /**
@@ -847,6 +851,18 @@ export class meowVpnTunnel {
    * The SOCKS destination bytes (ATYP + host + port) carried in the first PSH.
    */
   private socksDestBytes(host: string, port: number): Uint8Array {
+    // IPv6 addresses arrive wrapped in [..] from the SOCKS ATYP 0x04 parse;
+    // they must go out as ATYP 0x04 + 16 raw bytes, not as a domain string.
+    if (host.length > 2 && host.charCodeAt(0) === 0x5b /* [ */) {
+      const out: number[] = [0x04];
+      const hex = host.substring(1, host.length - 1).split(':');
+      for (let i = 0; i < 8; i++) {
+        const w = parseInt(hex[i], 16);
+        out.push((w >>> 8) & 0xff, w & 0xff);
+      }
+      out.push((port >>> 8) & 0xff, port & 0xff);
+      return new Uint8Array(out);
+    }
     const out: number[] = [0x03, host.length];
     for (let i = 0; i < host.length; i++) {
       out.push(host.charCodeAt(i));
@@ -917,31 +933,36 @@ export class meowVpnTunnel {
    * plaintext upstream. Remaining bytes stay buffered for the next frame.
    */
   private ssDrain(sess: meowTunnelSession, node: meowVpnNode, up: socket.TCPSocket): void {
-    const key = ssKeyOf(node.credential);
-    while (sess.buf.length >= 12) {
-      const salt = sess.buf.subarray(0, 12);
-      // We cannot know the frame length until it is complete; AEAD frames are
-      // self-delimiting only by the tag, so we treat the whole remaining
-      // buffer as one frame (the client sends the request in one write).
-      const body = sess.buf.subarray(12);
-      if (body.length < 16) {
-        return; // Need at least a tag.
-      }
-      this.ssDecrypt(key, salt, body).then((plain: Uint8Array): void => {
-        if (sess.closed) {
-          return;
-        }
-        up.send({ data: plain.buffer }).catch((e: Error): void => {
-          meow(`ss forward failed: ${e}`, 'meowVpnTunnel', meowLevel.WARN);
-        });
-      }).catch((e: Error): void => {
-        meow(`ss decrypt failed: ${e}`, 'meowVpnTunnel', meowLevel.WARN);
-        this.fail(sess);
-        return;
-      });
-      sess.buf = new Uint8Array(0);
-      return;
+    this.ssDrainBuf(sess.buf, sess, node, up);
+    sess.buf = new Uint8Array(0);
+  }
+
+  /**
+   * Drains one AEAD frame from `buf` (a snapshot of the client bytes) and
+   * pumps the plaintext upstream. Used both for the initial buffered request
+   * and for every later client write once the tunnel is up.
+   */
+  private ssDrainBuf(buf: Uint8Array, sess: meowTunnelSession, node: meowVpnNode, up: socket.TCPSocket): void {
+    if (buf.length < 12) {
+      return; // Need at least the 12-byte salt.
     }
+    const key = ssKeyOf(node.credential);
+    const salt = buf.subarray(0, 12);
+    const body = buf.subarray(12);
+    if (body.length < 16) {
+      return; // Need at least a tag.
+    }
+    this.ssDecrypt(key, salt, body).then((plain: Uint8Array): void => {
+      if (sess.closed) {
+        return;
+      }
+      up.send({ data: plain.buffer }).catch((e: Error): void => {
+        meow(`ss forward failed: ${e}`, 'meowVpnTunnel', meowLevel.WARN);
+      });
+    }).catch((e: Error): void => {
+      meow(`ss decrypt failed: ${e}`, 'meowVpnTunnel', meowLevel.WARN);
+      this.fail(sess);
+    });
   }
 
   /**
@@ -996,6 +1017,30 @@ export class meowVpnTunnel {
         // Already gone.
       }
       sess.up = null;
+    }
+    if (sess.tls) {
+      try {
+        sess.tls.close();
+      } catch (e) {
+        // Already gone.
+      }
+      sess.tls = null;
+    }
+    if (sess.tlsUp && sess.tlsUp !== sess.tls) {
+      try {
+        sess.tlsUp.close();
+      } catch (e) {
+        // Already gone.
+      }
+    }
+    sess.tlsUp = null;
+    if (sess.quic) {
+      try {
+        sess.quic.close();
+      } catch (e) {
+        // Already gone.
+      }
+      sess.quic = null;
     }
   }
 }
@@ -1106,6 +1151,19 @@ class meowQuicConn {
     this.port = port;
     this.password = password;
     this.sni = sni;
+  }
+
+  /** Tears the UDP socket down so a closed session does not leak it. */
+  close(): void {
+    if (this.udp) {
+      try {
+        this.udp.close();
+      } catch (e) {
+        // Already gone.
+      }
+      this.udp = null;
+    }
+    this.streamOpen = false;
   }
 
   /** Binds the UDP socket, runs the handshake, then marks the stream open. */
