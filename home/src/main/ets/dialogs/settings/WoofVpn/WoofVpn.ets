@@ -346,7 +346,8 @@ struct VpnPanel {
    * list component's in-place edits land on the stored value.
    */
   directDomainList(): string[] {
-    return getMySettings().settingsData[104].value as string[];
+    const v = getMySettings().settingsData[104].value;
+    return Array.isArray(v) ? v as string[] : [];
   }
 
   /**

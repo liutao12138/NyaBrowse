@@ -694,8 +694,9 @@ export class meowVpnHost {
         merged.push(domain);
       }
     }
-    const extra = getMySettings().settingsData[VPN_DIRECT_INDEX].value as string[];
-    for (const raw of extra ?? []) {
+    const extraRaw = getMySettings().settingsData[VPN_DIRECT_INDEX].value;
+    const extra: string[] = Array.isArray(extraRaw) ? extraRaw as string[] : [];
+    for (const raw of extra) {
       const domain = bareDomainOf(raw);
       if (domain && !seen.has(domain)) {
         seen.add(domain);

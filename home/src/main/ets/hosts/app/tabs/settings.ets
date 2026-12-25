@@ -243,5 +243,6 @@ export function vpnRoutingMode() {
  * @returns The domain list.
  */
 export function vpnDirectDomains() {
-  return getMySettings().settingsData[104].value as string[];
+  const v = getMySettings().settingsData[104].value;
+  return Array.isArray(v) ? v as string[] : [];
 }
