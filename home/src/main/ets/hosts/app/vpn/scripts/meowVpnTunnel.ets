@@ -441,6 +441,25 @@ export class meowVpnTunnel {
         this.sendRaw(sess, new Uint8Array([0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0]));
         sess.mode = meowPipeMode.RAW;
         sess.tls = tls;
+        // trojan needs its 56-byte head BEFORE any client byte: hex
+        // sha256(password) + CRLF + command(0x01 TCP) + ATYP dest + CRLF
+        // (sb_trojan_proto.go ClientHandshakeRaw). anytls carries its own
+        // session layer instead and must NOT get this head.
+        if (node.type === 'trojan') {
+          this.trojanHandshake(sess, tls, node).then((): void => {
+            if (sess.closed) {
+              return;
+            }
+            if (sess.buf.length > 0) {
+              const pending = sess.buf;
+              sess.buf = new Uint8Array(0);
+              tls.send(pending.buffer).catch((e: Error): void => {
+                meow(`tls forward failed: ${e}`, 'meowVpnTunnel', meowLevel.WARN);
+              });
+            }
+          });
+          return;
+        }
         if (sess.buf.length > 0) {
           const pending = sess.buf;
           sess.buf = new Uint8Array(0);
@@ -752,6 +771,33 @@ export class meowVpnTunnel {
     out[17] = 0x00; // no additional auth
     out.set(dest, 18);
     return out;
+  }
+
+  /**
+   * Sends the trojan client head over the live TLS stream: 56-byte hex
+   * sha256(password) + CRLF + command 0x01 (TCP) + ATYP destination + CRLF.
+   * Mirrors sb_trojan_proto.go ClientHandshakeRaw exactly.
+   */
+  private async trojanHandshake(sess: meowTunnelSession, tls: socket.TLSSocket, node: meowVpnNode): Promise<void> {
+    const md = cryptoFramework.createMd('SHA256');
+    await md.update({ data: new Uint8Array(buffer.from(node.credential, 'utf-8').buffer) });
+    const hash = new Uint8Array((await md.digest()).data);
+    let key = '';
+    for (let i = 0; i < 32; i++) {
+      key += hash[i].toString(16).padStart(2, '0');
+    }
+    const head = new Uint8Array(56 + 2 + 1 + this.socksDestBytes(sess.destHost, sess.destPort).length + 2);
+    for (let i = 0; i < 56; i++) {
+      head[i] = key.charCodeAt(i);
+    }
+    head[56] = 0x0d;
+    head[57] = 0x0a;
+    head[58] = 0x01; // command: TCP
+    const dest = this.socksDestBytes(sess.destHost, sess.destPort);
+    head.set(dest, 59);
+    head[59 + dest.length] = 0x0d;
+    head[59 + dest.length + 1] = 0x0a;
+    await tls.send(head.buffer);
   }
 
   /**
