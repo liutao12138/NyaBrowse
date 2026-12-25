@@ -50,6 +50,10 @@ const VPN_NODE_INDEX = 93; // 'vpn_node'
 const VPN_ENABLED_INDEX = 94; // 'vpn_enabled'
 const VPN_ROUTING_INDEX = 103; // 'vpn_routing'
 const VPN_DIRECT_INDEX = 104; // 'vpn_direct_domains'
+const VPN_AUTO_UPDATE_INDEX = 109; // 'vpn_auto_update'
+
+// How often the active subscription is refreshed from its URL (24 hours).
+const AUTO_UPDATE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 // How long a cached DNS answer stays good (4 hours).
 const DNS_CACHE_TTL = 4 * 60 * 60 * 1000;
@@ -137,6 +141,10 @@ export class meowVpnHost {
   private autoRouteTimer: number = -1;
   /** True while an auto-route pass is running, so ticks never overlap. */
   private autoRouteRunning: boolean = false;
+  /** Handle of the pending subscription auto-update tick, -1 when idle. */
+  private autoUpdateTimer: number = -1;
+  /** True while a subscription auto-update pass is running. */
+  private autoUpdateRunning: boolean = false;
   /** The local SOCKS5 bridge ArkWeb is pointed at (see meowVpnTunnel). */
   private tunnel: meowVpnTunnel = new meowVpnTunnel();
 
@@ -205,6 +213,77 @@ export class meowVpnHost {
         this.applyProxy(target);
       }
       this.scheduleAutoRoute();
+    }
+    // Kick off the subscription auto-update loop (no-op when disabled).
+    this.scheduleAutoUpdate();
+  }
+
+  // =====================================================================
+  // Subscription auto-update
+  // =====================================================================
+
+  /**
+   * Keeps the subscription auto-update loop alive. Called once after restore;
+   * refreshes the ACTIVE source from its URL on launch and then every 24 h,
+   * but only while the #109 switch is on. A no-op when already scheduled.
+   */
+  scheduleAutoUpdate() {
+    if (this.autoUpdateTimer >= 0) {
+      return;
+    }
+    const on = getMySettings().settingsData[VPN_AUTO_UPDATE_INDEX].value as boolean;
+    if (!on) {
+      return;
+    }
+    this.autoUpdateTick();
+  }
+
+  /**
+   * Stops the auto-update loop.
+   */
+  stopAutoUpdate() {
+    if (this.autoUpdateTimer >= 0) {
+      clearTimeout(this.autoUpdateTimer);
+      this.autoUpdateTimer = -1;
+    }
+  }
+
+  /**
+   * One tick: refresh the active source from its URL, then reschedule 24 h
+   * later. Runs in the background and never blocks the VPN: a failure simply
+   * keeps the inline body / previous override.
+   */
+  private autoUpdateTick() {
+    this.autoUpdateTimer = -1;
+    if (this.autoUpdateRunning) {
+      return;
+    }
+    const on = getMySettings().settingsData[VPN_AUTO_UPDATE_INDEX].value as boolean;
+    if (!on) {
+      return;
+    }
+    const hostCtx: Context | undefined = UIContext.getLastFocusedUIContext()?.getHostContext();
+    if (!hostCtx) {
+      return;
+    }
+    this.autoUpdateRunning = true;
+    const sourceId = this.activeSourceId;
+    const info = this.sourceInfo(sourceId);
+    if (info && info.refreshable) {
+      this.refreshSource(sourceId, hostCtx.filesDir)
+        .catch((e: Error): void => {
+          meow(`autoUpdate: [${sourceId}] failed: ${e}`, 'meowVpnHost', meowLevel.WARN);
+        })
+        .finally((): void => {
+          this.autoUpdateRunning = false;
+          this.autoUpdateTimer = setTimeout((): void => {
+            this.autoUpdateTick();
+          }, AUTO_UPDATE_INTERVAL_MS);
+        });
+    } else {
+      this.autoUpdateTimer = setTimeout((): void => {
+        this.autoUpdateTick();
+      }, AUTO_UPDATE_INTERVAL_MS);
     }
   }
 

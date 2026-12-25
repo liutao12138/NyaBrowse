@@ -1041,6 +1041,10 @@
       "value": "测延迟"
     },
     {
+      "name": "Vpn_auto_update",
+      "value": "自动更新订阅"
+    },
+    {
       "name": "Vpn_recommended",
       "value": "推荐"
     },

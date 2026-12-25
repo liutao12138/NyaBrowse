@@ -1041,6 +1041,10 @@
       "value": "Measure latency"
     },
     {
+      "name": "Vpn_auto_update",
+      "value": "Auto-update subscription"
+    },
+    {
       "name": "Vpn_recommended",
       "value": "Recommended"
     },

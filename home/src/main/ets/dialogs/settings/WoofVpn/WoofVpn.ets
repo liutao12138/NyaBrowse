@@ -90,6 +90,20 @@ struct VpnPanel {
               Text(this.myVpn.error).fontSize(13).fontColor('#E1574A').width('100%');
             }
 
+            MooSwitch({
+              text: $r('app.string.Vpn_auto_update'),
+              isOn: this.autoUpdateOn(),
+              onChange: (value: boolean) => {
+                getMySettings().settingsData[109].value = value;
+                getMySettings().requestSaveToDisk();
+                if (value) {
+                  this.myVpn.scheduleAutoUpdate();
+                } else {
+                  this.myVpn.stopAutoUpdate();
+                }
+              },
+            });
+
             UniRowOfCapsuleButtons() {
               MooCapsuleButton({
                 text: $r('app.string.Vpn_test'),
@@ -341,6 +355,13 @@ struct VpnPanel {
    */
   isSplit(): boolean {
     return routingOf(this.routingSetting()) === meowVpnRouting.SPLIT;
+  }
+
+  /**
+   * The #109 auto-update switch value.
+   */
+  autoUpdateOn(): boolean {
+    return getMySettings().settingsData[109].value as boolean;
   }
 
   /**

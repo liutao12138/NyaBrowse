@@ -165,4 +165,6 @@ export let defaultSettingsEntries: meowSettingsEntry[] = [
   new meowSettingsEntry('night_manual_to', meowSettingsEntryType.NUMBER, '7'), // #107, manual dark window end hour (0-23)
   // Ad blocker rule subscriptions (uBlock Origin format, see adBlocker.ets)
   new meowSettingsEntry('adblock_subscriptions', meowSettingsEntryType.STRING_ARRAY, ''), // #108, subscription URLs refreshed into filesDir/easylist
+  // VPN subscription auto-update
+  new meowSettingsEntry('vpn_auto_update', meowSettingsEntryType.BOOLEAN, 'true'), // #109, refresh the active subscription from its URL on launch and every 24 h
 ];
