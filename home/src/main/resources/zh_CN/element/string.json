@@ -373,6 +373,22 @@
       "value": "查看和管理  󰀩"
     },
     {
+      "name": "Settings_privacy_title",
+      "value": "隐私"
+    },
+    {
+      "name": "Settings_privacy_fingerprint",
+      "value": "指纹防护（Canvas / WebGL 噪声）"
+    },
+    {
+      "name": "Settings_privacy_cookie_isolate",
+      "value": "Cookie 按站点隔离"
+    },
+    {
+      "name": "Settings_privacy_per_site",
+      "value": "摄像头 / 麦克风 / 定位按站点记忆"
+    },
+    {
       "name": "Settings_category_security_permissions_auto_permit",
       "value": "󰀓  自动允许"
     },

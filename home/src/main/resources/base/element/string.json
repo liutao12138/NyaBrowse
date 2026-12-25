@@ -373,6 +373,22 @@
       "value": "View & manage  󰀩"
     },
     {
+      "name": "Settings_privacy_title",
+      "value": "Privacy"
+    },
+    {
+      "name": "Settings_privacy_fingerprint",
+      "value": "Fingerprint protection (Canvas / WebGL noise)"
+    },
+    {
+      "name": "Settings_privacy_cookie_isolate",
+      "value": "Isolate cookies per site"
+    },
+    {
+      "name": "Settings_privacy_per_site",
+      "value": "Remember camera / mic / location per site"
+    },
+    {
       "name": "Settings_category_security_permissions_auto_permit",
       "value": "󰀓  AUTO PERMIT"
     },

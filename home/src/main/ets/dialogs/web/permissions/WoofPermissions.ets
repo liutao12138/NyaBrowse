@@ -11,7 +11,7 @@ import { UniContentCard } from "../../../components/common/UniContentCard";
 import { UniRowOfCapsuleButtons } from "../../../components/common/UniRowOfCapsuleButtons";
 import { standardSpacing } from "../../../components/constants";
 import { defaultAnimation } from "../../../components/settings";
-import { meowTabInfo } from "../../../hosts/app/tabs/classes/meowTabInfo";
+import { meowTabInfo, sitePermissionMemory } from "../../../hosts/app/tabs/classes/meowTabInfo";
 import { meowUiHost } from "../../../hosts/system/windows/classes/meowUiHost";
 import { WoofUniFrame } from "../../WoofUniFrame";
 
@@ -22,6 +22,8 @@ struct WoofPermissionsPanel {
   // Info
   data: OnPermissionRequestEvent | undefined;
   tabInfo: meowTabInfo | undefined;
+  rememberSites: boolean = false;
+  origin: string = '';
   @Local desc: string[] = [];
   @Local allowed: string[] = [];
   @Local denied: string[] = [];
@@ -29,8 +31,11 @@ struct WoofPermissionsPanel {
   aboutToAppear(): void {
     const req = this.myUi.myDialog.lastRequest;
     if (req) {
-      this.data = (req.param as [OnPermissionRequestEvent, meowTabInfo])[0];
-      this.tabInfo = (req.param as [OnPermissionRequestEvent, meowTabInfo])[1];
+      const p = req.param as [OnPermissionRequestEvent, meowTabInfo, boolean, string];
+      this.data = p[0];
+      this.tabInfo = p[1];
+      this.rememberSites = p[2];
+      this.origin = p[3];
       if (this.data) {
         this.desc = this.parsePermissionReq(this.data);
       }
@@ -96,6 +101,16 @@ struct WoofPermissionsPanel {
       if (!(this.tabInfo!.allowedWebPermissions.includes(per))) {
         this.tabInfo!.allowedWebPermissions.push(per);
       }
+    }
+    // Privacy #114: record the grant per origin so later tabs auto-allow it.
+    if (this.rememberSites && this.origin) {
+      const mem = sitePermissionMemory.get(this.origin) || [];
+      for (const per of this.allowed) {
+        if (!mem.includes(per)) {
+          mem.push(per);
+        }
+      }
+      sitePermissionMemory.set(this.origin, mem);
     }
     // Request permissions from system
     await requestUserPermissionFromProtectedResourceTypes(this.getUIContext().getHostContext() as common.UIAbilityContext, this.allowed);

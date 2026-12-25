@@ -52,6 +52,30 @@ struct SettingsSecurity {
             requestDialog(this.myUi.myDialog, openDialogRequestType.PERMISSIONS_MANAGE, undefined, true); // Go with no params.
           }
         });
+        MooSwitch({
+          text: $r('app.string.Settings_privacy_per_site'),
+          isOn: this.mySettings.settingsData[114].value as boolean,
+          onChange: (r) => {
+            this.mySettings.setByIndex(114, r);
+          }
+        });
+      };
+
+      UniContentCard({ title: $r('app.string.Settings_privacy_title'), icon: $r('sys.symbol.eye_slash') }) {
+        MooSwitch({
+          text: $r('app.string.Settings_privacy_fingerprint'),
+          isOn: this.mySettings.settingsData[111].value as boolean,
+          onChange: (r) => {
+            this.mySettings.setByIndex(111, r);
+          }
+        });
+        MooSwitch({
+          text: $r('app.string.Settings_privacy_cookie_isolate'),
+          isOn: this.mySettings.settingsData[112].value as boolean,
+          onChange: (r) => {
+            this.mySettings.setByIndex(112, r);
+          }
+        });
       };
     };
   }

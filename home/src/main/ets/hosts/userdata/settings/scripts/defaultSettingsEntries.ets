@@ -168,4 +168,9 @@ export let defaultSettingsEntries: meowSettingsEntry[] = [
   new meowSettingsEntry('adblock_subscriptions', meowSettingsEntryType.STRING_ARRAY, ''), // #108, subscription URLs refreshed into filesDir/easylist
   // VPN subscription auto-update
   new meowSettingsEntry('vpn_auto_update', meowSettingsEntryType.BOOLEAN, 'true'), // #109, refresh the active subscription from its URL on launch and every 24 h
+  // Privacy
+  new meowSettingsEntry('privacy_fingerprint', meowSettingsEntryType.BOOLEAN, 'false'), // #111, add Canvas / WebGL noise to blunt browser fingerprinting
+  new meowSettingsEntry('privacy_cookie_isolate', meowSettingsEntryType.BOOLEAN, 'false'), // #112, isolate cookies per site (block cross-site third-party cookies)
+  new meowSettingsEntry('privacy_doh', meowSettingsEntryType.STRING, ''), // #113, DNS-over-HTTPS resolver URL, e.g. https://dns.google/dns-query (empty = off)
+  new meowSettingsEntry('privacy_per_site', meowSettingsEntryType.BOOLEAN, 'false'), // #114, remember camera / mic / location grants per origin instead of asking each time
 ];

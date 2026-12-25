@@ -5,6 +5,7 @@ import lazy { videoSnifferScript } from '../scripts/videoSniffer';
 import lazy { readerExtractScript } from '../scripts/readerMode';
 import lazy { formAutofillScript } from '../scripts/formAutofill';
 import lazy { addElementGuardSignature, elementGuardDocumentStartScript, elementGuardSignaturesJson } from '../scripts/elementGuard';
+import lazy { fingerprintGuardScript } from '../scripts/fingerprintGuard';
 import lazy { MeowVideoPlayer } from '../../../../components/parts/Homepage/frame/MeowVideoPlayer';
 import lazy { MeowReader } from '../../../../components/parts/Homepage/frame/MeowReader';
 import lazy { meow, meowLevel } from '../../../../catstypicalframework/utils/catsLogger';
@@ -86,6 +87,25 @@ struct MeowWeb {
       return true;
     }
     return false;
+  }
+
+  /**
+   * The document-start injection scripts, including the optional fingerprint
+   * guard (privacy #111). Built as a typed array because ArkTS rejects spread
+   * and untyped object literals in this position.
+   */
+  private documentStartScripts(): ScriptItem[] {
+    const scripts: ScriptItem[] = [
+      { script: antiHijackDocumentStartScript(), scriptRules: ['*'] }, // Anti-redirect / anti-hijack guard
+      { script: videoSnifferScript(), scriptRules: ['*'] }, // Video resource sniffer
+      { script: readerExtractScript(), scriptRules: ['*'] }, // Reader mode extractor
+      { script: formAutofillScript(), scriptRules: ['*'] }, // Sign-in form autofill (remember account per origin)
+      { script: elementGuardDocumentStartScript(), scriptRules: ['*'] }, // Long-press element guard (enhanced ad defense)
+    ];
+    if (getMySettings().settingsData[111].value as boolean) {
+      scripts.push({ script: fingerprintGuardScript(), scriptRules: ['*'] }); // Fingerprint noise (privacy #111)
+    }
+    return scripts;
   }
 
   build() {
@@ -224,13 +244,7 @@ struct MeowWeb {
               this.handleSwipeNavigate(this.swipeStartX, 0);
             })
         )
-        .runJavaScriptOnDocumentStart([
-          { script: antiHijackDocumentStartScript(), scriptRules: ['*'] }, // Anti-redirect / anti-hijack guard
-          { script: videoSnifferScript(), scriptRules: ['*'] }, // Video resource sniffer
-          { script: readerExtractScript(), scriptRules: ['*'] }, // Reader mode extractor
-          { script: formAutofillScript(), scriptRules: ['*'] }, // Sign-in form autofill (remember account per origin)
-          { script: elementGuardDocumentStartScript(), scriptRules: ['*'] }, // Long-press element guard (enhanced ad defense)
-        ])
+        .runJavaScriptOnDocumentStart(this.documentStartScripts())
         .onInterceptRequest((event) => {
           // Element guard signature feed (virtual URL fetched by the injected script).
           if (event.request.getRequestUrl().endsWith('/__meow_element_guard__.json')) {

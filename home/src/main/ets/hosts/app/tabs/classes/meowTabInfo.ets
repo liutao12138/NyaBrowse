@@ -60,6 +60,15 @@ interface ReaderPagedResult {
   ok: boolean;
 }
 
+/**
+ * Per-origin web-permission memory (privacy #114). When the "remember camera /
+ * mic / location per site" switch is on, a grant for an origin is recorded
+ * here so later tabs of the same origin are auto-allowed without re-asking.
+ * Keyed by origin (scheme + host), value is the granted Protected Resource
+ * Types. In-memory only for now (survives tabs, not app restarts).
+ */
+export const sitePermissionMemory: Map<string, string[]> = new Map<string, string[]>();
+
 @ObservedV2
 export class meowTabInfo {
   @Trace myUi: meowUiHost; // NOTE: Should be updated once this tab is sent to other window!
@@ -1962,11 +1971,16 @@ export class meowTabInfo {
   }
 
   async requestWebPermissions(event: OnPermissionRequestEvent, context: common.UIAbilityContext) {
+    // Privacy #114: when per-site memory is on, a prior grant for this origin
+    // auto-allows the same resources without re-asking.
+    const rememberSites = getMySettings().settingsData[114].value as boolean;
+    const origin = domainOf(this.url || '');
+    const siteMem = rememberSites && origin ? sitePermissionMemory.get(origin) : undefined;
     // Check if some permissions are already allowed / auto denied
     let needFurtherAsk = false;
     const allowBasket: string[] = [];
     for (const prt of event.request.getAccessibleResource()) { // prt for 'Protected Resource Type'
-      if (this.allowedWebPermissions.includes(prt)) {
+      if (this.allowedWebPermissions.includes(prt) || (siteMem && siteMem.includes(prt))) {
         // Auto allow
         allowBasket.push(prt);
       } else if (this.autoDenyWebPermissions.includes(prt)) {
@@ -1982,7 +1996,7 @@ export class meowTabInfo {
       return;
     }
     // Need further ask (new, not formerly allowed permissions), request a dialog.
-    requestDialog(this.myUi.myDialog, openDialogRequestType.WEB_PERMISSIONS, [event, this], true);
+    requestDialog(this.myUi.myDialog, openDialogRequestType.WEB_PERMISSIONS, [event, this, rememberSites, origin], true);
   }
 
   requestScreenCapture(event: OnScreenCaptureRequestEvent) {
