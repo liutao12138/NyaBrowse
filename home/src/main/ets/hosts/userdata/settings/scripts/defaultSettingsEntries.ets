@@ -173,4 +173,6 @@ export let defaultSettingsEntries: meowSettingsEntry[] = [
   new meowSettingsEntry('privacy_cookie_isolate', meowSettingsEntryType.BOOLEAN, 'false'), // #112, isolate cookies per site (block cross-site third-party cookies)
   new meowSettingsEntry('privacy_doh', meowSettingsEntryType.STRING, ''), // #113, DNS-over-HTTPS resolver URL, e.g. https://dns.google/dns-query (empty = off)
   new meowSettingsEntry('privacy_per_site', meowSettingsEntryType.BOOLEAN, 'false'), // #114, remember camera / mic / location grants per origin instead of asking each time
+  // Second row (bookmark / reopen-tab / reader buttons under the title bar)
+  new meowSettingsEntry('controls_second_row_auto_collapse', meowSettingsEntryType.BOOLEAN, 'true'), // #115, collapse the second row after a button is chosen
 ];

@@ -1147,6 +1147,10 @@
     {
       "name": "Reader_fontSize_reset",
       "value": "重置"
+    },
+    {
+      "name": "Settings_category_appearance_layout_secondRowAutoCollapse",
+      "value": "选择后自动收起第二栏"
     }
   ]
 }

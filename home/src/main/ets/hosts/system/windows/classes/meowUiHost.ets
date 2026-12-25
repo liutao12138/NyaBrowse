@@ -85,6 +85,10 @@ export class meowUiHost {
   @Trace titleBarHidden: boolean = false;
   // Standalone tab switcher sheet (Pure-browser style). Toggled by the tabs button.
   @Trace showTabsSheet: boolean = false;
+  // Second row under the title bar (bookmark / reopen-tab / reader). Collapsed
+  // by default; tapping the title bar toggles it. Choosing one of its buttons
+  // collapses it again when the auto-collapse setting (#115) is on.
+  @Trace secondRowExpanded: boolean = false;
   // In-page search bar (Ctrl+F). Shown as a bottom overlay when open.
   @Trace inPageSearchShow: boolean = false;
   @Trace sidebarPage: string = UnifiedButtonsType.HISTORIES;

@@ -204,7 +204,12 @@ struct Index {
                 this.morePanel();
               }
 
-              MeowTitleBar(this.myUi); // Title bar (single row: nav buttons + address + tabs/menu)
+              MeowTitleBar(this.myUi, () => {
+                // Tapping the title bar toggles the second row (page-action buttons).
+                animateToImmediately(defaultAnimation(), () => {
+                  this.myUi.secondRowExpanded = !this.myUi.secondRowExpanded;
+                });
+              }); // Title bar (single row: nav buttons + address + tabs/menu)
               // Note: the address bar is rendered inside MeowTitleBar now, so the
               // top area stays exactly ONE row in both wide and narrow mode.
               if (!this.myUi.myLayout.wideMode && this.myUi.dropHover) {
@@ -691,8 +696,10 @@ struct Index {
     const unitHeight = textInputSlimHeight + standardSpacing;
     const tabsComp = this.showingHorizontalTab ? unitHeight : 0; // Compensation for tabs.
     // Single-row top bar: the address bar is merged INTO the title bar, so no
-    // extra row height is needed even in non-wide (phone) mode.
-    const newTitleHeight = tabsComp + unitHeight;
+    // extra row height is needed even in non-wide (phone) mode. The second row
+    // (page-action buttons) adds one more unit only while it is expanded.
+    const secondRowComp = this.myUi.secondRowExpanded ? unitHeight : 0;
+    const newTitleHeight = tabsComp + unitHeight + secondRowComp;
     if (newTitleHeight != this.myUi.myLayout.heightTitleBar) {
       this.myUi.myLayout.heightTitleBar = newTitleHeight;
     }

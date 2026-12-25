@@ -1147,6 +1147,10 @@
     {
       "name": "Reader_fontSize_reset",
       "value": "Reset"
+    },
+    {
+      "name": "Settings_category_appearance_layout_secondRowAutoCollapse",
+      "value": "Auto-collapse second row"
     }
   ]
 }

@@ -76,6 +76,13 @@ struct SettingsAppearance {
             this.mySettings.setByIndex(84, r);
           }
         });
+        MooSwitch({
+          text: $r('app.string.Settings_category_appearance_layout_secondRowAutoCollapse'),
+          isOn: this.mySettings.settingsData[115].value as boolean,
+          onChange: (r) => {
+            this.mySettings.setByIndex(115, r);
+          }
+        });
       };
 
       // Web appearance

@@ -360,6 +360,15 @@ export function meowButtonsMore() {
 }
 
 /**
+ * Whether the second row (the bookmark / reopen-tab / reader buttons under the
+ * title bar) collapses itself after one of its buttons is chosen.
+ * @returns true to auto-collapse, false to keep the row open.
+ */
+export function secondRowAutoCollapse() {
+  return getMySettings().settingsData[115].value as boolean;
+}
+
+/**
  * Gets the buttons for the specified slot.
  * They are in a format of [<symbolId>, <buttonType / url>][]
  *

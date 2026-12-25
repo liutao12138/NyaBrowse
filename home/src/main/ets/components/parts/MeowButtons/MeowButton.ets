@@ -13,7 +13,7 @@ import { getCreateMyApp } from '../../../hosts/system/windows/scripts/helpers';
 import lazy { getMyVpn } from '../../../hosts/app/vpn/scripts/helpers';
 import lazy { meowManagedSettings } from '../../../hosts/userdata/settings/classes/meowManagedSettings';
 import { defaultMooSymbolSize, fontSizeSymbol, getButtonIcon, meowThemeColorType, standardSpacing, UnifiedButtonsType } from '../../constants';
-import { defaultAnimation, getColor, getMySettings, isTabsStyleVertical, useEffects } from '../../settings';
+import { defaultAnimation, getColor, getMySettings, isTabsStyleVertical, secondRowAutoCollapse, useEffects } from '../../settings';
 
 @ComponentV2
 struct MeowButton {
@@ -98,6 +98,15 @@ struct MeowButton {
    * Different things to happen after clicking the button.
    */
   async myClickAction() {
+    // Second-row buttons collapse the row after they are chosen, when the
+    // auto-collapse setting (#115) is on. The row only ever holds these three.
+    if (this.type == UnifiedButtonsType.ADD_BOOKMARK || this.type == UnifiedButtonsType.REOPEN_TAB || this.type == UnifiedButtonsType.READER) {
+      if (secondRowAutoCollapse()) {
+        animateToImmediately(defaultAnimation(), () => {
+          this.myUi.secondRowExpanded = false;
+        });
+      }
+    }
     // To be continued...
     switch (this.type) {
       case UnifiedButtonsType.MORE:
