@@ -4,6 +4,7 @@ import lazy { webview } from "@kit.ArkWeb";
 import lazy { fastbuffer } from "@kit.ArkTS";
 import { fileIo as fs } from "@kit.CoreFileKit";
 import { http } from "@kit.NetworkKit";
+import { cryptoFramework } from "@kit.CryptoArchitectureKit";
 import { isBackgroundDataTransferRunning, publishDownloadNotice, requestBackgroundDataTransfer, stopBackgroundDataTransfer, updateBackgroundDataTransferProcess } from "../../../../catstypicalframework/utils/background";
 import lazy { meow, meowLevel } from "../../../../catstypicalframework/utils/catsLogger";
 import { readArrayBuffer, saveHybridSafe, addUnitsToSize, makeFilenameLegal, retrieveDownloadDirectory, showInFiles, uri_2_path } from "../../../../catstypicalframework/utils/storage";
@@ -79,6 +80,18 @@ export class meowDawnloada {
       meowItem.fetchUpdate(item);
       this.statusUpdate();
       this.saveToDiskDebounced();
+      // Compute the file's MD5 for integrity checking (best effort).
+      const donePath = item.getFullPath() || meowItem.targetPath;
+      if (donePath) {
+        this.computeMd5(donePath).then((hex) => {
+          if (hex) {
+            meowItem.md5 = hex;
+            this.saveToDiskDebounced();
+          }
+        }).catch((e: Error) => {
+          meow(`md5 failed for [${donePath}]: ${e}`, 'meowDawnloada][onDownloadFinish', meowLevel.WARN);
+        });
+      }
       // Notify the user that the download is complete (tap opens Downloads).
       const finishedCtx = UIContext.getLastFocusedUIContext()?.getHostContext() as common.UIAbilityContext;
       publishDownloadNotice(meowItem.fileName, resource2String($r('app.string.Notify_download_finished_title'), finishedCtx), finishedCtx);
@@ -112,7 +125,18 @@ export class meowDawnloada {
       const meowItem = new meowDawnloadaItem(item);
       filename = makeFilenameLegal(filename); // Eliminate illegal chars, e.g. "/" or "?" input by the user.
       meowItem.fileName = filename;
-      const targetPath = uri_2_path(`${dlDir}/${filename}`);
+      // Optionally sort into a per-category subfolder (image / video / ...).
+      let dir = dlDir;
+      if (this.sortByType()) {
+        const cat = meowDawnloada.categoryOf(item.getMimeType());
+        dir = `${dlDir}/${cat}`;
+        try {
+          fs.mkdirSync(dir);
+        } catch (e) {
+          // Already exists: fine.
+        }
+      }
+      const targetPath = uri_2_path(`${dir}/${filename}`);
 
       // Here's the thing:
       // When download is finished, the web download delegate would directly MOVE the downloaded file
@@ -379,6 +403,31 @@ export class meowDawnloada {
   }
 
   /**
+   * Computes the MD5 of a file on disk, as a hex string. Best effort: returns
+   * '' when the file cannot be read or hashed.
+   * @param path The absolute file path.
+   */
+  private async computeMd5(path: string): Promise<string> {
+    try {
+      const file = fs.openSync(path, fs.OpenMode.READ_ONLY);
+      const stat = fs.statSync(path);
+      const buf = new ArrayBuffer(stat.size);
+      fs.readSync(file.fd, buf);
+      fs.closeSync(file);
+      const md = cryptoFramework.createMd('MD5');
+      const digest = await md.update({ data: new Uint8Array(buf) }).then(() => md.digest());
+      const bytes = new Uint8Array(digest.data);
+      let hex = '';
+      for (let i = 0; i < bytes.length; i++) {
+        hex += bytes[i].toString(16).padStart(2, '0');
+      }
+      return hex;
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /**
    * Get the meowDawnloadaItem of a webview.WebDownloadItem.
    * @param webDlItem The webview.WebDownloadItem.
    * @returns The meowDawnloadaItem or undefined if not found (Which indicates a bug).
@@ -393,6 +442,17 @@ export class meowDawnloada {
   }
 
   // --- Concurrency queue ---
+
+  /**
+   * Whether downloads are sorted into per-category subfolders (settings #110).
+   */
+  private sortByType(): boolean {
+    try {
+      return getMySettings().settingsData[110].value as boolean;
+    } catch (e) {
+      return false;
+    }
+  }
 
   /**
    * The concurrency limit from settings (#97). Clamped to a sane range.

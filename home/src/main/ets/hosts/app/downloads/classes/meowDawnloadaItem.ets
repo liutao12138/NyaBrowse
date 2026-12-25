@@ -17,6 +17,7 @@ export interface meowDawnloadaItemPersisted {
   currentSize: number;
   totalSize: number;
   currentSpeed: number;
+  md5?: string;
 }
 
 @ObservedV2
@@ -33,6 +34,7 @@ export class meowDawnloadaItem {
   @Trace state: webview.WebDownloadState;
   @Trace currentSize: number;
   @Trace currentSpeed: number = 0;
+  @Trace md5: string = ''; // MD5 of the finished file, for integrity checks.
 
   constructor(item: webview.WebDownloadItem | undefined) {
     this.item = item;
@@ -72,6 +74,7 @@ export class meowDawnloadaItem {
     meowItem.currentSize = p.currentSize;
     meowItem.totalSize = p.totalSize;
     meowItem.currentSpeed = p.currentSpeed;
+    meowItem.md5 = p.md5 || '';
     return meowItem;
   }
 
@@ -89,6 +92,7 @@ export class meowDawnloadaItem {
       currentSize: this.currentSize,
       totalSize: this.totalSize,
       currentSpeed: this.currentSpeed,
+      md5: this.md5,
     };
   }
 

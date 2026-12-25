@@ -148,6 +148,7 @@ export let defaultSettingsEntries: meowSettingsEntry[] = [
   new meowSettingsEntry('night_auto_toggle', meowSettingsEntryType.BOOLEAN, 'false'), // #96, switch dark / light automatically by sunrise & sunset
   // Downloads
   new meowSettingsEntry('download_concurrency', meowSettingsEntryType.NUMBER, '5'), // #97, max simultaneous downloads (queue the rest)
+  new meowSettingsEntry('download_sort_by_type', meowSettingsEntryType.BOOLEAN, 'false'), // #110, sort downloads into per-category subfolders (image/video/...)
   // Gestures
   new meowSettingsEntry('web_swipe_navigate', meowSettingsEntryType.BOOLEAN, 'true'), // #98, swipe left / right on the page to go back / forward
   // Reader AI summary (OpenAI-compatible chat completions)

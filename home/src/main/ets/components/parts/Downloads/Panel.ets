@@ -66,6 +66,12 @@ export struct DownloadsPanel {
                   Text(`󰚩  ${addUnitsToSize(item.item.currentSpeed)}/s`).width('100%').attributeModifier(new MooTextModifier());
                   Text(`󰊡  ${item.item.url}`).width('100%').attributeModifier(new MooTextModifier()).opacity(0.75).maxLines(3);
                   Text(`󰕖  ${item.item.mimeType}`).width('100%').attributeModifier(new MooTextModifier()).opacity(0.5);
+                  if (item.item.md5) {
+                    Text(`󰆧  MD5 ${item.item.md5}`).width('100%').attributeModifier(new MooTextModifier()).opacity(0.5).maxLines(1);
+                  }
+                  if (item.item.state == webview.WebDownloadState.INTERRUPTED && item.item.currentSize > 0) {
+                    Text(`󰑙  断点续传：已下载 ${addUnitsToSize(item.item.currentSize)}`).width('100%').attributeModifier(new MooTextModifier()).opacity(0.75);
+                  }
                   // Control buttons
                   Scroll() {
                     UniRowOfCapsuleButtons() {
