@@ -104,6 +104,7 @@ struct MeowWeb {
       { script: readerExtractScript(), scriptRules: ['*'] }, // Reader mode extractor
       { script: formAutofillScript(), scriptRules: ['*'] }, // Sign-in form autofill (remember account per origin)
       { script: passwordAutofillScript(), scriptRules: ['*'] }, // Password autofill (vault-backed)
+      { script: this.passwordBridgeScript(), scriptRules: ['*'] }, // Password bridge (get/fill over __meowPasswordVault)
       { script: elementGuardDocumentStartScript(), scriptRules: ['*'] }, // Long-press element guard (enhanced ad defense)
     ];
     if (getMySettings().settingsData[111].value as boolean) {
