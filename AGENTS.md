@@ -133,6 +133,16 @@ Blocked requests open the `WoofJump` dialog; confirming replays via `tab.onRedir
 - **`fastbuffer`** — used for binary reads (settings, history chunks).
 - Settings save is **debounced** (batched writes, not per-change).
 
+## Testing: New Features MUST Add Cases
+
+Every new feature or bug fix must ship with test cases. Tests live in `home/src/ohosTest/ets/test/` and are registered in `List.test.ets` (a suite function call). Run on the emulator with `hvigorw onDeviceTest -p module=home -p coverage=false --no-daemon`; results land in `home/.test/default/intermediates/ohosTest/coverage_data/test_result.txt`.
+
+Rules:
+- **Pure logic** (URL parsing, domain handling, settings serialization, subscription parsing) → deterministic assertions, no system APIs. Put in a `<Feature>.test.ets` suite.
+- **UI flows** → `UiTest` (`@ohos.UiTest`): launch the ability, assert foreground, drive taps/keys. The home page has no stable `id`s (mostly resource strings), so assert on ability identity and component presence, not brittle text matching.
+- **Bug fixes** → add a regression case that locks the fixed behavior (e.g. `SettingsEntryTest.stringArray_emptyBecomesArray` pins the `''→[]` fallback that caused the VPN crash).
+- Register every new suite in `List.test.ets`, or it never runs.
+
 ## Gotchas
 
 - **Single page only** — do NOT add router pages; use dialogs.
