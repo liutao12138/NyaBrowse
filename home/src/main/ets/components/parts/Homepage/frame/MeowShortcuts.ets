@@ -51,9 +51,8 @@ struct MeowNewTabPage {
                 .fontWeight(FontWeight.Medium)
                 .fontColor(getColorText());
               Text($r('app.string.NewTab_welcomeSub'))
-                .fontSize(13)
-                .fontColor(getMyResource().prefersLightOverlayText ? $r('app.color.nya_ink_on_dark') : $r('sys.color.font_secondary'))
-                .opacity(getMyResource().prefersLightOverlayText ? 0.8 : 1);
+                .fontSize(14)
+                .fontColor(getMyResource().prefersLightOverlayText ? $r('app.color.nya_ink_on_dark') : $r('sys.color.font_secondary'));
             }
             .alignItems(HorizontalAlign.Start);
           }
@@ -78,7 +77,10 @@ struct MeowNewTabPage {
     .width('100%')
     .height('100%')
     .edgeEffect(EdgeEffect.Spring)
-    .padding(standardSpacing * 2);
+    // Top-weighted composition: the hero sits in the upper third so the
+    // shortcut grid gets the lower half instead of an empty bottom.
+    .align(Alignment.Top)
+    .padding({ top: standardSpacing * 3, left: standardSpacing * 2, right: standardSpacing * 2, bottom: standardSpacing * 2 });
   }
 
   @Builder
@@ -87,7 +89,7 @@ struct MeowNewTabPage {
       SymbolGlyph($r('sys.symbol.magnifyingglass'))
         .fontSize(20)
         .fontColor([$r('sys.color.font_secondary')])
-        .margin({ left: standardSpacing * 1.75 });
+        .margin({ left: standardSpacing * 1.25 });
 
       TextInput({ text: this.searchText, placeholder: this.searchPlaceholder() })
         .layoutWeight(1)
@@ -127,7 +129,7 @@ struct MeowNewTabPage {
       SymbolGlyph($r('sys.symbol.arrow_up_right'))
         .fontSize(24)
         .fontColor([this.searchText.length > 0 ? $r('app.color.nya_brand') : $r('sys.color.font_fourth')])
-        .margin({ right: standardSpacing * 0.75 })
+        .margin({ right: standardSpacing * 1.25 })
         .hoverEffect(HoverEffect.Highlight)
         .onClick(() => {
           this.submitSearch();
