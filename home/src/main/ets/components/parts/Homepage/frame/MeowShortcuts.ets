@@ -1,6 +1,7 @@
 /**
- * The new tab page, styled after the native Huawei browser:
- * a centered greeting, a big pill search bar, and a grid of circular shortcut icons.
+ * The new tab page — "夜航" direction: a deep-space backdrop, a glass hero
+ * (brand + pill search), and a grid of shortcut tiles. Everything sits on
+ * translucent plates so text stays readable over any backdrop, light or dark.
  */
 
 import { AppStorageV2 } from '@kit.ArkUI';
@@ -36,28 +37,35 @@ struct MeowNewTabPage {
   build() {
     Scroll() {
       Column() {
-        // Brand title
-        Row({ space: standardSpacing * 1.5 }) {
-          SymbolGlyph($r('sys.symbol.link'))
-            .fontSize(34)
-            .fontColor([$r('app.color.nya_brand')]);
-          Column({ space: 2 }) {
-            Text($r('app.string.NewTab_welcome')).attributeModifier(new MooTextModifier())
-              .fontSize(22)
-              .fontWeight(FontWeight.Medium)
-              .fontColor(getColorText());
-            Text($r('app.string.NewTab_welcomeSub'))
-              .fontSize(13)
-              .fontColor(getMyResource().prefersLightOverlayText ? $r('app.color.nya_ink_on_dark') : $r('sys.color.font_secondary'))
-              .opacity(getMyResource().prefersLightOverlayText ? 0.8 : 1);
+        // Glass hero: brand + search on one translucent plate, so the pair
+        // reads as a single object and stays legible over any backdrop.
+        Column({ space: standardSpacing * 2 }) {
+          // Brand title
+          Row({ space: standardSpacing * 1.5 }) {
+            SymbolGlyph($r('sys.symbol.link'))
+              .fontSize(34)
+              .fontColor([$r('app.color.nya_brand')]);
+            Column({ space: 2 }) {
+              Text($r('app.string.NewTab_welcome')).attributeModifier(new MooTextModifier())
+                .fontSize(24)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(getColorText());
+              Text($r('app.string.NewTab_welcomeSub'))
+                .fontSize(13)
+                .fontColor(getMyResource().prefersLightOverlayText ? $r('app.color.nya_ink_on_dark') : $r('sys.color.font_secondary'))
+                .opacity(getMyResource().prefersLightOverlayText ? 0.8 : 1);
+            }
+            .alignItems(HorizontalAlign.Start);
           }
-          .alignItems(HorizontalAlign.Start);
-        }
-        .margin({ bottom: standardSpacing * 4 })
-        .padding({ top: standardSpacing * 3 });
 
-        // Big pill search bar
-        this.searchBar();
+          // Big pill search bar
+          this.searchBar();
+        }
+        .width('100%')
+        .padding({ top: standardSpacing * 2.5, bottom: standardSpacing * 2.5, left: standardSpacing * 2, right: standardSpacing * 2 })
+        .borderRadius(defaultInnerRadius * 1.5)
+        .backgroundColor($r('app.color.nya_glass'))
+        .border({ width: 1, color: $r('app.color.nya_glass_border') })
 
         // Shortcuts grid
         this.shortcutsGrid();
@@ -128,15 +136,13 @@ struct MeowNewTabPage {
     .width('100%')
     .height(searchBarHeight)
     .borderRadius(searchBarHeight / 2)
-    .backgroundColor($r('app.color.nya_card'))
-    .shadow(useEffects()
-      ? { radius: 12, color: '#14000000', offsetX: 0, offsetY: 3 }
-      : { radius: 0, color: Color.Transparent, offsetX: 0, offsetY: 0 })
+    // Recessed input inside the glass hero: a darker well, not a floating card.
+    .backgroundColor($r('app.color.nya_well'))
     .border({
-      width: this.isSearchFocused ? 1.5 : 0,
-      color: $r('app.color.nya_brand')
+      width: this.isSearchFocused ? 1.5 : 1,
+      color: this.isSearchFocused ? $r('app.color.nya_brand') : $r('app.color.nya_glass_border')
     })
-    .margin({ bottom: standardSpacing * 4 });
+    .animation({ duration: 180, curve: Curve.EaseOut });
   }
 
   @Builder
@@ -228,6 +234,7 @@ struct MeowShortcutItem {
   // Data
   @Local showingChildren: boolean = false;
   @Local refreshFlag: boolean = true;
+  @Local tilePressed: boolean = false;
   // Events
   @Event requestVisit: (item: meowBookmarkItem) => void;
 
@@ -250,7 +257,17 @@ struct MeowShortcutItem {
       .height(56)
       .borderRadius(28)
       .backgroundColor(this.item.isFolder ? '#FFF3E0' : this.getTileColor())
+      .shadow({ radius: 8, color: '#22000000', offsetX: 0, offsetY: 2 })
       .hoverEffect(HoverEffect.Highlight)
+      .scale({ x: this.tilePressed ? 0.92 : 1, y: this.tilePressed ? 0.92 : 1 })
+      .animation({ duration: 120, curve: Curve.EaseOut })
+      .onTouch((e) => {
+        if (e.type == TouchType.Down) {
+          this.tilePressed = true;
+        } else if (e.type == TouchType.Up || e.type == TouchType.Cancel) {
+          this.tilePressed = false;
+        }
+      })
       .onClick(() => {
         if (this.item.isFolder) {
           animateToImmediately(defaultAnimation(), () => {

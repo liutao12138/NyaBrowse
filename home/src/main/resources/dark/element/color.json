@@ -51,6 +51,18 @@
     {
       "name": "nya_ink_on_dark",
       "value": "#F5F7FA"
+    },
+    {
+      "name": "nya_glass",
+      "value": "#B31C242D"
+    },
+    {
+      "name": "nya_glass_border",
+      "value": "#24FFFFFF"
+    },
+    {
+      "name": "nya_well",
+      "value": "#E6141A21"
     }
   ]
 }
