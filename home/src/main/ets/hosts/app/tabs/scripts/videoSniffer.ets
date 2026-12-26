@@ -53,6 +53,13 @@ export function videoSnifferScript(): string {
         var s = el.getAttribute('src');
         if (!s && el.src) s = el.src;
         if (s) reportVideo(s, tag === 'VIDEO' ? 'video' : 'audio');
+        // MSE players (DASH / hls.js) set video.src to a blob: URL, which the
+        // extension filter below would drop. Report currentSrc when it is not
+        // a plain http(s) media URL so the ArkTS side can offer it anyway.
+        try {
+          var cs = el.currentSrc;
+          if (cs && cs.indexOf('blob:') === 0) reportVideo(cs, tag === 'VIDEO' ? 'video' : 'audio');
+        } catch (e) {}
         var kids = el.querySelectorAll('source');
         for (var i = 0; i < kids.length; i++) {
           var ks = kids[i].getAttribute('src');
@@ -245,6 +252,11 @@ export function videoSnifferScript(): string {
       info.playCalls = window.__meowPlayCalls || 0;
       info.pauseCalls = window.__meowPauseCalls || 0;
       info.playResult = window.__meowPlayResult || null;
+      // MSE state: whether a MediaSource is attached and what it feeds.
+      try {
+        info.msActive = !!(v && v.media && v.media.readyState);
+        info.msType = v && v.media && v.media.sourceBuffer ? 'sb' : '';
+      } catch (e) {}
       // Dig into the captured Hls instance to read its state.
       try {
         var hlsInst = window.__meowHls || null;
