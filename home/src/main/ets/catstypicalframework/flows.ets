@@ -37,6 +37,7 @@ import { generateTimeBasedWindowId } from '../hosts/system/windows/scripts/multi
 import { meowBookmarkStash } from '../hosts/userdata/bookmarks/classes/meowBookmarkStash';
 import { meowHistorian } from '../hosts/userdata/history/classes/meowHistorian';
 import { meowKeyboardMan } from '../hosts/userdata/keyshortcuts/classes/meowKeyboardMan';
+import { meowPasswordVault } from '../hosts/userdata/passwords/classes/meowPasswordVault';
 import { meowManagedSettings } from '../hosts/userdata/settings/classes/meowManagedSettings';
 import { meowAvoid } from './hosts/meowAvoid';
 import { meowLayout } from './hosts/meowLayout';
@@ -123,6 +124,7 @@ export function earlyOnCreate(context: Context, launchWant: Want) {
     AppStorageV2.connect(meowManagedSettings, () => new meowManagedSettings(`${filesDir}/settings.json.nyabrowsesettings.txt`))!;
     AppStorageV2.connect(meowBoardHolder, () => new meowBoardHolder());
     AppStorageV2.connect(meowDawnloada, () => new meowDawnloada(`${filesDir}/downloads.json`));
+    AppStorageV2.connect(meowPasswordVault, () => new meowPasswordVault(`${filesDir}`));
     const myResources = AppStorageV2.connect(meowResources, () => new meowResources(`${filesDir}/homepage_background_arrayBuffer`))!;
     myResources.loadBackgroundImage();
   }
@@ -358,6 +360,11 @@ export function onLoadContent(windowStage: window.WindowStage, windowObj: window
     setTimeout(() => {
       // Restore the download list (multi-file progress persistence).
       AppStorageV2.connect(meowDawnloada)!.loadFromDisk();
+    }, delayL0);
+
+    setTimeout(() => {
+      // Load the password vault (saved site credentials).
+      AppStorageV2.connect(meowPasswordVault)!.loadFromDisk();
     }, delayL0);
 
     setTimeout(() => {

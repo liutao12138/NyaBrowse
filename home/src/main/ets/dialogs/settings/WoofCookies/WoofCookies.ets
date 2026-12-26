@@ -4,6 +4,7 @@ import lazy { meow, meowLevel } from "../../../catstypicalframework/utils/catsLo
 import { copyText } from "../../../catstypicalframework/utils/clipboard";
 import { isBlank } from "../../../catstypicalframework/utils/strings";
 import { MooCapsuleButton } from "../../../components/common/MooCapsuleButton";
+import { MooSymbolButton } from "../../../components/common/MooSymbolButton";
 import { MooTextButton } from "../../../components/common/MooTextButton";
 import { MooTextInputV2 } from "../../../components/common/MooTextInputV2";
 import { standardComponentHeight, standardSpacing } from "../../../components/constants";
@@ -11,12 +12,23 @@ import { meowUiHost } from "../../../hosts/system/windows/classes/meowUiHost";
 import { getCreateMyApp } from "../../../hosts/system/windows/scripts/helpers";
 import { WoofUniFrame } from "../../WoofUniFrame";
 
+/**
+ * One cookie line: the raw "name=value; domain=...; path=..." string as
+ * returned by fetchCookie, kept for display and per-line deletion.
+ */
+class CookieLine {
+  raw: string;
+  constructor(raw: string) {
+    this.raw = raw;
+  }
+}
+
 @ComponentV2
 struct CookiesPanel {
   // Hosts
   @Param @Require myUi: meowUiHost;
   // Local
-  @Local cookies: string[] = [];
+  @Local cookies: CookieLine[] = [];
   @Local searchKey: string = '';
   searchInputId: string = `WoofCookies_search_${Date.now().toString(16)}`;
 
@@ -36,11 +48,20 @@ struct CookiesPanel {
           Repeat(this.cookies)
             .each((item) => {
               ListItem() {
-                MooTextButton({
-                  text: item.item, clickAction: () => {
-                    copyText(item.item);
-                  }
-                });
+                Row({ space: standardSpacing * 0.5 }) {
+                  MooTextButton({
+                    text: item.item.raw, maxLines: 2, clickAction: () => {
+                      copyText(item.item.raw);
+                    }
+                  });
+                  MooSymbolButton({
+                    icon: $r('sys.symbol.trash'),
+                    clickAction: () => {
+                      this.deleteCookie(item.item);
+                    }
+                  });
+                }
+                .width('100%');
               };
             });
         } else {
@@ -57,7 +78,7 @@ struct CookiesPanel {
         MooTextInputV2({
           icon: $r('sys.symbol.magnifyingglass'),
           text: this.searchKey,
-          placeholder: '',
+          placeholder: $r('app.string.Cookies_searchHint'),
           myId: this.searchInputId,
           onChange: (value) => {
             this.searchKey = value;
@@ -100,13 +121,39 @@ struct CookiesPanel {
         if (isBlank(cookies)) {
           this.cookies = [];
         } else {
-          this.cookies = cookies.split(' ');
+          this.cookies = cookies.split(' ').map((c) => new CookieLine(c));
         }
         meow(`webview.WebCookieManager.fetchCookie("${this.searchKey}") succeeded: ${cookies}`, 'WoofCookiesDialog', meowLevel.INFO);
       })
       .catch((e: BusinessError) => {
         meow(`webview.WebCookieManager.fetchCookie("${this.searchKey}") failed: ${e.code}: ${e.message}`, 'WoofCookiesDialog', meowLevel.ERROR);
       });
+  }
+
+  /**
+   * Deletes one cookie. ArkWeb has no per-cookie delete API, so the standard
+   * trick is used: re-set every remaining cookie of the domain (which
+   * overwrites the store) — the deleted line is simply not written back.
+   */
+  deleteCookie(line: CookieLine) {
+    const domain = this.domainOfLine(line.raw);
+    if (!domain) {
+      return;
+    }
+    const rest = this.cookies.filter((c) => c !== line);
+    for (const c of rest) {
+      webview.WebCookieManager.setCookie(domain, c.raw);
+    }
+    this.cookies = rest;
+    meow(`Deleted cookie of ${domain} (kept ${rest.length}).`, 'WoofCookiesDialog', meowLevel.INFO);
+  }
+
+  /**
+   * Extracts the domain from a raw cookie string ("...; domain=example.com; ...").
+   */
+  domainOfLine(raw: string): string {
+    const m = raw.match(/domain=([^;]+)/i);
+    return m ? m[1].trim() : '';
   }
 
   /**

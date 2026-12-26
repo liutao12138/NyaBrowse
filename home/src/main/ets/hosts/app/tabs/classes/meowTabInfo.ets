@@ -19,6 +19,7 @@ import lazy { meowUiFullscreenStatus, meowUiHost } from "../../../system/windows
 import lazy { globalMessage, meowAppMessageType } from "../../../system/windows/scripts/messaging";
 import lazy { meowHistorian } from "../../../userdata/history/classes/meowHistorian";
 import lazy { meowHistoryEntry } from "../../../userdata/history/classes/meowHistoryEntry";
+import lazy { meowPasswordVault } from "../../../userdata/passwords/classes/meowPasswordVault";
 import lazy { getMyDawn } from "../../downloads/scripts/helper";
 import lazy { enterIncognitoCookies } from "../scripts/incognito";
 import lazy { disableImages, disableJS, forceDark, viewableSchemes } from "../scripts/helpers";
@@ -68,6 +69,11 @@ interface ReaderPagedResult {
  * Types. In-memory only for now (survives tabs, not app restarts).
  */
 export const sitePermissionMemory: Map<string, string[]> = new Map<string, string[]>();
+
+interface PasswordCred {
+  user: string;
+  pass: string;
+}
 
 @ObservedV2
 export class meowTabInfo {
@@ -149,6 +155,10 @@ export class meowTabInfo {
   @Trace showVideoSniffPrompt: boolean = false;
   @Trace videoPlayerUrl: string = '';
   @Trace videoPlayerTitle: string = '';
+  // Password autofill
+  @Trace passwordOfferUser: string = ''; // Account of a pending "save password?" offer.
+  @Trace passwordOfferPass: string = ''; // Password of the pending offer.
+  @Trace passwordOfferDomain: string = ''; // Domain the offer is for.
   // Reader mode
   @Trace readerOpen: boolean = false;
   @Trace readerLoading: boolean = false;
@@ -1283,6 +1293,14 @@ export class meowTabInfo {
       this.collectSniffedVideos();
     }, 1000);
 
+    // Password autofill: collect a submitted credential (if the page's submit
+    // handler published one) and offer to save it; then run the restore pass
+    // so a saved credential fills the password field.
+    setTimeout(() => {
+      this.checkPasswordSubmit();
+      this.restorePassword();
+    }, 800);
+
     // The page has reported its own script list by now: log it, so a player
     // that stays silent is easy to spot.
     logOwnScripts();
@@ -2094,5 +2112,76 @@ export class meowTabInfo {
     }
 
     requestDialog(this.myUi.myDialog, openDialogRequestType.HTTP_AUTH, event, true);
+  }
+
+  // ---- Password autofill ----
+
+  /**
+   * Reads `window.__meowPasswordSubmit` (published by passwordAutofill.ets on
+   * form submit). When a credential was typed, offers to save it in the
+   * password vault unless the vault already holds this domain.
+   */
+  checkPasswordSubmit() {
+    this.safeRunJs(
+      '(function(){ var s = window.__meowPasswordSubmit; window.__meowPasswordSubmit = null; return s ? JSON.stringify(s) : ""; })();',
+      'passwordSubmit'
+    ).then((raw: string | undefined) => {
+      if (!raw) return;
+      try {
+        const cred = JSON.parse(raw) as PasswordCred;
+        if (!cred.pass) return;
+        const domain = this.domain || '';
+        if (!domain) return;
+        const vault = AppStorageV2.connect(meowPasswordVault);
+        if (vault && vault.findForDomain(domain)) {
+          return; // Already saved for this domain: no offer.
+        }
+        this.passwordOfferUser = cred.user || '';
+        this.passwordOfferPass = cred.pass;
+        this.passwordOfferDomain = domain;
+        meow(`Password offer ready for ${domain}.`, 'meowTabInfo][checkPasswordSubmit', meowLevel.INFO);
+      } catch (e) {
+        meow(`checkPasswordSubmit parse failed: ${e}`, 'meowTabInfo][checkPasswordSubmit', meowLevel.WARN);
+      }
+    });
+  }
+
+  /**
+   * Fills the password field of the page's sign-in form with the vault
+   * credential of the current domain, if any.
+   */
+  restorePassword() {
+    const vault = AppStorageV2.connect(meowPasswordVault);
+    if (!vault) return;
+    const domain = this.domain || '';
+    const entry = vault.findForDomain(domain);
+    if (!entry || !entry.pass) return;
+    const pass = entry.pass.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    this.safeRunJs(
+      `(function(){ var b = window.__meowPasswordBridge; if (b && typeof b.fill === 'function') { b.fill('${domain}', '${pass}'); return 'ok'; } return ''; })();`,
+      'passwordRestore'
+    );
+  }
+
+  /**
+   * Saves the pending offer into the vault and clears it.
+   */
+  acceptPasswordOffer() {
+    const vault = AppStorageV2.connect(meowPasswordVault);
+    if (vault && this.passwordOfferPass) {
+      vault.save(this.passwordOfferDomain, this.passwordOfferUser, this.passwordOfferPass);
+    }
+    this.passwordOfferUser = '';
+    this.passwordOfferPass = '';
+    this.passwordOfferDomain = '';
+  }
+
+  /**
+   * Dismisses the pending offer without saving.
+   */
+  dismissPasswordOffer() {
+    this.passwordOfferUser = '';
+    this.passwordOfferPass = '';
+    this.passwordOfferDomain = '';
   }
 }

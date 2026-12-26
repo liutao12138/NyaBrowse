@@ -45,6 +45,15 @@ struct SettingsSecurity {
         });
       };
 
+      UniContentCard({ title: $r('app.string.Settings_category_security_passwords'), icon: $r('sys.symbol.lock') }) {
+        MooCapsuleButton({
+          text: $r('app.string.Settings_category_security_passwords_viewManage'),
+          clickAction: () => {
+            requestDialog(this.myUi.myDialog, openDialogRequestType.PASSWORDS, undefined, true); // Go with no params.
+          }
+        });
+      };
+
       UniContentCard({ title: $r('app.string.Settings_category_security_permissions'), icon: $r('sys.symbol.lock') }) {
         MooCapsuleButton({
           text: $r('app.string.Settings_category_security_permissions_viewManage'),

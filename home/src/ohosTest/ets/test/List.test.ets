@@ -3,6 +3,7 @@ import vpnDomainsTest from './VpnDomains.test'
 import vpnSubscriptionsTest from './VpnSubscriptions.test'
 import settingsEntryTest from './SettingsEntry.test'
 import appFlowTest from './AppFlow.test'
+import passwordVaultTest from './PasswordVault.test'
 
 export default function testsuite() {
   abilityTest()
@@ -10,4 +11,5 @@ export default function testsuite() {
   vpnSubscriptionsTest()
   settingsEntryTest()
   appFlowTest()
+  passwordVaultTest()
 }

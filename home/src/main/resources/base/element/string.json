@@ -761,6 +761,34 @@
       "value": "Clear ALL cookies of ALL domains  󰀁"
     },
     {
+      "name": "Cookies_delete",
+      "value": "Delete  󰀓"
+    },
+    {
+      "name": "Cookies_searchHint",
+      "value": "Search a domain, e.g. example.com"
+    },
+    {
+      "name": "Password",
+      "value": "Passwords"
+    },
+    {
+      "name": "PasswordOffer_save",
+      "value": "Save password?"
+    },
+    {
+      "name": "Settings_category_security_passwords",
+      "value": "Passwords"
+    },
+    {
+      "name": "Settings_category_security_passwords_viewManage",
+      "value": "View & manage  󰀩"
+    },
+    {
+      "name": "Password_clearAll",
+      "value": "Clear ALL saved passwords  󰀁"
+    },
+    {
       "name": "WebStorage",
       "value": "Web Storage"
     },

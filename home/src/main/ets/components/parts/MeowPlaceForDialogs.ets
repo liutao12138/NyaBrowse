@@ -14,6 +14,7 @@ import lazy { WoofQRDialog } from '../../dialogs/public/WoofQR/WoofQR';
 import lazy { WoofCustomScanDialog } from '../../dialogs/public/WoofScan/WoofCustomScan';
 import lazy { WoofAdBlockerDialog } from '../../dialogs/settings/WoofAdBlocker/WoofAdBlocker';
 import lazy { WoofCookiesDialog } from '../../dialogs/settings/WoofCookies/WoofCookies';
+import lazy { WoofPasswordsDialog } from '../../dialogs/settings/WoofPasswords/WoofPasswords';
 import lazy { WoofDarkDialog } from '../../dialogs/settings/WoofDark/WoofDark';
 import lazy { WoofJavaScriptsDialog } from '../../dialogs/settings/WoofJavaScripts/WoofJavaScripts';
 import lazy { WoofKeyShortcutsDialog } from '../../dialogs/settings/WoofKeyShortcuts/WoofKeyShortcuts';
@@ -123,6 +124,12 @@ struct MeowPlaceForDialogs {
   });
   woofCookiesDialogController: CustomDialogController = new CustomDialogController({
     builder: WoofCookiesDialog({ myUi: this.myUi }),
+    alignment: DialogAlignment.Center,
+    width: '95%',
+    cornerRadius: defaultRoundedRadius + 4,
+  });
+  woofPasswordsDialogController: CustomDialogController = new CustomDialogController({
+    builder: WoofPasswordsDialog({ myUi: this.myUi }),
     alignment: DialogAlignment.Center,
     width: '95%',
     cornerRadius: defaultRoundedRadius + 4,
@@ -309,6 +316,9 @@ struct MeowPlaceForDialogs {
         break;
       case openDialogRequestType.COOKIES:
         this.openDialog(this.woofCookiesDialogController, lastRequest);
+        break;
+      case openDialogRequestType.PASSWORDS:
+        this.openDialog(this.woofPasswordsDialogController, lastRequest);
         break;
       case openDialogRequestType.UPDATES:
         this.openDialog(this.woofUpdatesDialogController, lastRequest);

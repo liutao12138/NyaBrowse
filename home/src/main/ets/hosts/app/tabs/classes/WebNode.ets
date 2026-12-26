@@ -4,6 +4,7 @@ import lazy { antiHijackDocumentStartScript, isOwnScriptUrl, isScriptInjection }
 import lazy { videoSnifferScript } from '../scripts/videoSniffer';
 import lazy { readerExtractScript } from '../scripts/readerMode';
 import lazy { formAutofillScript } from '../scripts/formAutofill';
+import lazy { passwordAutofillScript } from '../scripts/passwordAutofill';
 import lazy { addElementGuardSignature, elementGuardDocumentStartScript, elementGuardSignaturesJson } from '../scripts/elementGuard';
 import lazy { fingerprintGuardScript } from '../scripts/fingerprintGuard';
 import lazy { MeowVideoPlayer } from '../../../../components/parts/Homepage/frame/MeowVideoPlayer';
@@ -12,6 +13,8 @@ import lazy { meow, meowLevel } from '../../../../catstypicalframework/utils/cat
 import lazy { copyText } from '../../../../catstypicalframework/utils/clipboard';
 import lazy { defaultInnerRadius, measureTextWidth, meowPx2vp } from '../../../../catstypicalframework/utils/ui';
 import lazy { isLegalUrl } from '../../../../catstypicalframework/utils/url';
+import lazy { AppStorageV2 } from '@kit.ArkUI';
+import lazy { meowPasswordVault } from '../../../../hosts/userdata/passwords/classes/meowPasswordVault';
 import lazy { MooSoloWeb } from '../../../../components/common/MooSoloWeb';
 import lazy { MooSymbolButton } from '../../../../components/common/MooSymbolButton';
 import lazy { MooTextButton } from '../../../../components/common/MooTextButton';
@@ -100,12 +103,70 @@ struct MeowWeb {
       { script: videoSnifferScript(), scriptRules: ['*'] }, // Video resource sniffer
       { script: readerExtractScript(), scriptRules: ['*'] }, // Reader mode extractor
       { script: formAutofillScript(), scriptRules: ['*'] }, // Sign-in form autofill (remember account per origin)
+      { script: passwordAutofillScript(), scriptRules: ['*'] }, // Password autofill (vault-backed)
       { script: elementGuardDocumentStartScript(), scriptRules: ['*'] }, // Long-press element guard (enhanced ad defense)
     ];
     if (getMySettings().settingsData[111].value as boolean) {
       scripts.push({ script: fingerprintGuardScript(), scriptRules: ['*'] }); // Fingerprint noise (privacy #111)
     }
     return scripts;
+  }
+
+  /**
+   * The password bridge installed into every page: lets the injected
+   * passwordAutofill script read / fill the vault credential of the page's
+   * origin without any ArkTS polling. The vault entries are mirrored into
+   * `window.__meowPasswordVault` by ArkTS (see syncPasswordVaultToPage).
+   */
+  private passwordBridgeScript(): string {
+    return `
+(function() {
+  if (window.__meowPasswordBridge) return;
+  window.__meowPasswordBridge = {
+    get: function(domain) {
+      try {
+        var v = window.__meowPasswordVault;
+        if (!v) return null;
+        var d = (domain || '').toLowerCase();
+        var best = null;
+        for (var i = 0; i < v.length; i++) {
+          var e = v[i];
+          if (!e || !e.domain) continue;
+          var ed = e.domain.toLowerCase();
+          if (ed === d) return e;
+          if (d.endsWith('.' + ed) && (!best || ed.length > best.domain.length)) best = e;
+        }
+        return best;
+      } catch (e) { return null; }
+    },
+    fill: function(domain, pass) {
+      try {
+        var forms = document.querySelectorAll('form');
+        for (var i = 0; i < forms.length; i++) {
+          var f = forms[i];
+          var el = f.querySelector('input[type=password]');
+          if (el) {
+            el.value = pass;
+            try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+  };
+})();
+`;
+  }
+
+  /**
+   * Mirrors the vault entries into the page so the bridge can read them.
+   * Called from onPageEnd (the bridge itself is installed at document start).
+   */
+  private syncPasswordVaultToPage(): void {
+    const vault = AppStorageV2.connect(meowPasswordVault);
+    if (!vault) return;
+    const list = vault.entries.map((e) => `{"domain":"${e.domain}","pass":"${e.pass}"}`).join(',');
+    this.pk.safeRunJs(`window.__meowPasswordVault = [${list}]; 'ok';`, 'passwordVaultSync');
   }
 
   build() {
@@ -171,6 +232,7 @@ struct MeowWeb {
         })
         .onPageEnd(() => {
           this.pk.onPageEndLoadFinished();
+          this.syncPasswordVaultToPage();
         })
         .onLoadFinished(() => {
           this.pk.onPageEndLoadFinished();
@@ -526,6 +588,56 @@ struct MeowWeb {
         .height('100%')
         .padding({ top: standardSpacing, right: standardSpacing })
         .hitTestBehavior(HitTestMode.Transparent);
+      }
+
+      // Password save offer: floating chip (top-right) after a sign-in submit.
+      if (this.pk.passwordOfferPass) {
+        Column() {
+          Row({ space: standardSpacing * 0.5 }) {
+            SymbolGlyph($r('sys.symbol.lock'))
+              .fontSize(fontSizeSniffChip)
+              .fontColor([getColor(meowThemeColorType.FONT)]);
+            Text($r('app.string.PasswordOffer_save'))
+              .attributeModifier(new MooTextModifier())
+              .fontSize(fontSizeSniffChip);
+            Blank();
+            Text($r('app.string.General_confirm'))
+              .attributeModifier(new MooTextModifier())
+              .fontSize(fontSizeSniffChip)
+              .fontColor(getColor(meowThemeColorType.FONT))
+              .hoverEffect(HoverEffect.Highlight)
+              .onClick(() => {
+                animateToImmediately(defaultAnimation(), () => {
+                  this.pk.acceptPasswordOffer();
+                });
+              });
+            SymbolGlyph($r('sys.symbol.xmark'))
+              .fontSize(fontSizeSniffChip)
+              .fontColor([getColor(meowThemeColorType.FONT)])
+              .opacity(0.6)
+              .hoverEffect(HoverEffect.Highlight)
+              .onClick(() => {
+                animateToImmediately(defaultAnimation(), () => {
+                  this.pk.dismissPasswordOffer();
+                });
+              });
+          }
+          .width('100%');
+        }
+        .padding({
+          left: standardSpacing * 0.75,
+          right: standardSpacing * 0.75,
+          top: standardSpacing * 0.5,
+          bottom: standardSpacing * 0.5
+        })
+        .position({ x: '100%', y: standardSpacing * 2 })
+        .markAnchor({ x: '100%', y: 0 })
+        .borderRadius(defaultInnerRadius)
+        .border({ width: useEffects() ? 1 : 0, color: $r('sys.color.icon_fourth') })
+        .backgroundColor(getColor(meowThemeColorType.PRIMARY))
+        .useEffect(useEffects(), EffectType.WINDOW_EFFECT)
+        .constraintSize({ maxWidth: 300 })
+        .alignItems(HorizontalAlign.Start);
       }
 
       // Video player overlay (opened by clicking a sniffed video).

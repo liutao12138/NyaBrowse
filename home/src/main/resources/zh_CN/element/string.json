@@ -737,6 +737,34 @@
       "value": "清除【所有】域名的曲奇  󰀁"
     },
     {
+      "name": "Cookies_delete",
+      "value": "删除  󰀓"
+    },
+    {
+      "name": "Cookies_searchHint",
+      "value": "搜索域名，如 example.com"
+    },
+    {
+      "name": "Password",
+      "value": "密码"
+    },
+    {
+      "name": "PasswordOffer_save",
+      "value": "保存密码？"
+    },
+    {
+      "name": "Settings_category_security_passwords",
+      "value": "密码"
+    },
+    {
+      "name": "Settings_category_security_passwords_viewManage",
+      "value": "查看和管理  󰀩"
+    },
+    {
+      "name": "Password_clearAll",
+      "value": "清除【所有】已保存密码  󰀁"
+    },
+    {
       "name": "WebStorage",
       "value": "网页存储"
     },
