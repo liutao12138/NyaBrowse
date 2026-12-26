@@ -46,10 +46,11 @@ function playerRateLabel(rate: number): string {
 
 /**
  * Gesture sensitivity: how much of a full-screen-height vertical drag maps
- * to a full 0..1 range of volume / brightness. 0.5 means half a screen
- * height of drag sweeps the whole range.
+ * to a full 0..1 range of volume / brightness. 1 means a full screen height
+ * of drag sweeps the whole range, so a thumb-sized drag nudges by a few
+ * percent instead of snapping to the end.
  */
-const playerGestureSensitivity = 0.5;
+const playerGestureSensitivity = 1;
 
 /**
  * Horizontal seek sensitivity: how much of a full-width horizontal drag maps
