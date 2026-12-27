@@ -2123,9 +2123,16 @@ export class meowTabInfo {
    */
   checkPasswordSubmit() {
     this.safeRunJs(
+      '(function(){ var s = window.__meowPasswordSubmit; var inst = !!window.__meowPasswordAutofillInstalled; var bridge = !!window.__meowPasswordBridge; var dbg = window.__meowPasswordSubmitDebug || 0; var clk = window.__meowPasswordClickDebug || 0; var fd = window.__meowPasswordFormDebug || 0; var ran = window.__meowPasswordScriptRan || 0; var mark = window.__meowPasswordPageMark || String(); var probe = 0; var lm = String(); var perr = String(); try { probe = parseInt(localStorage.getItem("__meowProbe") || "0", 10); lm = localStorage.getItem("__meowLoadMark") || "null"; } catch (e) { lm = "throw"; } try { perr = window.__meowProbeErr || "none"; } catch (e) { perr = "throw"; } var ttl = String(); var hasBody = 0; var sync = String(); var dsm = String(); var pm2 = String(); try { ttl = document.title; hasBody = document.body ? 1 : 0; sync = localStorage.getItem("__meowProbeSync") || "null"; dsm = localStorage.getItem("__meowDsMark") || "null"; pm2 = window.__meowPageMark2 || "none"; } catch (e) { ttl = "throw"; sync = "throw"; dsm = "throw"; pm2 = "throw"; } var dspm = String(); var dsf = String(); try { dspm = window.__meowDsSeesPageMark || "none"; dsf = window.__meowDsSeesForm || "none"; } catch (e) { dspm = "throw"; dsf = "throw"; } var dsm2 = String(); var ps = String(); try { dsm2 = window.__meowDsSeesPageMark2 || "none"; ps = localStorage.getItem("__meowPageSync") || "null"; } catch (e) { dsm2 = "throw"; ps = "throw"; } var plm = String(); var psn = String(); var dsplm = String(); try { plm = localStorage.getItem("__meowPageLoadMark") || "null"; psn = localStorage.getItem("__meowPageSyncNow") || "null"; dsplm = window.__meowDsSeesPageLoadMark || "none"; } catch (e) { plm = "throw"; psn = "throw"; dsplm = "throw"; } return JSON.stringify({inst: inst, bridge: bridge, s: s ? 1 : 0, dbg: dbg, clk: clk, fd: fd, ran: ran, mark: mark, probe: probe, lm: lm, perr: perr, ttl: ttl, body: hasBody, sync: sync, dsm: dsm, pm2: pm2, dspm: dspm, dsf: dsf, dsm2: dsm2, ps: ps, plm: plm, psn: psn, dsplm: dsplm}); })();',
+      'passwordProbe'
+    ).then((raw: string | undefined) => {
+      meow(`passwordProbe raw=${raw}`, 'meowTabInfo][checkPasswordSubmit', meowLevel.INFO);
+    });
+    this.safeRunJs(
       '(function(){ var s = window.__meowPasswordSubmit; window.__meowPasswordSubmit = null; return s ? JSON.stringify(s) : ""; })();',
       'passwordSubmit'
     ).then((raw: string | undefined) => {
+      meow(`passwordSubmit raw=${raw}`, 'meowTabInfo][checkPasswordSubmit', meowLevel.INFO);
       if (!raw) return;
       try {
         const cred = JSON.parse(raw) as PasswordCred;

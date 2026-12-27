@@ -8,9 +8,8 @@ import { meowPasswordEntry, meowPasswordVault } from '../../../main/ets/hosts/us
  */
 export default function passwordVaultTest() {
   describe('PasswordVaultTest', () => {
-    const dir = `${getContext().filesDir}/pwtest`;
-
     it('saveAndFind', Level.LEVEL1, async () => {
+      const dir = `${getContext().filesDir}/pwtest`;
       const v = new meowPasswordVault(dir);
       await v.save('example.com', 'me@example.com', 's3cret');
       const e = v.findForDomain('example.com');
@@ -20,6 +19,7 @@ export default function passwordVaultTest() {
     });
 
     it('suffixMatch', Level.LEVEL1, async () => {
+      const dir = `${getContext().filesDir}/pwtest`;
       const v = new meowPasswordVault(dir);
       await v.save('example.com', 'u', 'p');
       expect(v.findForDomain('mail.example.com') !== undefined).assertTrue();
@@ -28,6 +28,7 @@ export default function passwordVaultTest() {
     });
 
     it('exactBeatsSuffix', Level.LEVEL1, async () => {
+      const dir = `${getContext().filesDir}/pwtest`;
       const v = new meowPasswordVault(dir);
       await v.save('example.com', 'a', '1');
       await v.save('mail.example.com', 'b', '2');
@@ -36,6 +37,7 @@ export default function passwordVaultTest() {
     });
 
     it('updateReplaces', Level.LEVEL1, async () => {
+      const dir = `${getContext().filesDir}/pwtest`;
       const v = new meowPasswordVault(dir);
       await v.save('example.com', 'u', 'old');
       await v.save('example.com', 'u', 'new');
@@ -44,6 +46,7 @@ export default function passwordVaultTest() {
     });
 
     it('removeAndClear', Level.LEVEL1, async () => {
+      const dir = `${getContext().filesDir}/pwtest`;
       const v = new meowPasswordVault(dir);
       await v.save('a.com', 'u', 'p');
       await v.save('b.com', 'u', 'p');
@@ -55,6 +58,7 @@ export default function passwordVaultTest() {
     });
 
     it('emptyDomainIgnored', Level.LEVEL1, async () => {
+      const dir = `${getContext().filesDir}/pwtest`;
       const v = new meowPasswordVault(dir);
       await v.save('', 'u', 'p');
       expect(v.entries.length).assertEqual(0);

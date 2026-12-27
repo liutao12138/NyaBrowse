@@ -240,6 +240,8 @@ export function videoSnifferScript(): string {
       var v = document.querySelector('video');
       var info = {
         hasVideo: !!v,
+        nVideo: document.querySelectorAll('video').length,
+        nIframe: document.querySelectorAll('iframe').length,
         ms: !!(self.MediaSource || self.WebKitMediaSource),
         hls: !!(window.Hls && window.Hls.isSupported && window.Hls.isSupported()),
         src: v ? String(v.currentSrc || v.src || '').slice(0, 120) : '',
