@@ -2,7 +2,7 @@ import { defaultItemRadius } from "../../../../catstypicalframework/utils/ui";
 import { meowUiHost } from "../../../../hosts/system/windows/classes/meowUiHost";
 import { MooTextModifier } from "../../../common/MooTextModifier";
 import { defaultMooSymbolSize, standardComponentHeight, standardSpacing, textInputSlimHeight, titleTopLeftRightMargin, UnifiedButtonsType } from "../../../constants";
-import { defaultAnimation, secondRowAutoCollapse, titleBarPositionBottom } from "../../../settings";
+import { defaultAnimation, titleBarPositionBottom } from "../../../settings";
 import { MeowButtonsSlot } from "../../MeowButtons/MeowButtonsSlot";
 import { MeowAddressBar } from "../addressBar/MeowAddressBar";
 
@@ -82,8 +82,8 @@ export function MeowTitleBar(myUi: meowUiHost, onToggleSecondRow?: () => void) {
     .width('100%')
 
     // Second row: page-action buttons under the title bar. Collapsed by
-    // default; tapping the title bar toggles it, and choosing a button here
-    // collapses it again when the auto-collapse setting is on.
+    // default; the chevron toggles it, and choosing any button here collapses
+    // it again.
     if (myUi.secondRowExpanded) {
       Row({ space: standardSpacing * 0.125 }) {
         MeowButtonsSlot(myUi, 79, secondRowButtons);
