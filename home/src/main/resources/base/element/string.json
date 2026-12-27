@@ -693,6 +693,10 @@
       "value": "Quick  󰇝"
     },
     {
+      "name": "History_search_hint",
+      "value": "Search history"
+    },
+    {
       "name": "History_search_full",
       "value": "Full  󰊮"
     },
@@ -1147,6 +1151,10 @@
     {
       "name": "TabsSheet_reopen",
       "value": "Reopen last closed tab"
+    },
+    {
+      "name": "TabsSheet_search",
+      "value": "Search tabs"
     },
     {
       "name": "Reader_untitled",

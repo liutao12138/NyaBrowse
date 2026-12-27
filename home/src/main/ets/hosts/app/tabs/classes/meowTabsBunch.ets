@@ -127,7 +127,15 @@ export class meowTabsBunch {
 
       try {
         const label = fastbuffer.from(await readArrayBuffer(labelPath)).toString();
-        newTab.title = label;
+        // Label file format: `title|group|pinned` (new) or a bare title (old).
+        const parts = label.split('|');
+        if (parts.length >= 3) {
+          newTab.title = parts[0];
+          newTab.group = parts[1];
+          newTab.pinned = parts[2] == '1';
+        } else {
+          newTab.title = label;
+        }
         meow(`Read label: [${label}] from [${labelPath}]`, 'meowTabsBunch][loadAllStatesFromDir');
       } catch (e) {
         meow(`Read label failed: ${e}`, 'meowTabsBunch][loadAllStatesFromDir', meowLevel.ERROR);
@@ -288,6 +296,84 @@ export class meowTabsBunch {
       }
     }
     this.updateSaveStat();
+  }
+
+  // GROUPING / PINNING / SEARCH
+
+  /**
+   * Pins or unpins a tab. Pinned tabs float to the top of every tab view.
+   * @param tab The tab to toggle.
+   */
+  togglePin(tab: meowTabInfo) {
+    tab.pinned = !tab.pinned;
+    this.saveTabMeta(tab);
+  }
+
+  /**
+   * Assigns a tab to a named group. An empty group means "ungrouped".
+   * @param tab The tab.
+   * @param group The group name ('' to ungroup).
+   */
+  setGroup(tab: meowTabInfo, group: string) {
+    tab.group = group;
+    this.saveTabMeta(tab);
+  }
+
+  /**
+   * Persists a tab's grouping / pinning. Reuses the web-state save when the tab
+   * is active (the label file is written there); otherwise writes the label file
+   * directly so a background tab still keeps its meta across restarts.
+   */
+  saveTabMeta(tab: meowTabInfo) {
+    if (tab.isIncognito) return; // Incognito tabs are never persisted.
+    if (tab.isActive && !tab.restoringWebState) {
+      tab.saveWebState('meta');
+      return;
+    }
+    const labelBlob = `${tab.title || ''}|${tab.group}|${tab.pinned ? '1' : '0'}`;
+    saveHybridSafe(`${this.workingDir}/${tab.webStateId}_label`, labelBlob, true).then(() => {
+      // fire and forget
+    });
+  }
+
+  /**
+   * The distinct group names currently in use, in first-seen order.
+   */
+  get groups(): string[] {
+    const out: string[] = [];
+    for (const t of this.tabs) {
+      if (t.group && !out.includes(t.group)) out.push(t.group);
+    }
+    return out;
+  }
+
+  /**
+   * The tabs to display, in display order: pinned first, then by insertion.
+   * When a search key is given, only tabs whose title / url / group match are
+   * kept (case-insensitive substring).
+   * @param key An optional filter key ('' = no filter).
+   */
+  displayTabs(key: string = ''): meowTabInfo[] {
+    return meowTabsBunch.computeDisplayTabs(this.tabs, key);
+  }
+
+  /**
+   * Pure display-order / filter computation, extracted so it can be unit-tested
+   * without a UIContext. Pinned tabs float to the top; within each tier the
+   * original order is kept. A non-empty key keeps only tabs whose title / url /
+   * group contains the key (case-insensitive).
+   */
+  static computeDisplayTabs(tabs: meowTabInfo[], key: string = ''): meowTabInfo[] {
+    const k = key.trim().toLowerCase();
+    let list = tabs;
+    if (k) {
+      list = tabs.filter((t) =>
+        (t.title || '').toLowerCase().includes(k) ||
+        (t.url || '').toLowerCase().includes(k) ||
+        (t.group || '').toLowerCase().includes(k));
+    }
+    // Stable sort: pinned first, keep relative order within each tier.
+    return list.slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
   }
 
   // ACTIONS

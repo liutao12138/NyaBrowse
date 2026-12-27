@@ -85,6 +85,11 @@ export class meowTabInfo {
   @Trace restoringWebState: boolean = false; // Will be initially set true if this tab needs restoration.
   @Trace wsBackupReqTmId: number | undefined;
   @Trace isIncognito: boolean = false; // Incognito (private) tab: no history / webstate is recorded or persisted.
+  // Tab grouping / pinning. A group is a named bucket the tab belongs to; an
+  // empty group means "ungrouped". Pinned tabs float to the top of every view.
+  // Both are persisted next to the web state (see saveWebState / loadAllStatesFromDir).
+  @Trace group: string = '';
+  @Trace pinned: boolean = false;
   // UI info
   @Trace endOfLoadTimestamp: number = Number.MAX_VALUE; // Requests to save history / webstate after this time should be rejected.
   @Trace title: string | undefined;
@@ -1066,9 +1071,14 @@ export class meowTabInfo {
 
     // NOTE: Notice that labelPath and urlPath both ends with letter 'l'!
 
+    // The label file now carries the tab's grouping / pinning too, encoded as
+    // `title|group|pinned`. Older files hold a bare title, which the reader
+    // (loadAllStatesFromDir) still accepts — a title simply never contains '|'.
+    const labelBlob = `${label}|${this.group}|${this.pinned ? '1' : '0'}`;
+
     let tasks = [
       saveHybridSafe(statePath, state.buffer, true),
-      saveHybridSafe(labelPath, label, true),
+      saveHybridSafe(labelPath, labelBlob, true),
       saveHybridSafe(urlPath, url, true),
     ];
     if (this.lockedOverrideUA == undefined) {

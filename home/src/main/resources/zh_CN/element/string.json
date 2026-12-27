@@ -669,6 +669,10 @@
       "value": "快搜  󰇝"
     },
     {
+      "name": "History_search_hint",
+      "value": "搜索历史"
+    },
+    {
       "name": "History_search_full",
       "value": "细搜  󰊮"
     },
@@ -1147,6 +1151,10 @@
     {
       "name": "TabsSheet_reopen",
       "value": "重新打开上次关闭的标签"
+    },
+    {
+      "name": "TabsSheet_search",
+      "value": "搜索标签"
     },
     {
       "name": "Reader_untitled",

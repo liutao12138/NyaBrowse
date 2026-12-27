@@ -2,6 +2,7 @@ import { defaultInnerRadius } from "../../../catstypicalframework/utils/ui";
 import { meowTabInfo } from "../../../hosts/app/tabs/classes/meowTabInfo";
 import { meowUiHost } from "../../../hosts/system/windows/classes/meowUiHost";
 import { MooSymbolButtonSmall } from "../../common/MooSymbolButtonSmall";
+import { MooTextInputV2 } from "../../common/MooTextInputV2";
 import { MooTextModifier } from "../../common/MooTextModifier";
 import { meowThemeColorType, standardSpacing, textInputSlimHeight } from "../../constants";
 import { defaultAnimation, getColor, useEffects } from "../../settings";
@@ -19,19 +20,30 @@ import { defaultAnimation, getColor, useEffects } from "../../settings";
 @ComponentV2
 struct MeowTabsSheet {
   @Param @Require myUi: meowUiHost;
+  // Search filter for the tab grid.
+  @Local searchKey: string = '';
   // Event
   @Event closeMe: () => void;
 
   build() {
     Column() {
-      // Header: count + close (sheet dismiss)
+      // Header: count + search + close (sheet dismiss)
       Row() {
         Text(`${this.myUi.myTabs.tabs.length}`)
           .fontSize(15)
           .fontWeight(FontWeight.Medium)
           .fontColor($r('app.color.nya_button_ink'))
           .margin({ left: standardSpacing * 0.5 });
-        Blank();
+        // Tab search - filters the grid by title / url / group.
+        MooTextInputV2({
+          icon: $r('sys.symbol.magnifyingglass'),
+          placeholder: $r('app.string.TabsSheet_search'),
+          onChange: (value) => {
+            this.searchKey = value;
+          }
+        })
+          .layoutWeight(1)
+          .margin({ left: standardSpacing * 0.5, right: standardSpacing * 0.5 });
         MooSymbolButtonSmall($r('sys.symbol.xmark'), () => {
           this.closeMe();
         }, undefined, 10);
@@ -70,9 +82,9 @@ struct MeowTabsSheet {
       .padding({ left: standardSpacing * 0.5 });
 
       // Tab grid
-      if (this.myUi.myTabs.tabs.length == 0) {
+      if (this.myUi.myTabs.displayTabs(this.searchKey).length == 0) {
         Column({ space: standardSpacing * 0.5 }) {
-          Text($r('app.string.General_empty'))
+          Text(this.searchKey ? $r('app.string.General_empty') : $r('app.string.General_empty'))
             .fontSize(13)
             .fontColor($r('sys.color.font_secondary'))
             .opacity(0.8);
@@ -82,10 +94,10 @@ struct MeowTabsSheet {
         .justifyContent(FlexAlign.Center);
       } else {
         Grid() {
-          Repeat(this.myUi.myTabs.tabs)
+          Repeat(this.myUi.myTabs.displayTabs(this.searchKey))
             .each((item) => {
               GridItem() {
-                this.TabCard(item.item, item.index);
+                this.TabCard(item.item);
               }
             })
             .key((item) => item.webStateId);
@@ -110,8 +122,14 @@ struct MeowTabsSheet {
   }
 
   @Builder
-  TabCard(tab: meowTabInfo, index: number) {
+  TabCard(tab: meowTabInfo) {
     Row({ space: standardSpacing * 0.4 }) {
+      // Pinned indicator
+      if (tab.pinned) {
+        SymbolGlyph($r('sys.symbol.pin_fill'))
+          .fontSize(12)
+          .fontColor([$r('app.color.nya_brand')]);
+      }
       // Incognito indicator
       if (tab.isIncognito) {
         SymbolGlyph($r('sys.symbol.eye_slash'))
@@ -134,10 +152,14 @@ struct MeowTabsSheet {
       .layoutWeight(1)
       .alignItems(HorizontalAlign.Start);
 
+      // Pin toggle
+      MooSymbolButtonSmall(tab.pinned ? $r('sys.symbol.pin_fill') : $r('sys.symbol.pin'), () => {
+        this.myUi.myTabs.togglePin(tab);
+      }, undefined, 6);
       // Close
       MooSymbolButtonSmall($r('sys.symbol.xmark'), () => {
         animateToImmediately(defaultAnimation(), () => {
-          this.myUi.myTabs.closeTab(index);
+          this.myUi.myTabs.closeTab(this.myUi.myTabs.tabs.indexOf(tab));
         });
         if (this.myUi.myTabs.tabs.length <= 1) {
           this.closeMe();
@@ -158,7 +180,7 @@ struct MeowTabsSheet {
     .hoverEffect(HoverEffect.Highlight)
     .onClick(() => {
       animateToImmediately(defaultAnimation(), () => {
-        this.myUi.myTabs.switchTo(index);
+        this.myUi.myTabs.switchTo(tab);
       });
       this.closeMe();
     });

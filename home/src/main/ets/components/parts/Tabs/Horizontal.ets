@@ -19,11 +19,18 @@ struct MeowTabsHorizontal {
         Text($r('app.string.General_empty')).attributeModifier(new MooTextModifier()).opacity(0.75).padding(standardSpacing * 0.5);
       } else {
         List({ space: this.mySpacing }) {
-          Repeat(this.myUi.myTabs.tabs)
+          Repeat(this.myUi.myTabs.displayTabs())
             .each((item) => {
               ListItem() {
                 // Tab item
                 Row() {
+                  // Pinned indicator - a pin floats to the top and marks the tab.
+                  if (item.item.pinned) {
+                    SymbolGlyph($r('sys.symbol.pin_fill'))
+                      .fontSize(11)
+                      .fontColor([$r('app.color.nya_brand')])
+                      .margin({ left: 2, right: 2 });
+                  }
                   // Incognito indicator - makes private tabs obvious so they can be closed to exit.
                   if (item.item.isIncognito) {
                     SymbolGlyph($r('sys.symbol.eye_slash'))
@@ -42,14 +49,14 @@ struct MeowTabsHorizontal {
                     if (item.item.wsBackupReqTmId != undefined || item.item.saveHistoryTimeoutId != undefined) {
                       MooSymbolButtonSmall($r('sys.symbol.cup'), () => {
                         animateToImmediately(defaultAnimation(), () => {
-                          this.myUi.myTabs.closeTab(item.index);
+                          this.myUi.myTabs.closeTab(this.myUi.myTabs.tabs.indexOf(item.item));
                         });
                       }, undefined, 6);
                     } else {
                       // Close
                       MooSymbolButtonSmall($r('sys.symbol.xmark'), () => {
                         animateToImmediately(defaultAnimation(), () => {
-                          this.myUi.myTabs.closeTab(item.index);
+                          this.myUi.myTabs.closeTab(this.myUi.myTabs.tabs.indexOf(item.item));
                         });
                       }, undefined, 6);
                     }
@@ -75,12 +82,12 @@ struct MeowTabsHorizontal {
                 .onClick(() => {
                   // SLEEP
                   if (this.myUi.tabsSelectingSleep) {
-                    this.myUi.myTabs.requestSleep(item.index);
+                    this.myUi.myTabs.requestSleep(this.myUi.myTabs.tabs.indexOf(item.item));
                     return;
                   }
                   // SWITCH
                   animateToImmediately(defaultAnimation(), () => {
-                    this.myUi.myTabs.switchTo(item.index);
+                    this.myUi.myTabs.switchTo(item.item);
                   });
                 });
               }

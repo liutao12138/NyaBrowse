@@ -170,10 +170,12 @@ struct HistoryPanel {
 
       // Bottom
       Row({ space: standardSpacing }) {
-        // Search
+        // Search. The sidebar (lite) variant used to have none, so the only way
+        // to find an old entry there was to scroll the whole strip. The input is
+        // slim and shares the row with nothing else in lite mode.
         MooTextInputV2({
           icon: $r('sys.symbol.magnifyingglass'),
-          placeholder: '',
+          placeholder: this.lite ? $r('app.string.History_search_hint') : '',
           myId: this.searchInputId,
           onChange: (value) => {
             this.searchKey = value;
