@@ -8,7 +8,8 @@ import lazy { scanBarcode } from "@kit.ScanKit";
 import lazy { meow, meowLevel } from "../../../../catstypicalframework/utils/catsLogger";
 import { requestUserPermission, requestUserPermissionFromProtectedResourceTypes } from "../../../../catstypicalframework/utils/permission";
 import lazy { icoArrayBufferToPixelMap } from "../../../../catstypicalframework/utils/resource";
-import lazy { addUnitsToSize, downloadFileHttp, packToFileFromPixelMap, readArrayBuffer, saveHybridSafe, unlinkFile } from "../../../../catstypicalframework/utils/storage";
+import lazy { addUnitsToSize, downloadFileHttp, packToFileFromPixelMap, readArrayBuffer, saveHybridSafe, saveImageToAlbum, unlinkFile } from "../../../../catstypicalframework/utils/storage";
+import lazy { toast } from "../../../../catstypicalframework/utils/ui";
 import lazy { findAllIndices } from "../../../../catstypicalframework/utils/strings";
 import lazy { belongsToDomain, domainOf } from "../../../../catstypicalframework/utils/url";
 import lazy { maximumWebScaleLevel, minimumWebScaleLevel, WebPermissionEntry, WebPermissionOption, webPermissionProtectedResources } from "../../../../components/constants";
@@ -30,6 +31,7 @@ import lazy { meowVideoSniffItem, isVideoMimeType, videoLabelFromUrl, isDirectVi
 import lazy { meowReaderArticlePart, readerEligible, readerPagedJs } from "../scripts/readerMode";
 import lazy { llmConfigured, llmSummarize } from "../../../../catstypicalframework/utils/llm";
 import lazy { getMyVpn } from "../../vpn/scripts/helpers";
+import lazy { snapshotFileName } from "../scripts/pageSnapshot";
 import lazy { describeRedirectChain, isFullPageUrl, redirectChainOf, redirectGuardClear, redirectGuardVerdict } from "../scripts/redirectGuard";
 import lazy { TabNodeController } from "./WebNode";
 interface getZoomLevelResult {
@@ -2200,5 +2202,79 @@ export class meowTabInfo {
     this.passwordOfferUser = '';
     this.passwordOfferPass = '';
     this.passwordOfferDomain = '';
+  }
+
+  // Whole-page screenshot
+  private capturingWholePage: boolean = false;
+
+  /**
+   * Captures the whole page as a screenshot and saves it to the album.
+   *
+   * Uses ArkWeb's whole-page drawing snapshot (`webPageSnapshot`), which
+   * renders the full page height instead of only the visible viewport. The
+   * image is packed to a temp PNG, handed to the album save dialog, then the
+   * temp file is cleaned up.
+   */
+  async captureWholePage(): Promise<void> {
+    const ctrl = this.controller;
+    if (!ctrl) {
+      meow('Rejected: controller is undefined', 'meowTabInfo][captureWholePage', meowLevel.WARN);
+      return;
+    }
+    if (this.capturingWholePage) {
+      return; // Already capturing.
+    }
+    const context = UIContext.getLastFocusedUIContext()?.getHostContext() as common.UIAbilityContext | undefined;
+    if (!context) {
+      meow('Rejected: host context is undefined', 'meowTabInfo][captureWholePage', meowLevel.WARN);
+      return;
+    }
+    this.capturingWholePage = true;
+    // Enable whole-page rendering so the snapshot covers the full page height.
+    try {
+      webview.WebviewController.enableWholeWebPageDrawing();
+    } catch (e) {
+      meow(`enableWholeWebPageDrawing failed: ${e}`, 'meowTabInfo][captureWholePage', meowLevel.WARN);
+    }
+    const fileName = snapshotFileName(this.title, this.url);
+    const tempPath = `${context.tempDir}/${fileName}`;
+    let pixelMap: image.PixelMap | undefined;
+    try {
+      const result: webview.SnapshotResult = await new Promise((resolve, reject) => {
+        ctrl.webPageSnapshot({ id: `meow_${Date.now()}` }, (err, res) => {
+          if (err) {
+            reject(err);
+          } else {
+            resolve(res);
+          }
+        });
+      });
+      if (!result || !result.status || !result.imagePixelMap) {
+        meow(`Snapshot failed or empty: ${JSON.stringify(result)}`, 'meowTabInfo][captureWholePage', meowLevel.ERROR);
+        toast('截图失败', UIContext.getLastFocusedUIContext());
+        return;
+      }
+      pixelMap = result.imagePixelMap;
+      const packed = await packToFileFromPixelMap(pixelMap, tempPath);
+      if (!packed) {
+        meow(`Failed to pack snapshot to ${tempPath}`, 'meowTabInfo][captureWholePage', meowLevel.ERROR);
+        toast('截图失败', UIContext.getLastFocusedUIContext());
+        return;
+      }
+      const ok = await saveImageToAlbum(tempPath, context);
+      if (ok) {
+        meow(`Whole-page snapshot saved: ${tempPath}`, 'meowTabInfo][captureWholePage', meowLevel.INFO);
+        toast('整页截图已保存', UIContext.getLastFocusedUIContext());
+      } else {
+        meow(`Album save cancelled or failed: ${tempPath}`, 'meowTabInfo][captureWholePage', meowLevel.WARN);
+      }
+    } catch (e) {
+      meow(`captureWholePage failed: ${e}`, 'meowTabInfo][captureWholePage', meowLevel.ERROR);
+      toast('截图失败', UIContext.getLastFocusedUIContext());
+    } finally {
+      pixelMap?.release();
+      await unlinkFile(tempPath);
+      this.capturingWholePage = false;
+    }
   }
 }

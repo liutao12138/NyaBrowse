@@ -6,6 +6,7 @@ import appFlowTest from './AppFlow.test'
 import passwordVaultTest from './PasswordVault.test'
 import videoSnifferTest from './VideoSniffer.test'
 import tabsDisplayTest from './TabsDisplay.test'
+import pageSnapshotTest from './PageSnapshot.test'
 
 export default function testsuite() {
   abilityTest()
@@ -16,4 +17,5 @@ export default function testsuite() {
   passwordVaultTest()
   videoSnifferTest()
   tabsDisplayTest()
+  pageSnapshotTest()
 }

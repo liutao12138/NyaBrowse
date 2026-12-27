@@ -707,6 +707,12 @@ struct MeowWeb {
             this.pk.editMenuOpen = !this.pk.editMenuOpen;
           }
         }); // Edit submenu toggle
+        MooSymbolButton({
+          icon: $r('sys.symbol.screenshot'), clickAction: () => {
+            this.pk.captureWholePage();
+            this.pk.showMenu = false;
+          }
+        }); // Whole-page screenshot
       }; // Always-on buttons of web control and edit.
       // Second-level edit submenu (rarely used editing actions).
       if (this.pk.editMenuOpen) {
