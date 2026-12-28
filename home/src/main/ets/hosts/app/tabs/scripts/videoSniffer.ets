@@ -445,14 +445,15 @@ export function videoMediaBridgeScript(): string {
             var ctx = canvas.getContext('2d');
             ctx.drawImage(pv, 0, 0, canvas.width, canvas.height);
             var url = canvas.toDataURL('image/jpeg', 0.7);
-            // Small variant: ArkUI Image() renders short dataURLs but not the
-            // full 320px JPEG. Downscale to 160x90 to stay under the limit.
+            // Preview variant: 320x180 JPEG. ArkUI Image() renders a PixelMap
+            // built from these bytes (not a runtime dataURL string), and the
+            // larger frame keeps the long-press preview readable mid-drag.
             var small = '';
             try {
               var sc = document.createElement('canvas');
-              sc.width = 160; sc.height = 90;
-              sc.getContext('2d').drawImage(pv, 0, 0, 160, 90);
-              small = sc.toDataURL('image/png');
+              sc.width = 320; sc.height = 180;
+              sc.getContext('2d').drawImage(pv, 0, 0, 320, 180);
+              small = sc.toDataURL('image/jpeg', 0.85);
               // Pure base64 body: ArkUI Image() renders a PixelMap built from
               // these bytes, but not a runtime dataURL string.
               window.__meowFrameB64 = small.split(',')[1] || '';

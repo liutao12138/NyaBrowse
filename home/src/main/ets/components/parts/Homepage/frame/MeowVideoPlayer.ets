@@ -17,6 +17,11 @@ import lazy { meow, meowLevel } from '../../../../catstypicalframework/utils/cat
 import { defaultInnerRadius } from '../../../../catstypicalframework/utils/ui';
 import { meowTabInfo } from '../../../../hosts/app/tabs/classes/meowTabInfo';
 import { videoMediaBridgeScript } from '../../../../hosts/app/tabs/scripts/videoSniffer';
+import {
+  playerSeekTargetForOffset,
+  playerSeekApplyInertia,
+  playerTimeLabel
+} from '../../../../hosts/app/tabs/scripts/playerSeek';
 import { MooSymbolButton } from '../../../common/MooSymbolButton';
 import { MooTextModifier } from '../../../common/MooTextModifier';
 import {
@@ -52,24 +57,8 @@ function playerRateLabel(rate: number): string {
  */
 const playerGestureSensitivity = 1;
 
-/**
- * Horizontal seek sensitivity: how much of a full-width horizontal drag maps
- * to a full 0..duration sweep. 0.6 means 60% of the screen width sweeps the
- * whole video.
- */
-const playerSeekSensitivity = 0.6;
-
-/**
- * Inertia: a fast flick adds an extra jump on release. The added amount is
- * the release velocity (vp/s) times this factor, in seconds of playback.
- * A flick of ~2000 vp/s therefore adds ~2000 * 0.02 = 40s.
- */
-const playerSeekInertiaFactor = 0.02;
-/**
- * Below this release velocity (vp/s) no inertia is added — a slow drag just
- * lands where it was dragged to.
- */
-const playerSeekInertiaThreshold = 400;
+// Seek sensitivity / inertia tuning lives in playerSeek.ets
+// (playerSeekTargetForOffset / playerSeekApplyInertia).
 
 /**
  * Pure-ArkTS base64 decode (cross-check for util.Base64Helper, which on the
@@ -90,17 +79,6 @@ function meowBase64Decode(b64: string): ArrayBuffer {
     if (c3 >= 0) out[o++] = ((c2 & 3) << 6) | c3;
   }
   return out.buffer.slice(0, o);
-}
-
-/**
- * Format seconds as m:ss (falls back to 0:00 for NaN / Infinity).
- */
-function playerTimeLabel(seconds: number): string {
-  if (!isFinite(seconds) || seconds < 0) seconds = 0;
-  const total = Math.floor(seconds);
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${m}:${s < 10 ? '0' : ''}${s}`;
 }
 
 @ComponentV2
@@ -138,8 +116,8 @@ struct MeowVideoPlayer {
    */
   private applyHorizontalSeek(e: GestureEvent): void {
     const dur = this.pk.playerDuration > 0 ? this.pk.playerDuration : 1;
-    const frac = e.offsetX / (this.gestureAreaWidth() * playerSeekSensitivity);
-    const target = Math.min(dur, Math.max(0, this.pk.playerSeekStart + frac * dur));
+    const target = playerSeekTargetForOffset(e.offsetX, this.gestureAreaWidth(),
+      this.pk.playerSeekStart, dur);
     this.pk.playerGesture = 'seek';
     this.pk.playerSeekTarget = target;
     this.pk.playerGestureValue = dur > 0 ? target / dur : 0;
@@ -163,6 +141,12 @@ struct MeowVideoPlayer {
   @Local previewTime: number = 0;
   // Timer that fires when the finger has held on the slider for 600ms.
   private previewTimer: number = -1;
+  // Latest slider value while dragging; the preview follows it so the frame
+  // tracks the finger instead of staying at the long-press point.
+  private previewTarget: number = 0;
+  // How long to wait after the last drag update before grabbing a frame.
+  // Debounces the seek so a moving finger does not spam the bridge.
+  private previewDebounceMs: number = 200;
 
   /**
    * End the active gesture. For a horizontal seek, commit the target; for
@@ -170,13 +154,10 @@ struct MeowVideoPlayer {
    */
   private finishGesture(zone: string): void {
     if (this.pk.playerGesture === 'seek') {
-      let target = this.pk.playerSeekTarget;
+      const dur = this.pk.playerDuration > 0 ? this.pk.playerDuration : 1;
       // Fast flick: add an inertia jump proportional to the release velocity.
-      if (Math.abs(this.seekReleaseVelocity) > playerSeekInertiaThreshold) {
-        const dur = this.pk.playerDuration > 0 ? this.pk.playerDuration : 1;
-        const inertia = this.seekReleaseVelocity * playerSeekInertiaFactor;
-        target = Math.min(dur, Math.max(0, target + inertia));
-      }
+      const target = playerSeekApplyInertia(this.pk.playerSeekTarget,
+        this.seekReleaseVelocity, dur);
       this.pk.seekPlayerVideo(target);
       this.seekReleaseVelocity = 0;
     }
@@ -201,6 +182,32 @@ struct MeowVideoPlayer {
     }).catch((e: Error) => {
       meow(`preview pixel failed: ${e?.message || e}`, 'meowPlayer', meowLevel.WARN);
     });
+  }
+
+  /**
+   * Grab the preview frame for `seconds` and, once the bridge returns it,
+   * show it with the time it belongs to. While the finger keeps moving the
+   * preview follows via refreshPreview; while held still the label stays on
+   * the captured time.
+   */
+  private grabPreviewFrame(seconds: number): void {
+    this.previewTime = seconds;
+    this.pk.grabPlayerFrame(seconds, (b64: string) => {
+      this.setPreviewPixel(b64);
+    });
+  }
+
+  /**
+   * Follow the drag: after a short pause, grab the frame at the latest
+   * slider value so the preview tracks the finger instead of freezing at
+   * the long-press point.
+   */
+  private refreshPreview(seconds: number): void {
+    this.previewTarget = seconds;
+    clearTimeout(this.previewTimer);
+    this.previewTimer = setTimeout(() => {
+      this.grabPreviewFrame(this.previewTarget);
+    }, this.previewDebounceMs);
   }
 
   build() {
@@ -299,21 +306,23 @@ struct MeowVideoPlayer {
             this.gestureAreaHeightVp = n.height as number;
           });
 
-          // HUD pill: shown while a gesture is active.
+          // HUD pill: shown while a gesture is active. Kept large and bold so
+          // the target time stays readable mid-drag.
           if (this.pk.playerGesture) {
             Row({ space: standardSpacing * 0.5 }) {
               Text(this.pk.playerGesture === 'volume' ? '🔊'
                 : this.pk.playerGesture === 'seek' ? '⏩' : '☀')
-                .fontSize(20);
+                .fontSize(28);
               Text(this.pk.playerGesture === 'seek'
                 ? `${playerTimeLabel(this.pk.playerSeekTarget)} / ${playerTimeLabel(this.pk.playerDuration)}`
                 : `${Math.round(this.pk.playerGestureValue * 100)}%`)
                 .attributeModifier(new MooTextModifier())
-                .fontSize(14);
+                .fontSize(20)
+                .fontWeight(FontWeight.Bold);
             }
-            .padding({ left: standardSpacing, right: standardSpacing, top: standardSpacing * 0.5, bottom: standardSpacing * 0.5 })
+            .padding({ left: standardSpacing, right: standardSpacing, top: standardSpacing * 0.75, bottom: standardSpacing * 0.75 })
             .backgroundColor(Color.Black)
-            .opacity(0.7)
+            .opacity(0.85)
             .borderRadius(defaultInnerRadius)
             .margin({ bottom: standardSpacing * 2 });
           }
@@ -401,14 +410,13 @@ struct MeowVideoPlayer {
               if (mode === SliderChangeMode.Begin) {
                 this.pk.playerSeeking = true;
                 this.pk.playerTime = value;
+                this.previewTarget = value;
                 // Long-press detection: if the finger stays put for 600ms,
-                // treat it as a long-press and show a preview frame.
-                this.previewTime = value;
+                // treat it as a long-press and show a preview frame. Once the
+                // preview is live, further drags keep it following.
                 clearTimeout(this.previewTimer);
                 this.previewTimer = setTimeout(() => {
-                  this.pk.grabPlayerFrame(this.previewTime, (b64: string) => {
-                    this.setPreviewPixel(b64);
-                  });
+                  this.grabPreviewFrame(this.previewTarget);
                 }, 600);
               } else if (mode === SliderChangeMode.End || mode === SliderChangeMode.Click) {
                 this.pk.playerSeeking = false;
@@ -416,8 +424,10 @@ struct MeowVideoPlayer {
                 clearTimeout(this.previewTimer);
                 this.previewPixel = undefined;
               } else {
-                // Moving: preview the target position only.
+                // Moving: follow the finger — keep the preview frame and its
+                // label tracking the drag target once the preview is live.
                 this.pk.playerTime = value;
+                if (this.previewPixel) this.refreshPreview(value);
               }
             });
         }
@@ -425,21 +435,23 @@ struct MeowVideoPlayer {
         .height(defaultMooSymbolSize + standardSpacing)
         .padding({ left: standardSpacing * 0.5, right: standardSpacing * 0.5 });
 
-        // Long-press preview frame, floated above the progress bar.
+        // Long-press preview frame, floated above the progress bar. Kept
+        // large so the frame and its target time are easy to read mid-drag.
         if (this.previewPixel) {
           Column({ space: standardSpacing * 0.25 }) {
             Image(this.previewPixel)
-              .width(160)
-              .height(90)
+              .width(320)
+              .height(180)
               .objectFit(ImageFit.Cover)
               .borderRadius(defaultInnerRadius * 0.5);
-            Text(playerTimeLabel(this.previewTime))
+            Text(`${playerTimeLabel(this.previewTime)} / ${playerTimeLabel(this.pk.playerDuration)}`)
               .attributeModifier(new MooTextModifier())
-              .fontSize(12);
+              .fontSize(18)
+              .fontWeight(FontWeight.Bold);
           }
-          .padding(standardSpacing * 0.5)
+          .padding(standardSpacing * 0.75)
           .backgroundColor(Color.Black)
-          .opacity(0.85)
+          .opacity(0.9)
           .borderRadius(defaultInnerRadius)
           .margin({ bottom: defaultMooSymbolSize + standardSpacing });
         }

@@ -8,6 +8,7 @@ import videoSnifferTest from './VideoSniffer.test'
 import tabsDisplayTest from './TabsDisplay.test'
 import pageSnapshotTest from './PageSnapshot.test'
 import antiHijackTest from './AntiHijack.test'
+import playerSeekTest from './PlayerSeek.test'
 
 export default function testsuite() {
   abilityTest()
@@ -20,4 +21,5 @@ export default function testsuite() {
   tabsDisplayTest()
   pageSnapshotTest()
   antiHijackTest()
+  playerSeekTest()
 }
