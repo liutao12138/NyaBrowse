@@ -210,10 +210,13 @@ export function isScriptInjection(request: WebResourceRequest, mainFrameUrl: str
     // passes (the player iframe on jsav10.top loads AliPlayer this way).
     const mainDomain = domainOf(mainFrameUrl);
     const reqDomain = domainOf(url);
-    if (mainDomain && reqDomain) {
-      if (reqDomain === mainDomain || mainDomain.endsWith('.' + reqDomain) || reqDomain.endsWith('.' + mainDomain)) {
-        return false;
-      }
+    // A same-domain script is the page's own (its loader, its bundle): always
+    // allowed. This must not depend on the declaration table being filled —
+    // the table is pushed by the injected script and can lag the first script
+    // request of a page (a same-domain loader blocked this way left the page
+    // blank: smile.wolfsexuno.buzz's webloader/loader-v2.js).
+    if (mainDomain && reqDomain && reqDomain === mainDomain) {
+      return false;
     }
     // Cross-domain script: block it unless the page declares it itself, or
     // the shared table is still empty (nothing reported yet — a late report
@@ -221,7 +224,12 @@ export function isScriptInjection(request: WebResourceRequest, mainFrameUrl: str
     if (isOwnScript && isOwnScript(url)) {
       return false;
     }
-    if (mainDomain && reqDomain && OWN_SCRIPTS.isRemembered()) {
+    // With no frame URL to compare against, there is nothing to prove the
+    // script is foreign: let it through rather than blank the page.
+    if (!mainDomain) {
+      return false;
+    }
+    if (reqDomain && OWN_SCRIPTS.isRemembered()) {
       return true;
     }
     return false;
@@ -291,6 +299,11 @@ export class meowOwnScriptTable {
   /** Whether any site has reported an entry into this table yet. */
   isRemembered(): boolean {
     return this.remembered;
+  }
+
+  /** For tests only: simulate a page having reported its script list. */
+  setRemembered(value: boolean): void {
+    this.remembered = value;
   }
 
   /** Whether the document declared this script itself. */
@@ -363,4 +376,9 @@ export function logOwnScripts(): void {
  */
 export function isOwnScriptUrl(scriptUrl: string): boolean {
   return OWN_SCRIPTS.isOwn(scriptUrl);
+}
+
+/** For tests only: drive the shared table's remembered flag. */
+export function setAntiHijackRememberedForTest(value: boolean): void {
+  OWN_SCRIPTS.setRemembered(value);
 }
