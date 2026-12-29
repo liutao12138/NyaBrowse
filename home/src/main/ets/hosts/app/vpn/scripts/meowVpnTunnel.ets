@@ -53,6 +53,14 @@ enum meowPipeMode {
   ANYTLS = 3,
 }
 
+/** A vmess AEAD envelope plus the session keys its data chunks use. */
+interface VmessEnvelopeResult {
+  head: Uint8Array;
+  reqBodyKey: Uint8Array;
+  reqBodyIV: Uint8Array;
+  respV: number;
+}
+
 /** One in-flight SOCKS5 client connection. */
 class meowTunnelSession {
   client: socket.TCPSocketConnection;
@@ -80,6 +88,38 @@ class meowTunnelSession {
   tlsUp: socket.TLSSocket | null = null;
   /** The QUIC connection when the node speaks hysteria2. */
   quic: meowQuicConn | null = null;
+  /** True when the node speaks vmess over WebSocket (network 'ws'). */
+  wsMode: boolean = false;
+  /** True once the HTTP Upgrade handshake returned 101. */
+  wsUp: boolean = false;
+  /** Buffered upstream bytes not yet consumed by the WS frame parser. */
+  wsBuf: Uint8Array = new Uint8Array(0);
+  /** Resolves when the WS upgrade handshake settles. */
+  wsHandshakeResolve: ((ok: boolean) => void) | null = null;
+  /** True once this session's upstream is a vmess AEAD stream. */
+  vmessData: boolean = false;
+  /** Outbound AEAD key (the random reqBodyKey from the envelope). */
+  vmessReqBodyKey: Uint8Array | null = null;
+  /** Outbound AEAD IV (the random reqBodyIV from the envelope). */
+  vmessReqBodyIV: Uint8Array | null = null;
+  /** Inbound AEAD key: sha256(reqBodyKey)[:16]. */
+  vmessRespBodyKey: Uint8Array | null = null;
+  /** Inbound AEAD IV: sha256(reqBodyIV)[:16]. */
+  vmessRespBodyIV: Uint8Array | null = null;
+  /** Random response-version byte echoed by the server header. */
+  vmessRespV: number = 0;
+  /** Next outbound chunk counter (nonce prefix). */
+  vmessSendCount: number = 0;
+  /** Next inbound chunk counter. */
+  vmessRecvCount: number = 0;
+  /** True once the AEAD response header has been consumed. */
+  vmessRespHeaderDone: boolean = false;
+  /** Inbound vmess stream bytes not yet parsed into chunks. */
+  vmessRecvBuf: Uint8Array = new Uint8Array(0);
+  /** Serialises outbound vmess chunk encryption. */
+  vmessSendChain: Promise<void> = Promise.resolve();
+  /** Serialises inbound vmess chunk decryption. */
+  vmessRecvChain: Promise<void> = Promise.resolve();
 
   constructor(client: socket.TCPSocketConnection) {
     this.client = client;
@@ -206,9 +246,21 @@ export class meowVpnTunnel {
     } else if (sess.stage === 2 && sess.mode === meowPipeMode.RAW && sess.tls) {
       // RAW over TLS (vmess / trojan / vless): pump client bytes straight into
       // the TLS stream. Without this the HTTP request never leaves the bridge.
+      // WS nodes wrap each write in a masked binary frame; bytes that arrive
+      // before the upgrade completes stay buffered for the envelope flush.
+      if (sess.wsMode && !sess.wsUp) {
+        meow(`vmess pump held id=${sess.client.clientId} ${sess.buf.length}B waiting wsUp`, 'meowVpnTunnel', meowLevel.WARN);
+        return;
+      }
       const pending = sess.buf;
       sess.buf = new Uint8Array(0);
-      sess.tls.send(pending.buffer).catch((e: Error): void => {
+      if (sess.vmessData) {
+        this.vmessPump(sess, pending);
+        return;
+      }
+      const out = sess.wsUp ? vmessWsFrame(pending) : pending;
+      meow(`vmess pump id=${sess.client.clientId} ${pending.length}B -> ${out.length}B wsUp=${sess.wsUp}`, 'meowVpnTunnel', meowLevel.WARN);
+      sess.tls.send(out.buffer).catch((e: Error): void => {
         meow(`tls forward failed id=${sess.client.clientId}: ${e}`, 'meowVpnTunnel', meowLevel.WARN);
       });
     } else if (sess.stage === 2 && sess.mode === meowPipeMode.SS && sess.up && this.activeNode) {
@@ -303,10 +355,23 @@ export class meowVpnTunnel {
    * gives up (ERR_CONNECTION_CLOSED). Racing an explicit timer keeps the
    * failure visible and lets us tear the session down.
    */
+  /**
+   * Address for a TLS connect. The socket API has no SNI field: the system
+   * derives SNI from a hostname address and sends none for an IP literal.
+   * Cloudflare-fronted panels (vmess ws) 403 / handshake-fail without the
+   * exact SNI, so prefer node.sni, then the probed IP, then the server name.
+   */
+  private tlsConnectHost(node: meowVpnNode): string {
+    if (node.sni.length > 0 && !/^\d{1,3}(\.\d{1,3}){3}$/.test(node.sni)) {
+      return node.sni;
+    }
+    return node.ip.length > 0 ? node.ip : node.server;
+  }
+
   private tlsHandshake(tls: socket.TLSSocket, node: meowVpnNode,
     sec?: socket.TLSSecureOptions): Promise<void> {
     const opts: socket.TLSConnectOptions = {
-      address: { address: node.server, port: node.port },
+      address: { address: this.tlsConnectHost(node), port: node.port },
       secureOptions: sec ?? {},
       skipRemoteValidation: true,
       timeout: MEOW_TLS_HANDSHAKE_MS,
@@ -606,22 +671,33 @@ export class meowVpnTunnel {
   }
 
   /**
-   * Opens the upstream for a vmess node: a TLS handshake, then the v2ray
-   * envelope. The first write is [ver 1B][optLen 1B][opt][16B random][padLen 1B]
-   * [pad] followed by the AEAD-wrapped v5 request header; the key is
-   * md5(uuid ++ random) and the nonce is the first 16 bytes of md5(nonce ++
-   * key). Every later client write is wrapped the same way. The free nodes
-   * all ship alterId 0 / cipher auto, so the AEAD path is the only one here.
+   * Opens the upstream for a vmess node: a TLS handshake, then the new AEAD
+   * envelope (AuthID + length-sealed + connectionNonce + payload-sealed, per
+   * mihomo's sealVMessAEADHeader). Every later client write is one AES-128-GCM
+   * chunk keyed by reqBodyKey. The free nodes all ship alterId 0 / cipher
+   * auto, so the AEAD path is the only one here.
    */
   private openUpstreamVmess(sess: meowTunnelSession, node: meowVpnNode): void {
     const tls = socket.constructTLSSocketInstance();
     sess.upTls = true;
-    tls.on('message', (info: socket.SocketMessageInfo): void => {
+    sess.wsMode = node.network === 'ws';
+    // Registered after connect below: on some builds a 'message' listener
+    // attached before bind/connect never fires.
+    const onMessage = (info: socket.SocketMessageInfo): void => {
       if (sess.closed) {
         return;
       }
-      this.sendRaw(sess, new Uint8Array(info.message));
-    });
+      const incoming = new Uint8Array(info.message);
+      meow(`vmess tls message id=${sess.client.clientId} ${incoming.length}B wsMode=${sess.wsMode} wsUp=${sess.wsUp}`,
+        'meowVpnTunnel', meowLevel.WARN);
+      if (!sess.wsMode) {
+        this.vmessRecvFeed(sess, incoming);
+      } else if (!sess.wsUp) {
+        this.wsHandshakeFeed(sess, incoming);
+      } else {
+        this.wsUnframe(sess, incoming);
+      }
+    };
     tls.on('close', (): void => {
       if (!sess.closed) {
         sess.closed = true;
@@ -638,7 +714,7 @@ export class meowVpnTunnel {
     };
     tls.bind({ address: '0.0.0.0', port: 0, family: 1 })
       .then((): Promise<void> => tls.connect({
-        address: { address: node.server, port: node.port },
+        address: { address: this.tlsConnectHost(node), port: node.port },
         secureOptions: sec,
         skipRemoteValidation: true,
         timeout: MEOW_TLS_HANDSHAKE_MS,
@@ -647,31 +723,63 @@ export class meowVpnTunnel {
         if (sess.closed) {
           return;
         }
-        meow(`vmess tls up ${node.server}:${node.port}`, 'meowVpnTunnel', meowLevel.WARN);
+        meow(`vmess tls up ${node.server}:${node.port} ws=${sess.wsMode}`, 'meowVpnTunnel', meowLevel.WARN);
+        tls.on('message', onMessage);
         this.sendRaw(sess, new Uint8Array([0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0]));
         sess.mode = meowPipeMode.RAW;
         sess.tls = tls;
-        this.vmessEnvelope(sess.destHost, sess.destPort, node.credential)
-          .then((head: Uint8Array): void => {
+        const sendEnvelope = (): void => {
+          if (sess.closed) {
+            return;
+          }
+          this.vmessEnvelope(sess.destHost, sess.destPort, node.credential)
+            .then(async (env: VmessEnvelopeResult): Promise<void> => {
+              if (sess.closed) {
+                return;
+              }
+              // Inbound keys are the SHA-256 of the outbound ones, first 16 bytes.
+              sess.vmessRespBodyKey = (await vmessSha256(env.reqBodyKey)).subarray(0, 16);
+              sess.vmessRespBodyIV = (await vmessSha256(env.reqBodyIV)).subarray(0, 16);
+              sess.vmessReqBodyKey = env.reqBodyKey;
+              sess.vmessReqBodyIV = env.reqBodyIV;
+              sess.vmessRespV = env.respV;
+              sess.vmessData = true;
+              sess.vmessSendCount = 0;
+              sess.vmessRecvCount = 0;
+              sess.vmessRespHeaderDone = false;
+              sess.vmessRecvBuf = new Uint8Array(0);
+              meow(`vmess envelope ${env.head.length}B -> ${sess.destHost}:${sess.destPort} wsUp=${sess.wsUp}`, 'meowVpnTunnel', meowLevel.WARN);
+              const framed = sess.wsUp ? vmessWsFrame(env.head) : env.head;
+              tls.send(framed.buffer).catch((e: Error): void => {
+                meow(`vmess header failed: ${e}`, 'meowVpnTunnel', meowLevel.WARN);
+              });
+              if (sess.buf.length > 0) {
+                const pending = sess.buf;
+                sess.buf = new Uint8Array(0);
+                meow(`vmess envelope flush id=${sess.client.clientId} ${pending.length}B`, 'meowVpnTunnel', meowLevel.WARN);
+                this.vmessPump(sess, pending);
+              }
+            })
+            .catch((e: Error): void => {
+              meow(`vmess envelope failed: ${e} stack=${e.stack ?? 'none'}`, 'meowVpnTunnel', meowLevel.WARN);
+              this.fail(sess);
+            });
+        };
+        if (sess.wsMode) {
+          this.vmessWsUpgrade(sess, tls, node).then((ok: boolean): void => {
             if (sess.closed) {
               return;
             }
-            meow(`vmess envelope ${head.length}B -> ${sess.destHost}:${sess.destPort}`, 'meowVpnTunnel', meowLevel.WARN);
-            tls.send(head.buffer).catch((e: Error): void => {
-              meow(`vmess header failed: ${e}`, 'meowVpnTunnel', meowLevel.WARN);
-            });
-            if (sess.buf.length > 0) {
-              const pending = sess.buf;
-              sess.buf = new Uint8Array(0);
-              tls.send(pending.buffer).catch((e: Error): void => {
-                meow(`vmess forward failed: ${e}`, 'meowVpnTunnel', meowLevel.WARN);
-              });
+            if (ok) {
+              sendEnvelope();
+            } else {
+              meow(`vmess ws upgrade failed ${node.server}:${node.port}`, 'meowVpnTunnel', meowLevel.WARN);
+              this.fail(sess);
             }
-          })
-          .catch((e: Error): void => {
-            meow(`vmess envelope failed: ${e}`, 'meowVpnTunnel', meowLevel.WARN);
-            this.fail(sess);
           });
+        } else {
+          sendEnvelope();
+        }
       })
       .catch((e: Error): void => {
         meow(`vmess upstream ${node.server}:${node.port} failed: code=${(e as BusinessError).code} msg=${(e as BusinessError).message}`, 'meowVpnTunnel', meowLevel.WARN);
@@ -733,34 +841,497 @@ export class meowVpnTunnel {
   }
 
   /**
-   * Builds one AEAD-wrapped v2ray envelope carrying the v5 request header for
-   * a destination.
+   * End-to-end vmess check: TLS, WS upgrade when needed, AEAD envelope to
+   * www.gstatic.com:443, then wait for the first upstream byte. A TCP probe
+   * alone reports dead nodes as fast (the panel's CF edges answer the TLS
+   * handshake but 403 the upgrade), so auto-route needs this to trust a node.
    */
-  private async vmessEnvelope(host: string, port: number, uuid: string): Promise<Uint8Array> {
-    const rnd = new Uint8Array(16);
-    for (let i = 0; i < 16; i++) {
-      rnd[i] = Math.floor(Math.random() * 256);
+  async probeVmessData(node: meowVpnNode): Promise<boolean> {
+    const tls = socket.constructTLSSocketInstance();
+    try {
+      const sec: socket.TLSSecureOptions = {
+        protocols: [socket.Protocol.TLSv13, socket.Protocol.TLSv12],
+      };
+      await this.tlsHandshake(tls, node, sec);
+      if (node.network === 'ws') {
+        const ok = await this.wsProbeUpgrade(tls, node);
+        if (!ok) {
+          return false;
+        }
+      }
+      const env = await this.vmessEnvelope('www.gstatic.com', 443, node.credential);
+      const framed = node.network === 'ws' ? vmessWsFrame(env.head) : env.head;
+      const firstByte = new Promise<boolean>((resolve: (ok: boolean) => void): void => {
+        const timer = setTimeout((): void => {
+          meow(`probeVmessData firstByte timeout ${node.server}:${node.port}`, 'meowVpnTunnel', meowLevel.WARN);
+          resolve(false);
+        }, 10000);
+        tls.on('message', (): void => {
+          clearTimeout(timer);
+          resolve(true);
+        });
+      });
+      await tls.send(framed.buffer);
+      // The server only writes the response header after the first data chunk,
+      // so nudge it with a real HTTP request before waiting for the reply.
+      const probeReq = utf8Bytes('GET /generate_204 HTTP/1.1\r\nHost: www.gstatic.com\r\nConnection: close\r\n\r\n');
+      const chunk = await this.vmessChunkEncrypt(probeReq, env.reqBodyKey, env.reqBodyIV, 0);
+      const chunkFramed = node.network === 'ws' ? vmessWsFrame(chunk) : chunk;
+      await tls.send(chunkFramed.buffer);
+      return await firstByte;
+    } catch (e) {
+      meow(`probeVmessData ${node.server}:${node.port} failed: ${e} stack=${(e as Error).stack ?? 'none'}`, 'meowVpnTunnel', meowLevel.WARN);
+      return false;
+    } finally {
+      try {
+        tls.close();
+      } catch (e) {
+        // Already gone.
+      }
     }
-    // v5 request header: ver, no flags, no reserved, ATYP domain, host, port.
-    const dest = this.socksDestBytes(host, port);
-    const req = new Uint8Array(3 + 2 + dest.length);
-    req[0] = 1; // version
-    req[1] = 0; // no padding flag
-    req[2] = 0; // reserved
-    req.set(dest, 3);
-    // Envelope: ver, optLen, random[16], padLen, then the AEAD-wrapped body.
-    const head = new Uint8Array(1 + 1 + 16 + 1);
-    head[0] = 1; // envelope version
-    head[1] = 16; // opt length = the random bytes that follow
-    head.set(rnd, 2);
-    head[18] = 0; // padding length
-    const key = await vmessMd5(concatBytes(new Uint8Array(buffer.from(uuid, 'utf-8').buffer), rnd));
-    const nonce = (await vmessMd5(concatBytes(nonceSeed(), key))).subarray(0, 16);
-    const body = await vmessGcmEncrypt(req, key, nonce);
-    const out = new Uint8Array(head.length + body.length);
-    out.set(head, 0);
-    out.set(body, head.length);
+  }
+
+  /**
+   * WS upgrade used by the data probe: send the request, collect until the
+   * header terminator, require a 101 status line.
+   */
+  private wsProbeUpgrade(tls: socket.TLSSocket, node: meowVpnNode): Promise<boolean> {
+    const keyBytes = new Uint8Array(16);
+    for (let i = 0; i < 16; i++) {
+      keyBytes[i] = Math.floor(Math.random() * 256);
+    }
+    const host = node.sni.length > 0 ? node.sni : node.server;
+    const path = node.wsPath.length > 0 ? node.wsPath : '/';
+    const req = `GET ${path} HTTP/1.1\r\n` +
+      `Host: ${host}\r\n` +
+      `Upgrade: websocket\r\n` +
+      `Connection: Upgrade\r\n` +
+      `Sec-WebSocket-Key: ${buffer.from(keyBytes).toString('base64')}\r\n` +
+      `Sec-WebSocket-Version: 13\r\n` +
+      `User-Agent: Mozilla/5.0\r\n\r\n`;
+    return new Promise<boolean>((resolve: (ok: boolean) => void): void => {
+      let buf = new Uint8Array(0);
+      const timer = setTimeout((): void => {
+        meow(`probe ws upgrade timeout ${node.server}:${node.port} buffered=${buf.length}B`, 'meowVpnTunnel', meowLevel.WARN);
+        resolve(false);
+      }, MEOW_TLS_HANDSHAKE_MS);
+      tls.on('message', (info: socket.SocketMessageInfo): void => {
+        const incoming = new Uint8Array(info.message);
+        const merged = new Uint8Array(buf.length + incoming.length);
+        merged.set(buf, 0);
+        merged.set(incoming, buf.length);
+        buf = merged;
+        for (let i = 0; i + 3 < buf.length; i++) {
+          if (buf[i] === 13 && buf[i + 1] === 10 && buf[i + 2] === 13 && buf[i + 3] === 10) {
+            clearTimeout(timer);
+            const head = util.TextDecoder.create().decodeToString(buf.subarray(0, i + 4));
+            meow(`probe ws upgrade ${node.server}:${node.port} path=${path} host=${host} -> ${head.split('\r\n')[0]}`,
+              'meowVpnTunnel', meowLevel.WARN);
+            resolve(head.indexOf(' 101') >= 0);
+            return;
+          }
+        }
+      });
+      tls.send(req).catch((e: Error): void => {
+        meow(`probe ws upgrade send failed: ${e}`, 'meowVpnTunnel', meowLevel.WARN);
+      });
+    });
+  }
+
+  /**
+   * Sends the HTTP Upgrade request for a vmess/ws node and waits for a 101
+   * response. The vmess frames then travel inside WebSocket binary frames.
+   */
+  private vmessWsUpgrade(sess: meowTunnelSession, tls: socket.TLSSocket, node: meowVpnNode): Promise<boolean> {
+    const keyBytes = new Uint8Array(16);
+    for (let i = 0; i < 16; i++) {
+      keyBytes[i] = Math.floor(Math.random() * 256);
+    }
+    const host = node.sni.length > 0 ? node.sni : node.server;
+    const path = node.wsPath.length > 0 ? node.wsPath : '/';
+    const req = `GET ${path} HTTP/1.1\r\n` +
+      `Host: ${host}\r\n` +
+      `Upgrade: websocket\r\n` +
+      `Connection: Upgrade\r\n` +
+      `Sec-WebSocket-Key: ${buffer.from(keyBytes).toString('base64')}\r\n` +
+      `Sec-WebSocket-Version: 13\r\n` +
+      // Cloudflare fronting the panel rejects requests without a UA (400).
+      `User-Agent: Mozilla/5.0\r\n\r\n`;
+    const done = new Promise<boolean>((resolve: (ok: boolean) => void): void => {
+      sess.wsHandshakeResolve = resolve;
+    });
+    const timeout = new Promise<boolean>((resolve: (ok: boolean) => void): void => {
+      setTimeout((): void => {
+        resolve(false);
+      }, MEOW_TLS_HANDSHAKE_MS);
+    });
+    // TLSSocket.send takes string | ArrayBuffer, not Uint8Array (401).
+    meow(`vmess ws upgrade sent ${node.server}:${node.port} path=${path} host=${host} keyLen=${req.length}`,
+      'meowVpnTunnel', meowLevel.WARN);
+    tls.send(req).then((): void => {
+      meow(`vmess ws upgrade send resolved ${node.server}:${node.port}`, 'meowVpnTunnel', meowLevel.WARN);
+    }).catch((e: Error): void => {
+      meow(`vmess ws upgrade send failed: ${e}`, 'meowVpnTunnel', meowLevel.WARN);
+    });
+    return Promise.race([done, timeout]).then((ok: boolean): boolean => {
+      if (sess.wsHandshakeResolve) {
+        sess.wsHandshakeResolve = null;
+      }
+      return ok;
+    });
+  }
+
+  /** Unmasks a WS payload using the 4-byte mask at `maskOff` in `buf`. */
+  private wsUnmask(payload: Uint8Array, buf: Uint8Array, maskOff: number): Uint8Array {
+    const out = new Uint8Array(payload.length);
+    for (let i = 0; i < payload.length; i++) {
+      out[i] = payload[i] ^ buf[maskOff + (i % 4)];
+    }
     return out;
+  }
+
+  /**
+   * Feeds upstream bytes while the WS upgrade handshake is pending; when the
+   * header terminator arrives, settles the upgrade promise and hands any
+   * trailing bytes to the frame parser.
+   */
+  private wsHandshakeFeed(sess: meowTunnelSession, incoming: Uint8Array): void {
+    meow(`vmess ws handshake feed ${incoming.length}B (buffered ${sess.wsBuf.length}B) first=[${Array.from(incoming.subarray(0, Math.min(32, incoming.length))).join(',')}]`,
+      'meowVpnTunnel', meowLevel.WARN);
+    const merged = new Uint8Array(sess.wsBuf.length + incoming.length);
+    merged.set(sess.wsBuf, 0);
+    merged.set(incoming, sess.wsBuf.length);
+    sess.wsBuf = merged;
+    let end = -1;
+    for (let i = 0; i + 3 < sess.wsBuf.length; i++) {
+      if (sess.wsBuf[i] === 13 && sess.wsBuf[i + 1] === 10 && sess.wsBuf[i + 2] === 13 && sess.wsBuf[i + 3] === 10) {
+        end = i + 4;
+        break;
+      }
+    }
+    if (end < 0) {
+      return;
+    }
+    const head = util.TextDecoder.create().decodeToString(sess.wsBuf.subarray(0, end));
+    const rest = sess.wsBuf.subarray(end);
+    sess.wsBuf = new Uint8Array(0);
+    sess.wsUp = true;
+    const ok = head.indexOf(' 101') >= 0;
+    meow(`vmess ws upgrade ${ok ? '101' : 'not 101'}: ${head.split('\r\n')[0]}`, 'meowVpnTunnel', meowLevel.WARN);
+    if (sess.wsHandshakeResolve) {
+      sess.wsHandshakeResolve(ok);
+      sess.wsHandshakeResolve = null;
+    }
+    if (rest.length > 0) {
+      this.wsUnframe(sess, rest);
+    }
+  }
+
+  /**
+   * Parses complete WebSocket frames out of the buffered upstream bytes and
+   * forwards each payload to the SOCKS client.
+   */
+  private wsUnframe(sess: meowTunnelSession, incoming: Uint8Array): void {
+    const merged = new Uint8Array(sess.wsBuf.length + incoming.length);
+    merged.set(sess.wsBuf, 0);
+    merged.set(incoming, sess.wsBuf.length);
+    sess.wsBuf = merged;
+    let offset = 0;
+    while (offset + 2 <= sess.wsBuf.length) {
+      const b1 = sess.wsBuf[offset + 1];
+      const masked = (b1 & 0x80) !== 0;
+      let len = b1 & 0x7f;
+      let headerLen = 2;
+      if (len === 126) {
+        if (offset + 4 > sess.wsBuf.length) {
+          break;
+        }
+        len = (sess.wsBuf[offset + 2] << 8) | sess.wsBuf[offset + 3];
+        headerLen = 4;
+      } else if (len === 127) {
+        if (offset + 10 > sess.wsBuf.length) {
+          break;
+        }
+        len = 0;
+        for (let i = 0; i < 8; i++) {
+          len = len * 256 + sess.wsBuf[offset + 2 + i];
+        }
+        headerLen = 10;
+      }
+      const maskLen = masked ? 4 : 0;
+      if (offset + headerLen + maskLen + len > sess.wsBuf.length) {
+        break;
+      }
+      const payload = sess.wsBuf.subarray(offset + headerLen + maskLen, offset + headerLen + maskLen + len);
+      meow(`wsUnframe id=${sess.client.clientId} payload ${len}B masked=${masked} first=[${Array.from(sess.wsBuf.subarray(offset, Math.min(offset + 4, sess.wsBuf.length))).join(',')}]`, 'meowVpnTunnel', meowLevel.WARN);
+      const plain = masked ? this.wsUnmask(payload, sess.wsBuf, offset + headerLen) : new Uint8Array(payload);
+      if (sess.vmessData) {
+        this.vmessRecvFeed(sess, plain);
+      } else {
+        this.sendRaw(sess, plain);
+      }
+      offset += headerLen + maskLen + len;
+    }
+    sess.wsBuf = sess.wsBuf.subarray(offset);
+  }
+
+  /**
+   * Builds one AEAD-wrapped vmess request header for a destination, following
+   * mihomo's sealVMessAEADHeader: 33 random bytes give reqBodyIV, reqBodyKey
+   * and respV; the request body is sealed under the cmd key. Returns the
+   * sealed header plus the keys the data chunks after it use.
+   */
+  private async vmessEnvelope(host: string, port: number, uuid: string): Promise<VmessEnvelopeResult> {
+    const rnd = vmessRandomBytes(33);
+    const reqBodyIV = new Uint8Array(rnd.subarray(0, 16));
+    const reqBodyKey = new Uint8Array(rnd.subarray(16, 32));
+    const respV = rnd[32];
+    const addr = this.vmessAddr(host);
+    const padLen = Math.floor(Math.random() * 16);
+    const bodyLen = 1 + 16 + 16 + 1 + 1 + 1 + 1 + 1 + 2 + addr.length + padLen + 4;
+    const body = new Uint8Array(bodyLen);
+    let off = 0;
+    body[off++] = 1; // Version
+    body.set(reqBodyIV, off);
+    off += 16;
+    body.set(reqBodyKey, off);
+    off += 16;
+    body[off++] = respV;
+    body[off++] = 1; // OptionChunkStream
+    body[off++] = (padLen << 4) | 3; // SecurityAES128GCM
+    body[off++] = 0; // reserved
+    body[off++] = 1; // CommandTCP
+    body[off++] = (port >> 8) & 0xff;
+    body[off++] = port & 0xff;
+    body.set(addr, off);
+    off += addr.length;
+    if (padLen > 0) {
+      body.set(vmessRandomBytes(padLen), off);
+      off += padLen;
+    }
+    const sum = vmessFnv1a32(body.subarray(0, off));
+    body[off++] = (sum >>> 24) & 0xff;
+    body[off++] = (sum >>> 16) & 0xff;
+    body[off++] = (sum >>> 8) & 0xff;
+    body[off++] = sum & 0xff;
+    const cmdKey = await vmessMd5(concatBytes(uuidBytes(uuid), utf8Bytes('c48619fe-8f02-49e0-b9e9-edf763e17e21')));
+    const head = await this.sealVMessAEADHeader(cmdKey, body);
+    return { head: head, reqBodyKey: reqBodyKey, reqBodyIV: reqBodyIV, respV: respV };
+  }
+
+  /** Encodes a destination address as vmess [ATYP][addr] (port goes first). */
+  private vmessAddr(host: string): Uint8Array {
+    if (host.length > 2 && host.charCodeAt(0) === 0x5b /* [ */) {
+      const parts = host.substring(1, host.length - 1).split(':');
+      const out: number[] = [3]; // AtypIPv6
+      for (let i = 0; i < 8; i++) {
+        const w = parseInt(parts[i] ?? '0', 16);
+        out.push((w >>> 8) & 0xff, w & 0xff);
+      }
+      return new Uint8Array(out);
+    }
+    const octets = host.split('.');
+    if (octets.length === 4) {
+      const bytes: number[] = [];
+      let ok = true;
+      for (const o of octets) {
+        if (!/^\d+$/.test(o)) {
+          ok = false;
+          break;
+        }
+        const v = parseInt(o, 10);
+        if (v < 0 || v > 255) {
+          ok = false;
+          break;
+        }
+        bytes.push(v);
+      }
+      if (ok) {
+        return new Uint8Array([1, ...bytes]); // AtypIPv4
+      }
+    }
+    const encoded = utf8Bytes(host);
+    const out = new Uint8Array(2 + encoded.length);
+    out[0] = 2; // AtypDomainName
+    out[1] = encoded.length;
+    out.set(encoded, 2);
+    return out;
+  }
+
+  /**
+   * Seals a request body as authID(16) + length-sealed(18) + connectionNonce(8)
+   * + payload-sealed, with both GCM seals using authID as AAD.
+   */
+  private async sealVMessAEADHeader(cmdKey: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
+    const authID = await vmessCreateAuthID(cmdKey);
+    const nonce = vmessRandomBytes(8);
+    const lenBytes = new Uint8Array(2);
+    lenBytes[0] = (data.length >> 8) & 0xff;
+    lenBytes[1] = data.length & 0xff;
+    const lenKey = (await vmessKdf(cmdKey, [utf8Bytes('VMess Header AEAD Key_Length'), authID, nonce])).subarray(0, 16);
+    const lenNonce = (await vmessKdf(cmdKey, [utf8Bytes('VMess Header AEAD Nonce_Length'), authID, nonce])).subarray(0, 12);
+    const lenSealed = await vmessGcmEncrypt(lenBytes, new Uint8Array(lenKey), new Uint8Array(lenNonce), authID);
+    const payKey = (await vmessKdf(cmdKey, [utf8Bytes('VMess Header AEAD Key'), authID, nonce])).subarray(0, 16);
+    const payNonce = (await vmessKdf(cmdKey, [utf8Bytes('VMess Header AEAD Nonce'), authID, nonce])).subarray(0, 12);
+    const paySealed = await vmessGcmEncrypt(data, new Uint8Array(payKey), new Uint8Array(payNonce), authID);
+    const out = new Uint8Array(16 + lenSealed.length + 8 + paySealed.length);
+    out.set(authID, 0);
+    out.set(lenSealed, 16);
+    out.set(nonce, 16 + lenSealed.length);
+    out.set(paySealed, 16 + lenSealed.length + 8);
+    return out;
+  }
+
+  /**
+   * Encrypts one outbound vmess data chunk: `[BE16 len][GCM ciphertext + tag]`,
+   * nonce = BE16(count) ++ iv[2:12] (12 bytes), key = reqBodyKey.
+   */
+  private async vmessChunkEncrypt(plain: Uint8Array, key: Uint8Array, iv: Uint8Array, count: number): Promise<Uint8Array> {
+    const nonce = new Uint8Array(12);
+    nonce[0] = (count >> 8) & 0xff;
+    nonce[1] = count & 0xff;
+    nonce.set(iv.subarray(2, 12), 2);
+    const body = await vmessGcmEncrypt(plain, key, nonce);
+    const out = new Uint8Array(2 + body.length);
+    out[0] = (body.length >> 8) & 0xff;
+    out[1] = body.length & 0xff;
+    out.set(body, 2);
+    return out;
+  }
+
+  /** Decrypts one inbound vmess data chunk with the response key/iv. */
+  private async vmessChunkDecrypt(cipherText: Uint8Array, key: Uint8Array, iv: Uint8Array, count: number): Promise<Uint8Array> {
+    const nonce = new Uint8Array(12);
+    nonce[0] = (count >> 8) & 0xff;
+    nonce[1] = count & 0xff;
+    nonce.set(iv.subarray(2, 12), 2);
+    return vmessGcmDecrypt(cipherText, key, nonce);
+  }
+
+  /**
+   * Queues client bytes for the vmess AEAD layer: split into chunks, encrypt
+   * in order, then send each (wrapped in a WS frame when wsUp).
+   */
+  private vmessPump(sess: meowTunnelSession, pending: Uint8Array): void {
+    const tls = sess.tls;
+    if (!tls || !sess.vmessReqBodyKey || !sess.vmessReqBodyIV) {
+      return;
+    }
+    const key = sess.vmessReqBodyKey;
+    const iv = sess.vmessReqBodyIV;
+    sess.vmessSendChain = sess.vmessSendChain.then(async (): Promise<void> => {
+      if (sess.closed) {
+        return;
+      }
+      const maxChunk = 16384 - 16; // chunkSize minus the GCM tag overhead
+      for (let off = 0; off < pending.length; off += maxChunk) {
+        const slice = pending.subarray(off, Math.min(off + maxChunk, pending.length));
+        const framed = await this.vmessChunkEncrypt(new Uint8Array(slice), key, iv, sess.vmessSendCount++);
+        const out = sess.wsUp ? vmessWsFrame(framed) : framed;
+        await tls.send(out.buffer).catch((e: Error): void => {
+          meow(`vmess chunk send failed id=${sess.client.clientId}: ${e}`, 'meowVpnTunnel', meowLevel.WARN);
+        });
+        if (sess.closed) {
+          return;
+        }
+      }
+    }).catch((e: Error): void => {
+      meow(`vmess pump failed id=${sess.client.clientId}: ${e}`, 'meowVpnTunnel', meowLevel.WARN);
+    });
+  }
+
+  /**
+   * Consumes the AEAD response header: an 18-byte length seal, then L+16 bytes
+   * of payload seal, both keyed from the response body key/iv. Returns false
+   * when more bytes are needed, true once the header is done (or the session
+   * was failed on a mismatch).
+   */
+  private async vmessRecvHeader(sess: meowTunnelSession): Promise<boolean> {
+    if (!sess.vmessRespBodyKey || !sess.vmessRespBodyIV) {
+      return true;
+    }
+    if (sess.vmessRecvBuf.length < 18) {
+      return false;
+    }
+    const lenKey = (await vmessKdf(sess.vmessRespBodyKey, [utf8Bytes('AEAD Resp Header Len Key')])).subarray(0, 16);
+    const lenNonce = (await vmessKdf(sess.vmessRespBodyIV, [utf8Bytes('AEAD Resp Header Len IV')])).subarray(0, 12);
+    let lenPlain: Uint8Array;
+    try {
+      lenPlain = await vmessGcmDecrypt(new Uint8Array(sess.vmessRecvBuf.subarray(0, 18)), new Uint8Array(lenKey), new Uint8Array(lenNonce));
+    } catch (e) {
+      meow(`vmess resp header length seal failed id=${sess.client.clientId}: ${e}`, 'meowVpnTunnel', meowLevel.WARN);
+      this.fail(sess);
+      return true;
+    }
+    if (lenPlain.length < 2) {
+      meow(`vmess resp header length short id=${sess.client.clientId}`, 'meowVpnTunnel', meowLevel.WARN);
+      this.fail(sess);
+      return true;
+    }
+    const headerLen = (lenPlain[0] << 8) | lenPlain[1];
+    if (sess.vmessRecvBuf.length < 18 + headerLen + 16) {
+      return false;
+    }
+    const paySealed = new Uint8Array(sess.vmessRecvBuf.subarray(18, 18 + headerLen + 16));
+    sess.vmessRecvBuf = sess.vmessRecvBuf.subarray(18 + headerLen + 16);
+    const payKey = (await vmessKdf(sess.vmessRespBodyKey, [utf8Bytes('AEAD Resp Header Key')])).subarray(0, 16);
+    const payNonce = (await vmessKdf(sess.vmessRespBodyIV, [utf8Bytes('AEAD Resp Header IV')])).subarray(0, 12);
+    let hdr: Uint8Array;
+    try {
+      hdr = await vmessGcmDecrypt(paySealed, new Uint8Array(payKey), new Uint8Array(payNonce));
+    } catch (e) {
+      meow(`vmess resp header seal failed id=${sess.client.clientId}: ${e}`, 'meowVpnTunnel', meowLevel.WARN);
+      this.fail(sess);
+      return true;
+    }
+    if (hdr.length < 4 || hdr[0] !== sess.vmessRespV || hdr[2] !== 0) {
+      meow(`vmess resp header mismatch id=${sess.client.clientId} got=${hdr.length}B v=${hdr.length > 0 ? hdr[0] : -1} wantV=${sess.vmessRespV}`,
+        'meowVpnTunnel', meowLevel.WARN);
+      this.fail(sess);
+      return true;
+    }
+    sess.vmessRespHeaderDone = true;
+    return true;
+  }
+
+  /**
+   * Feeds upstream vmess stream bytes (already WS-unframed when wsMode):
+   * consumes the AEAD response header first, then decrypts `[BE16 len][cipher]`
+   * chunks in order and forwards the plaintext to the SOCKS client.
+   */
+  private vmessRecvFeed(sess: meowTunnelSession, incoming: Uint8Array): void {
+    const merged = new Uint8Array(sess.vmessRecvBuf.length + incoming.length);
+    merged.set(sess.vmessRecvBuf, 0);
+    merged.set(incoming, sess.vmessRecvBuf.length);
+    sess.vmessRecvBuf = merged;
+    sess.vmessRecvChain = sess.vmessRecvChain.then(async (): Promise<void> => {
+      if (sess.closed) {
+        return;
+      }
+      if (!sess.vmessRespHeaderDone) {
+        const done = await this.vmessRecvHeader(sess);
+        if (!done || sess.closed) {
+          return;
+        }
+      }
+      if (!sess.vmessRespBodyKey || !sess.vmessRespBodyIV) {
+        return;
+      }
+      while (sess.vmessRecvBuf.length >= 2 && !sess.closed) {
+        const len = (sess.vmessRecvBuf[0] << 8) | sess.vmessRecvBuf[1];
+        if (sess.vmessRecvBuf.length < 2 + len) {
+          break;
+        }
+        const body = new Uint8Array(sess.vmessRecvBuf.subarray(2, 2 + len));
+        sess.vmessRecvBuf = sess.vmessRecvBuf.subarray(2 + len);
+        const plain = await this.vmessChunkDecrypt(body, sess.vmessRespBodyKey, sess.vmessRespBodyIV, sess.vmessRecvCount++);
+        if (plain.length > 0) {
+          this.sendRaw(sess, plain);
+        }
+      }
+    }).catch((e: Error): void => {
+      meow(`vmess recv feed failed id=${sess.client.clientId}: ${e}`, 'meowVpnTunnel', meowLevel.WARN);
+    });
   }
 
   /**
@@ -1045,9 +1616,57 @@ export class meowVpnTunnel {
   }
 }
 
+/** Decodes a dashed UUID text into its 16 raw bytes. */
+function uuidBytes(uuid: string): Uint8Array {
+  const out = new Uint8Array(16);
+  let n = 0;
+  for (let i = 0; i + 1 < uuid.length && n < 16; i += 2) {
+    if (uuid[i] === '-') {
+      i--;
+      continue;
+    }
+    out[n++] = parseInt(uuid.substring(i, i + 2), 16);
+  }
+  return out;
+}
+
 /** A fixed 16-byte nonce seed; v2ray only needs it to mix with the key. */
-function nonceSeed(): Uint8Array {
-  return new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+/**
+ * Wraps a vmess frame in one masked WebSocket binary frame (FIN + opcode 0x2,
+ * client mask required by RFC 6455). Payloads over 125 bytes use the 16-bit
+ * length form; over 65535 the 64-bit form.
+ */
+export function vmessWsFrame(payload: Uint8Array): Uint8Array {
+  const mask = new Uint8Array(4);
+  for (let i = 0; i < 4; i++) {
+    mask[i] = Math.floor(Math.random() * 256);
+  }
+  const len = payload.length;
+  let headerLen = 2;
+  if (len >= 126 && len <= 65535) {
+    headerLen = 4;
+  } else if (len > 65535) {
+    headerLen = 10;
+  }
+  const out = new Uint8Array(headerLen + 4 + len);
+  out[0] = 0x82; // FIN + binary
+  if (len < 126) {
+    out[1] = 0x80 | len;
+  } else if (len <= 65535) {
+    out[1] = 0x80 | 126;
+    out[2] = (len >> 8) & 0xff;
+    out[3] = len & 0xff;
+  } else {
+    out[1] = 0x80 | 127;
+    for (let i = 0; i < 8; i++) {
+      out[2 + i] = (len / Math.pow(256, 7 - i)) & 0xff;
+    }
+  }
+  out.set(mask, headerLen);
+  for (let i = 0; i < len; i++) {
+    out[headerLen + 4 + i] = payload[i] ^ mask[i % 4];
+  }
+  return out;
 }
 
 /** Concatenates two byte arrays into one. */
@@ -1066,13 +1685,13 @@ async function vmessMd5(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(digest.data);
 }
 
-/** AES-128-GCM encrypt; the v2ray envelope appends the full 16-byte tag. */
-async function vmessGcmEncrypt(plain: Uint8Array, key: Uint8Array, iv: Uint8Array): Promise<Uint8Array> {
+/** AES-128-GCM encrypt; the output appends the full 16-byte tag. */
+async function vmessGcmEncrypt(plain: Uint8Array, key: Uint8Array, iv: Uint8Array, aad: Uint8Array = new Uint8Array(0)): Promise<Uint8Array> {
   const gen = cryptoFramework.createSymKeyGenerator('AES128');
   const symKey = await gen.convertKey({ data: key });
   const gcm: cryptoFramework.GcmParamsSpec = {
     iv: { data: iv },
-    aad: { data: new Uint8Array(0) },
+    aad: { data: aad },
     authTag: { data: new Uint8Array(16) },
     algName: 'GcmParamsSpec',
   };
@@ -1080,6 +1699,129 @@ async function vmessGcmEncrypt(plain: Uint8Array, key: Uint8Array, iv: Uint8Arra
   await cipher.init(cryptoFramework.CryptoMode.ENCRYPT_MODE, symKey, gcm);
   const out = await cipher.doFinal({ data: plain });
   return out ? out.data : new Uint8Array(0);
+}
+
+/** AES-128-GCM decrypt; the 16-byte tag rides at the end of the input. */
+async function vmessGcmDecrypt(cipherText: Uint8Array, key: Uint8Array, nonce: Uint8Array, aad: Uint8Array = new Uint8Array(0)): Promise<Uint8Array> {
+  const tag = cipherText.length >= 16 ? cipherText.subarray(cipherText.length - 16) : new Uint8Array(16);
+  const body = cipherText.length >= 16 ? cipherText.subarray(0, cipherText.length - 16) : cipherText;
+  const gen = cryptoFramework.createSymKeyGenerator('AES128');
+  const symKey = await gen.convertKey({ data: key });
+  const gcm: cryptoFramework.GcmParamsSpec = {
+    iv: { data: nonce },
+    aad: { data: aad },
+    authTag: { data: new Uint8Array(tag) },
+    algName: 'GcmParamsSpec',
+  };
+  const cipher = cryptoFramework.createCipher('AES128|GCM|NoPadding');
+  await cipher.init(cryptoFramework.CryptoMode.DECRYPT_MODE, symKey, gcm);
+  const out = await cipher.doFinal({ data: new Uint8Array(body) });
+  return out ? out.data : new Uint8Array(0);
+}
+
+/** SHA-256 of a byte array, as 32 raw bytes. */
+async function vmessSha256(data: Uint8Array): Promise<Uint8Array> {
+  const md = cryptoFramework.createMd('SHA256');
+  await md.update({ data: data });
+  return new Uint8Array((await md.digest()).data);
+}
+
+/**
+ * One level of the vmess nested-HMAC KDF. Level 0 is a plain HMAC-SHA256 with
+ * key "VMess AEAD KDF"; level i wraps level i-1 as its hash function and uses
+ * path[i-1] as its key, mirroring mihomo's hMacCreator chain.
+ */
+async function vmessNestedHash(level: number, path: Uint8Array[], data: Uint8Array): Promise<Uint8Array> {
+  const key: Uint8Array = level === 0 ? utf8Bytes('VMess AEAD KDF') : path[level - 1];
+  const hashFn = (d: Uint8Array): Promise<Uint8Array> => level === 0 ? vmessSha256(d) : vmessNestedHash(level - 1, path, d);
+  let k = key;
+  if (k.length > 64) {
+    k = await hashFn(k);
+  }
+  const padded = new Uint8Array(64);
+  padded.set(k.subarray(0, Math.min(k.length, 64)));
+  const ipad = new Uint8Array(64);
+  const opad = new Uint8Array(64);
+  for (let i = 0; i < 64; i++) {
+    ipad[i] = padded[i] ^ 0x36;
+    opad[i] = padded[i] ^ 0x5c;
+  }
+  const inner = await hashFn(concatBytes(ipad, data));
+  return hashFn(concatBytes(opad, inner));
+}
+
+/** The vmess KDF: nested HMAC-SHA256 rooted at "VMess AEAD KDF". */
+async function vmessKdf(key: Uint8Array, path: Uint8Array[]): Promise<Uint8Array> {
+  return vmessNestedHash(path.length, path, key);
+}
+
+/** Encrypts one 16-byte block with AES-128-ECB (no padding). */
+async function vmessAesEcbEncrypt(block: Uint8Array, key: Uint8Array): Promise<Uint8Array> {
+  const gen = cryptoFramework.createSymKeyGenerator('AES128');
+  const symKey = await gen.convertKey({ data: key });
+  const cipher = cryptoFramework.createCipher('AES128|ECB|NoPadding');
+  await cipher.init(cryptoFramework.CryptoMode.ENCRYPT_MODE, symKey, null);
+  const out = await cipher.doFinal({ data: block });
+  return out ? out.data : new Uint8Array(0);
+}
+
+/** Creates the 16-byte vmess AuthID: BE64 unix time + 4 random bytes + CRC32, AES-128-ECB sealed. */
+async function vmessCreateAuthID(cmdKey: Uint8Array): Promise<Uint8Array> {
+  const plain = new Uint8Array(16);
+  const now = Math.floor(Date.now() / 1000);
+  plain[4] = (now >>> 24) & 0xff;
+  plain[5] = (now >>> 16) & 0xff;
+  plain[6] = (now >>> 8) & 0xff;
+  plain[7] = now & 0xff;
+  plain.set(vmessRandomBytes(4), 8);
+  const crc = vmessCrc32(plain.subarray(0, 12));
+  plain[12] = (crc >>> 24) & 0xff;
+  plain[13] = (crc >>> 16) & 0xff;
+  plain[14] = (crc >>> 8) & 0xff;
+  plain[15] = crc & 0xff;
+  const key = (await vmessKdf(cmdKey, [utf8Bytes('AES Auth ID Encryption')])).subarray(0, 16);
+  return vmessAesEcbEncrypt(plain, new Uint8Array(key));
+}
+
+/** CRC-32 (IEEE 802.3, poly 0xEDB88320). */
+function vmessCrc32(data: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (let i = 0; i < data.length; i++) {
+    crc ^= data[i];
+    for (let j = 0; j < 8; j++) {
+      crc = (crc & 1) !== 0 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1;
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/** FNV-1a 32-bit hash. */
+function vmessFnv1a32(data: Uint8Array): number {
+  let hash = 2166136261;
+  for (let i = 0; i < data.length; i++) {
+    hash ^= data[i];
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+/** n random bytes (uniform via Math.random, same as the rest of the tunnel). */
+function vmessRandomBytes(n: number): Uint8Array {
+  const out = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    out[i] = Math.floor(Math.random() * 256);
+  }
+  return out;
+}
+
+/** UTF-8 bytes of a string, with the exact length (no buffer pool tail). */
+function utf8Bytes(s: string): Uint8Array {
+  const b = buffer.from(s, 'utf-8');
+  const out = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) {
+    out[i] = b[i];
+  }
+  return out;
 }
 
 /**

@@ -19,6 +19,10 @@ export class meowVpnNode {
   sni: string = '';
   /** True when the node terminates TLS (anytls / vless / hysteria2). */
   tls: boolean = false;
+  /** Transport: '' (raw) or 'ws' (WebSocket upgrade over TLS, vmess/vless). */
+  network: string = '';
+  /** WebSocket path when network is 'ws' (e.g. /hls/cctv5phd.m3u8). */
+  wsPath: string = '';
   /** Subscription this node came from (meowVpnSource.id), for grouping. */
   sourceId: string = '';
   /**
@@ -38,7 +42,8 @@ export class meowVpnNode {
    * Builds a node from a parsed subscription record.
    */
   static fromRecord(name: string, server: string, port: number, type: string,
-    credential: string, sni: string, tls: boolean, sourceId: string): meowVpnNode {
+    credential: string, sni: string, tls: boolean, sourceId: string,
+    network: string = '', wsPath: string = ''): meowVpnNode {
     const node = new meowVpnNode();
     node.name = name;
     node.server = server;
@@ -48,6 +53,8 @@ export class meowVpnNode {
     node.sni = sni;
     node.tls = tls;
     node.sourceId = sourceId;
+    node.network = network;
+    node.wsPath = wsPath;
     return node;
   }
 

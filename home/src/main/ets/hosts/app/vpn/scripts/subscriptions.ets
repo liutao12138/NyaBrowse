@@ -653,6 +653,10 @@ export interface meowVpnNodeLite {
   sni: string;
   tls: boolean;
   sourceId: string;
+  /** Transport: '' (raw) or 'ws'; only set by the Clash YAML parser. */
+  network?: string;
+  /** WebSocket path when network is 'ws'. */
+  wsPath?: string;
 }
 
 /**
@@ -931,6 +935,10 @@ function yamlRecordToLite(sourceId: string, cur: Record<string, string>): meowVp
   let credential = cur['password'] ?? cur['uuid'] ?? '';
   let sni = cur['sni'] ?? cur['servername'] ?? '';
   let tls = cur['tls'] === 'true' || type === 'trojan' || type === 'hysteria2' || type === 'anytls';
+  // The YAML parser flattens nested blocks, so `ws-opts: { path: ... }` lands
+  // as cur['path']. Only meaningful when network is 'ws'.
+  const network = cur['network'] ?? '';
+  const wsPath = network === 'ws' ? (cur['path'] ?? '') : '';
   return {
     name: cur['name'] ?? type,
     type: type,
@@ -940,6 +948,8 @@ function yamlRecordToLite(sourceId: string, cur: Record<string, string>): meowVp
     sni: sni,
     tls: tls,
     sourceId: sourceId,
+    network: network,
+    wsPath: wsPath,
   };
 }
 

@@ -334,7 +334,7 @@ export class meowVpnHost {
     const nodes: meowVpnNode[] = [];
     if (body) {
       for (const rec of parseSubscription(sourceId, body)) {
-        nodes.push(meowVpnNode.fromRecord(rec.name, rec.server, rec.port, rec.type, rec.credential, rec.sni, rec.tls, rec.sourceId));
+        nodes.push(meowVpnNode.fromRecord(rec.name, rec.server, rec.port, rec.type, rec.credential, rec.sni, rec.tls, rec.sourceId, rec.network ?? '', rec.wsPath ?? ''));
       }
     }
     this.nodeCache.set(sourceId, nodes);
@@ -367,7 +367,7 @@ export class meowVpnHost {
         }
         const nodes: meowVpnNode[] = [];
         for (const rec of recs) {
-          nodes.push(meowVpnNode.fromRecord(rec.name, rec.server, rec.port, rec.type, rec.credential, rec.sni, rec.tls, rec.sourceId));
+          nodes.push(meowVpnNode.fromRecord(rec.name, rec.server, rec.port, rec.type, rec.credential, rec.sni, rec.tls, rec.sourceId, rec.network ?? '', rec.wsPath ?? ''));
         }
         this.refreshOverrides.set(sourceId, nodes);
       }
@@ -424,7 +424,7 @@ export class meowVpnHost {
       }
       const nodes: meowVpnNode[] = [];
       for (const rec of recs) {
-        nodes.push(meowVpnNode.fromRecord(rec.name, rec.server, rec.port, rec.type, rec.credential, rec.sni, rec.tls, rec.sourceId));
+        nodes.push(meowVpnNode.fromRecord(rec.name, rec.server, rec.port, rec.type, rec.credential, rec.sni, rec.tls, rec.sourceId, rec.network ?? '', rec.wsPath ?? ''));
       }
       this.refreshOverrides.set(sourceId, nodes);
       this.nodeCache.delete(sourceId);
@@ -610,7 +610,7 @@ export class meowVpnHost {
     this.busy = true;
     this.error = '';
     if (!node.ip) {
-      node.ip = await this.resolveHost(node.server);
+      node.ip = await this.resolveHost(node.server, node.port);
     }
     // Point ArkWeb at the LOCAL bridge, not the node's native port: the node
     // speaks its own protocol (anytls / ss / ...), while the bridge answers
@@ -635,6 +635,18 @@ export class meowVpnHost {
     config.insertProxyRule(rule, webview.ProxySchemeFilter.MATCH_ALL_SCHEMES);
     config.bypassHostnamesWithoutPeriod();
     let injected = 0;
+    // Loopback and the emulator's host gateway must never go through the node:
+    // the node sits on the far side of the tunnel and cannot dial back into
+    // the host (10.0.2.2) or itself (127.0.0.1). Domain bypass rules are
+    // `*.domain` patterns and never match IP literals, so add them explicitly.
+    for (const localHost of ['127.0.0.1', '10.0.2.2']) {
+      try {
+        config.insertBypassRule(localHost);
+        injected++;
+      } catch (e) {
+        meow(`insertBypassRule(${localHost}) failed: ${e}`, 'meowVpnHost', meowLevel.WARN);
+      }
+    }
     if (this.routing === meowVpnRouting.SPLIT) {
       const domains = this.directDomains();
       // Dynamic verdicts: domains the live probe found faster locally than
@@ -842,7 +854,7 @@ export class meowVpnHost {
    * Resolves a hostname to an IPv4 literal.
    * Order: in-memory cache -> system DNS. A failed lookup returns ''.
    */
-  private async resolveHost(host: string): Promise<string> {
+  private async resolveHost(host: string, port: number = 443): Promise<string> {
     // Literal already? (IPv4 / IPv6)
     if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':')) {
       return host;
@@ -853,7 +865,9 @@ export class meowVpnHost {
     }
     const sock = socket.constructTCPSocketInstance();
     try {
-      await sock.connect({ address: { address: host, port: 9 } });
+      // Connect to the node's own port: port 9 (discard) is refused by most
+      // hosts, which made every hostname resolution "fail".
+      await sock.connect({ address: { address: host, port: port } });
       const remote = await sock.getRemoteAddress();
       const addr = remote.address;
       if (addr) {
@@ -911,7 +925,7 @@ export class meowVpnHost {
     // Resolve first: some node hosts are only reachable through the
     // tunnel protocol, and the literal is what the proxy rule needs anyway.
     if (!node.ip) {
-      node.ip = await this.resolveHost(node.server);
+      node.ip = await this.resolveHost(node.server, node.port);
     }
     const target = node.ip || node.server;
     const start = Date.now();
@@ -922,6 +936,14 @@ export class meowVpnHost {
         timeout: PROBE_TIMEOUT,
       });
       node.latency = Date.now() - start;
+      // TCP alone lies for vmess: the CF edge answers the handshake but the
+      // WS upgrade 403s. Confirm the data path before trusting the node.
+      if (node.type === 'vmess' && node.latency >= 0) {
+        const alive = await this.tunnel.probeVmessData(node);
+        if (!alive) {
+          node.latency = -1;
+        }
+      }
     } catch (e) {
       node.latency = -1;
     } finally {
@@ -997,9 +1019,11 @@ export class meowVpnHost {
       let shouldSwitch = false;
       if (!current) {
         shouldSwitch = true; // No active node at all: take the best.
+      } else if (bestLat < 0) {
+        shouldSwitch = false; // Every probe failed (flaky emulator): keep the seat.
       } else if (currentLat < 0) {
         shouldSwitch = true; // Current node is dead: replace it.
-      } else if (bestLat >= 0 && bestLat < currentLat - AUTO_ROUTE_MARGIN_MS) {
+      } else if (bestLat < currentLat - AUTO_ROUTE_MARGIN_MS) {
         shouldSwitch = true; // Clear winner.
       }
       if (shouldSwitch && bestKey !== this.activeNodeKey) {

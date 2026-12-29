@@ -9,6 +9,7 @@ import tabsDisplayTest from './TabsDisplay.test'
 import pageSnapshotTest from './PageSnapshot.test'
 import antiHijackTest from './AntiHijack.test'
 import playerSeekTest from './PlayerSeek.test'
+import vpnWsTest from './VpnWs.test'
 
 export default function testsuite() {
   abilityTest()
@@ -22,4 +23,5 @@ export default function testsuite() {
   pageSnapshotTest()
   antiHijackTest()
   playerSeekTest()
+  vpnWsTest()
 }
