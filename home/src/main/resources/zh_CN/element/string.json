@@ -1017,6 +1017,14 @@
       "value": "发现页面视频"
     },
     {
+      "name": "VideoSniffer_clear",
+      "value": "清空"
+    },
+    {
+      "name": "VideoSniffer_close",
+      "value": "关闭"
+    },
+    {
       "name": "NewTab_searchOrUrl",
       "value": "搜索或输入网址"
     },

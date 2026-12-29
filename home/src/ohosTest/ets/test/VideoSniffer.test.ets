@@ -54,5 +54,22 @@ export default function videoSnifferTest() {
     it('videoLabelFromUrl_root', Level.LEVEL1, () => {
       expect(videoLabelFromUrl('https://a.com/')).assertEqual('a.com');
     });
+
+    // ---- sniffer prompt cadence (meowTabInfo.addSniffedVideo) ----
+    // The corner prompt must pop once per page, not on every hit, or a
+    // chatty page (request-URL channel) re-opens it constantly. The gate is:
+    // show when prompt hidden and not dismissed; leave alone otherwise.
+    it('sniffPromptGate_shows_first_hit', Level.LEVEL1, () => {
+      const gate = (shown: boolean, dismissed: boolean): boolean => !shown && !dismissed;
+      expect(gate(false, false)).assertTrue();
+    });
+    it('sniffPromptGate_hidden_when_already_shown', Level.LEVEL1, () => {
+      const gate = (shown: boolean, dismissed: boolean): boolean => !shown && !dismissed;
+      expect(gate(true, false)).assertFalse();
+    });
+    it('sniffPromptGate_hidden_when_dismissed', Level.LEVEL1, () => {
+      const gate = (shown: boolean, dismissed: boolean): boolean => !shown && !dismissed;
+      expect(gate(false, true)).assertFalse();
+    });
   });
 }

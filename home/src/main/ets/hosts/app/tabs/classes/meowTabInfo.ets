@@ -160,6 +160,7 @@ export class meowTabInfo {
   // Video sniffer
   @Trace   sniffedVideos: meowVideoSniffItem[] = [];
   @Trace showVideoSniffPrompt: boolean = false;
+  @Trace sniffPanelOpen: boolean = false;
   @Trace videoPlayerUrl: string = '';
   @Trace videoPlayerTitle: string = '';
   // Password autofill
@@ -210,6 +211,7 @@ export class meowTabInfo {
   // as the baseline the drag offset is added to.
   @Trace playerSeekStart: number = 0;
   sniffSeenUrls: Set<string> = new Set<string>();
+  sniffPromptDismissed: boolean = false;
   // The video-playback probe's interval. Held as a field so sleep() can stop
   // it; otherwise it keeps firing at a destroyed web.
   probeTimerId: number | undefined = undefined;
@@ -264,7 +266,10 @@ export class meowTabInfo {
     this.sniffSeenUrls.add(abs);
     const displayLabel = label || videoLabelFromUrl(abs);
     this.sniffedVideos.push(new meowVideoSniffItem(abs, kind, displayLabel));
-    if (this.sniffedVideos.length <= 30) {
+    // Surface the corner prompt once per page: if it is already open (or
+    // dismissed by the user), leave it alone so new hits just accumulate
+    // behind the count badge instead of re-popping the card.
+    if (!this.showVideoSniffPrompt && !this.sniffPromptDismissed) {
       animateToImmediately(defaultAnimation(), () => {
         this.showVideoSniffPrompt = true;
       });
@@ -311,6 +316,49 @@ export class meowTabInfo {
     this.playerPaused = true;
     this.playerSeeking = false;
     this.playerRate = 1;
+    animateToImmediately(defaultAnimation(), () => {
+      this.showVideoSniffPrompt = false;
+      this.sniffPanelOpen = false;
+    });
+  }
+
+  /**
+   * Open the sniffed-video list panel (corner prompt tap / sniffer button).
+   */
+  openSniffPanel() {
+    animateToImmediately(defaultAnimation(), () => {
+      this.sniffPanelOpen = true;
+      this.showVideoSniffPrompt = false;
+    });
+  }
+
+  /**
+   * Close the sniffed-video list panel.
+   */
+  closeSniffPanel() {
+    animateToImmediately(defaultAnimation(), () => {
+      this.sniffPanelOpen = false;
+    });
+  }
+
+  /**
+   * Drop all sniffed entries and hide the corner prompt for this page.
+   */
+  clearSniffedVideos() {
+    this.sniffedVideos = [];
+    this.sniffSeenUrls = new Set<string>();
+    animateToImmediately(defaultAnimation(), () => {
+      this.showVideoSniffPrompt = false;
+      this.sniffPanelOpen = false;
+    });
+  }
+
+  /**
+   * Dismiss the corner prompt for this page without clearing the list; the
+   * sniffer button stays available to reopen the panel later.
+   */
+  dismissSniffPrompt() {
+    this.sniffPromptDismissed = true;
     animateToImmediately(defaultAnimation(), () => {
       this.showVideoSniffPrompt = false;
     });
@@ -477,6 +525,8 @@ export class meowTabInfo {
   resetVideoSniffer() {
     this.sniffedVideos = [];
     this.sniffSeenUrls = new Set<string>();
+    this.sniffPromptDismissed = false;
+    this.sniffPanelOpen = false;
     this.showVideoSniffPrompt = false;
     this.videoPlayerUrl = '';
     this.videoPlayerTitle = '';

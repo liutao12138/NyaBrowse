@@ -1,7 +1,7 @@
 import { BuilderNode, FrameNode, NodeController, UIContext } from '@kit.ArkUI';
 import { webview } from '@kit.ArkWeb';
 import lazy { antiHijackDocumentStartScript, isOwnScriptUrl, isScriptInjection } from '../scripts/antiHijack';
-import lazy { videoSnifferScript } from '../scripts/videoSniffer';
+import lazy { videoSnifferScript, meowVideoSniffItem } from '../scripts/videoSniffer';
 import lazy { readerExtractScript } from '../scripts/readerMode';
 import lazy { formAutofillScript } from '../scripts/formAutofill';
 import lazy { passwordAutofillScript } from '../scripts/passwordAutofill';
@@ -530,65 +530,159 @@ struct MeowWeb {
         .alignItems(HorizontalAlign.Start);
       }
 
-      // Video sniffer prompt: floating chip listing detected videos (top-right).
+      // Video sniffer prompt: a compact top-right chip. Tap the body to open
+      // the full sniffed-video list panel; x dismisses it for this page.
       if (this.pk.showVideoSniffPrompt && this.pk.sniffedVideos.length > 0 && !this.pk.videoPlayerUrl) {
-        Column() {
-        Column({ space: standardSpacing * 0.75 }) {
-          Row({ space: standardSpacing * 0.5 }) {
-            SymbolGlyph($r('sys.symbol.video'))
-              .fontSize(fontSizeSniffChip)
-              .fontColor([getColor(meowThemeColorType.FONT)]);
-            Text($r('app.string.VideoSniffer_found'))
-              .attributeModifier(new MooTextModifier())
-              .fontSize(fontSizeSniffChip);
-            Blank();
-            SymbolGlyph($r('sys.symbol.xmark'))
-              .fontSize(fontSizeSniffChip)
-              .fontColor([getColor(meowThemeColorType.FONT)])
-              .opacity(0.6)
-              .hoverEffect(HoverEffect.Highlight)
-              .onClick(() => {
-                animateToImmediately(defaultAnimation(), () => {
-                  this.pk.showVideoSniffPrompt = false;
-                });
-              });
-          }
-          .width('100%');
-
-          Repeat(this.pk.sniffedVideos.slice(0, 5))
-            .each((item) => {
-              Row({ space: standardSpacing * 0.5 }) {
-                SymbolGlyph($r('sys.symbol.play_round_triangle'))
-                  .fontSize(fontSizeSniffItem)
-                  .fontColor([getColor(meowThemeColorType.FONT)]);
-                Text(item.item.label || item.item.url)
-                  .attributeModifier(new MooTextModifier())
-                  .fontSize(fontSizeSniffItem)
-                  .maxLines(1)
-                  .textOverflow({ overflow: TextOverflow.Ellipsis })
-                  .layoutWeight(1);
-              }
-              .width('100%')
-              .padding({ top: standardSpacing * 0.5, bottom: standardSpacing * 0.5 })
-              .hoverEffect(HoverEffect.Highlight)
-              .onClick(() => {
-                this.pk.playSniffedVideo(item.item.url, this.pk.title);
-              });
-            })
+        Row({ space: standardSpacing * 0.5 }) {
+          SymbolGlyph($r('sys.symbol.video'))
+            .fontSize(fontSizeSniffChip)
+            .fontColor([getColor(meowThemeColorType.FONT)]);
+          Text($r('app.string.VideoSniffer_found'))
+            .attributeModifier(new MooTextModifier())
+            .fontSize(fontSizeSniffChip);
+          Text(`${this.pk.sniffedVideos.length}`)
+            .attributeModifier(new MooTextModifier())
+            .fontSize(fontSizeSniffChip)
+            .fontWeight(FontWeight.Bold);
+          SymbolGlyph($r('sys.symbol.xmark'))
+            .fontSize(fontSizeSniffChip)
+            .fontColor([getColor(meowThemeColorType.FONT)])
+            .opacity(0.6)
+            .hoverEffect(HoverEffect.Highlight)
+            .onClick(() => {
+              this.pk.dismissSniffPrompt();
+            });
         }
-        .padding(standardSpacing)
+        .padding({
+          left: standardSpacing * 0.75,
+          right: standardSpacing * 0.75,
+          top: standardSpacing * 0.5,
+          bottom: standardSpacing * 0.5
+        })
+        .position({ x: '100%', y: standardSpacing * 2 })
+        .markAnchor({ x: '100%', y: 0 })
         .borderRadius(defaultInnerRadius)
         .border({ width: useEffects() ? 1 : 0, color: $r('sys.color.icon_fourth') })
         .backgroundColor(getColor(meowThemeColorType.PRIMARY))
         .useEffect(useEffects(), EffectType.WINDOW_EFFECT)
-        .width('100%')
-        .constraintSize({ maxWidth: 420 })
-        .alignItems(HorizontalAlign.Start);
+        .constraintSize({ maxWidth: 300 })
+        .hoverEffect(HoverEffect.Highlight)
+        .onClick(() => {
+          this.pk.openSniffPanel();
+        });
+      }
+
+      // Sniffed-video list panel: right-side sheet listing every hit, each
+      // with play / copy URL, plus a clear-all. Opened from the corner prompt
+      // or the sniffer button in the player's top bar.
+      if (this.pk.sniffPanelOpen && this.pk.sniffedVideos.length > 0) {
+        Stack({ alignContent: Alignment.TopEnd }) {
+          Column()
+            .backgroundColor(Color.Black)
+            .opacity(0.5)
+            .width('100%')
+            .height('100%')
+            .onClick(() => {
+              this.pk.closeSniffPanel();
+            });
+
+          Column({ space: standardSpacing }) {
+            Row({ space: standardSpacing * 0.5 }) {
+              SymbolGlyph($r('sys.symbol.video'))
+                .fontSize(fontSizeSniffChip)
+                .fontColor([getColor(meowThemeColorType.FONT)]);
+              Text($r('app.string.VideoSniffer_found'))
+                .attributeModifier(new MooTextModifier())
+                .fontSize(fontSizeSniffChip)
+                .fontWeight(FontWeight.Medium);
+              Blank();
+              SymbolGlyph($r('sys.symbol.xmark'))
+                .fontSize(fontSizeSniffChip)
+                .fontColor([getColor(meowThemeColorType.FONT)])
+                .opacity(0.6)
+                .hoverEffect(HoverEffect.Highlight)
+                .onClick(() => {
+                  this.pk.closeSniffPanel();
+                });
+            }
+            .width('100%');
+
+            Scroll() {
+              Column({ space: standardSpacing * 0.5 }) {
+                ForEach(this.pk.sniffedVideos, (item: meowVideoSniffItem) => {
+                  Row({ space: standardSpacing * 0.5 }) {
+                    SymbolGlyph($r('sys.symbol.play_round_triangle'))
+                      .fontSize(fontSizeSniffItem)
+                      .fontColor([getColor(meowThemeColorType.FONT)]);
+                    Column({ space: 0 }) {
+                      Text(item.label || item.url)
+                        .attributeModifier(new MooTextModifier())
+                        .fontSize(fontSizeSniffItem)
+                        .maxLines(1)
+                        .textOverflow({ overflow: TextOverflow.Ellipsis });
+                      Text(item.url)
+                        .attributeModifier(new MooTextModifier())
+                        .fontSize(12)
+                        .maxLines(1)
+                        .textOverflow({ overflow: TextOverflow.Ellipsis })
+                        .opacity(0.6);
+                    }
+                    .alignItems(HorizontalAlign.Start)
+                    .layoutWeight(1);
+
+                    SymbolGlyph($r('sys.symbol.doc_text_2'))
+                      .fontSize(fontSizeSniffItem)
+                      .fontColor([getColor(meowThemeColorType.FONT)])
+                      .opacity(0.7)
+                      .hoverEffect(HoverEffect.Highlight)
+                      .onClick(() => {
+                        copyText(item.url);
+                      });
+                  }
+                  .width('100%')
+                  .padding({ top: standardSpacing * 0.5, bottom: standardSpacing * 0.5 })
+                  .hoverEffect(HoverEffect.Highlight)
+                  .onClick(() => {
+                    this.pk.playSniffedVideo(item.url, this.pk.title);
+                  });
+                }, (item: meowVideoSniffItem) => item.url);
+              }
+              .width('100%');
+            }
+            .layoutWeight(1)
+            .scrollBar(BarState.Off);
+
+            Row({ space: standardSpacing * 0.5 }) {
+              Text($r('app.string.VideoSniffer_clear'))
+                .attributeModifier(new MooTextModifier())
+                .fontSize(fontSizeSniffChip)
+                .fontColor(getColor(meowThemeColorType.FONT))
+                .hoverEffect(HoverEffect.Highlight)
+                .onClick(() => {
+                  this.pk.clearSniffedVideos();
+                });
+              Blank();
+              Text($r('app.string.VideoSniffer_close'))
+                .attributeModifier(new MooTextModifier())
+                .fontSize(fontSizeSniffChip)
+                .fontColor(getColor(meowThemeColorType.FONT))
+                .hoverEffect(HoverEffect.Highlight)
+                .onClick(() => {
+                  this.pk.closeSniffPanel();
+                });
+            }
+            .width('100%');
+          }
+          .width('88%')
+          .height('100%')
+          .padding(standardSpacing)
+          .backgroundColor(getColor(meowThemeColorType.PRIMARY))
+          .useEffect(useEffects(), EffectType.WINDOW_EFFECT)
+          .borderRadius({ topLeft: defaultInnerRadius, bottomLeft: defaultInnerRadius })
+          .alignItems(HorizontalAlign.Start);
         }
         .width('100%')
-        .height('100%')
-        .padding({ top: standardSpacing, right: standardSpacing })
-        .hitTestBehavior(HitTestMode.Transparent);
+        .height('100%');
       }
 
       // Password save offer: floating chip (top-right) after a sign-in submit.
@@ -649,6 +743,9 @@ struct MeowWeb {
           videoTitle: this.pk.videoPlayerTitle,
           onClose: () => {
             this.pk.closeVideoPlayer();
+          },
+          onSniffList: () => {
+            this.pk.openSniffPanel();
           }
         });
       }

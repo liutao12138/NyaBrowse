@@ -27,10 +27,16 @@ import { MooTextModifier } from '../../../common/MooTextModifier';
 import {
   meowThemeColorType,
   standardSpacing,
-  textInputSlimHeight,
   defaultMooSymbolSize
 } from '../../../constants';
 import { getColor, useEffects } from '../../../settings';
+
+/**
+ * How long the transport controls stay visible after the last interaction
+ * (tap / gesture / control use). Past this, the controls fade out so the
+ * video runs full-bleed; any tap brings them back.
+ */
+const playerControlsIdleMs = 3000;
 
 /**
  * Seconds to skip backwards / forwards from the transport buttons.
@@ -90,6 +96,42 @@ struct MeowVideoPlayer {
   @Local playerController: webview.WebviewController = new webview.WebviewController();
   // Events
   @Event onClose: () => void;
+  @Event onSniffList: () => void;
+
+  // Controls auto-hide: true while the transport bar / title row are shown.
+  @Local controlsVisible: boolean = true;
+  // Timer that hides the controls after playerControlsIdleMs of no activity.
+  private controlsIdleTimer: number = -1;
+
+  aboutToDisappear(): void {
+    clearTimeout(this.controlsIdleTimer);
+  }
+
+  /**
+   * Show the controls and restart the idle timer, so they hide again after
+   * playerControlsIdleMs of no interaction.
+   */
+  private pokeControls(): void {
+    this.controlsVisible = true;
+    clearTimeout(this.controlsIdleTimer);
+    this.controlsIdleTimer = setTimeout(() => {
+      this.controlsVisible = false;
+    }, playerControlsIdleMs);
+  }
+
+  /**
+   * Tap on the video toggles the controls; when showing, restart the idle
+   * timer, when hiding, cancel it.
+   */
+  private toggleControls(): void {
+    this.controlsVisible = !this.controlsVisible;
+    clearTimeout(this.controlsIdleTimer);
+    if (this.controlsVisible) {
+      this.controlsIdleTimer = setTimeout(() => {
+        this.controlsVisible = false;
+      }, playerControlsIdleMs);
+    }
+  }
 
   /**
    * Height of the gesture layer (the video area), used to normalise pan
@@ -166,6 +208,7 @@ struct MeowVideoPlayer {
         this.pk.playerGesture = '';
       }
     }, 1500);
+    this.pokeControls();
   }
 
   /**
@@ -211,127 +254,173 @@ struct MeowVideoPlayer {
   }
 
   build() {
+    // Full-bleed immersive player: the video Web fills the whole surface
+    // (no margin, no info bar eating the bottom). The transport controls
+    // and the title / close row float on top and auto-hide after idle.
     Stack() {
-      // Dimmed backdrop
-      Column()
-        .backgroundColor(Color.Black)
-        .opacity(0.75)
+      Web({ src: this.videoUrl, controller: this.playerController })
         .width('100%')
-        .height('100%');
+        .height('100%')
+        .mediaPlayGestureAccess(false)
+        .backgroundColor(Color.Black)
+        .domStorageAccess(true)
+        .fileAccess(true)
+        .mixedMode(MixedMode.All)
+        .zoomAccess(false)
+        .hitTestBehavior(HitTestMode.None)
+        .runJavaScriptOnDocumentStart([
+          { script: videoMediaBridgeScript(), scriptRules: ['*'] }, // Media bridge for the custom controls
+        ])
+        .onAppear(() => {
+          // Hand the controller over so meowTabInfo can poll / seek this Web.
+          this.pk.playerMediaController = this.playerController;
+          this.pk.startPlayerMediaPolling();
+          this.pokeControls();
+        })
+        .onDisAppear(() => {
+          this.pk.playerMediaController = undefined;
+          this.pk.stopPlayerMediaPolling();
+        });
 
-      Column({ space: standardSpacing }) {
-        // The video web, wrapped with a gesture layer so a vertical pan on the
-        // left half adjusts brightness and on the right half adjusts volume.
-        Stack() {
-          Web({ src: this.videoUrl, controller: this.playerController })
-            .width('100%')
-            .height('100%')
-            .mediaPlayGestureAccess(false)
-            .backgroundColor(Color.Black)
-            .domStorageAccess(true)
-            .fileAccess(true)
-            .mixedMode(MixedMode.All)
-            .zoomAccess(false)
-            .hitTestBehavior(HitTestMode.None)
-            .runJavaScriptOnDocumentStart([
-              { script: videoMediaBridgeScript(), scriptRules: ['*'] }, // Media bridge for the custom controls
-            ])
-            .onAppear(() => {
-              // Hand the controller over so meowTabInfo can poll / seek this Web.
-              this.pk.playerMediaController = this.playerController;
-              this.pk.startPlayerMediaPolling();
-            })
-            .onDisAppear(() => {
-              this.pk.playerMediaController = undefined;
-              this.pk.stopPlayerMediaPolling();
-            });
-
-          // Gesture layer: horizontal drag seeks; vertical drag on the left
-          // half adjusts brightness, on the right half adjusts volume.
-          Row() {
-            // Left half — brightness zone
-            Column()
-              .layoutWeight(1)
-              .height('100%')
-              .backgroundColor(Color.Transparent)
-              .gesture(
-                PanGesture()
-                  .onActionStart(() => {
-                    this.pk.playerSeekStart = this.pk.playerTime;
-                    this.pk.playerGesture = 'brightness';
-                    this.pk.playerGestureValue = this.pk.playerBrightness;
-                  })
-                  .onActionUpdate((e: GestureEvent) => {
-                    if (this.isHorizontalSeek(e)) {
-                      this.applyHorizontalSeek(e);
-                    } else {
-                      const dy = e.offsetY / (this.gestureAreaHeight() * playerGestureSensitivity);
-                      this.pk.setPlayerBrightness(this.pk.playerBrightness - dy);
-                      this.pk.playerGestureValue = this.pk.playerBrightness;
-                    }
-                  })
-                  .onActionEnd(() => {
-                    this.finishGesture('brightness');
-                  })
-              );
-            // Right half — volume zone
-            Column()
-              .layoutWeight(1)
-              .height('100%')
-              .backgroundColor(Color.Transparent)
-              .gesture(
-                PanGesture()
-                  .onActionStart(() => {
-                    this.pk.playerSeekStart = this.pk.playerTime;
-                    this.pk.playerGesture = 'volume';
-                    this.pk.playerGestureValue = this.pk.playerVolume;
-                  })
-                  .onActionUpdate((e: GestureEvent) => {
-                    if (this.isHorizontalSeek(e)) {
-                      this.applyHorizontalSeek(e);
-                    } else {
-                      const dy = e.offsetY / (this.gestureAreaHeight() * playerGestureSensitivity);
-                      this.pk.setPlayerVolume(this.pk.playerVolume - dy);
-                      this.pk.playerGestureValue = this.pk.playerVolume;
-                    }
-                  })
-                  .onActionEnd(() => {
-                    this.finishGesture('volume');
-                  })
-              );
-          }
-          .width('100%')
+      // Gesture layer: horizontal drag seeks; vertical drag on the left
+      // half adjusts brightness, on the right half adjusts volume.
+      // (The layer sits above the video; it also eats taps to toggle the
+      // controls, via the onClick handlers on each half below.)
+      Row() {
+        // Left half — brightness zone
+        Column()
+          .layoutWeight(1)
           .height('100%')
-          .onAreaChange((_o, n) => {
-            this.gestureAreaHeightVp = n.height as number;
-          });
+          .backgroundColor(Color.Transparent)
+          .onClick(() => {
+            this.toggleControls();
+          })
+          .gesture(
+            PanGesture()
+              .onActionStart(() => {
+                this.pk.playerSeekStart = this.pk.playerTime;
+                this.pk.playerGesture = 'brightness';
+                this.pk.playerGestureValue = this.pk.playerBrightness;
+              })
+              .onActionUpdate((e: GestureEvent) => {
+                if (this.isHorizontalSeek(e)) {
+                  this.applyHorizontalSeek(e);
+                } else {
+                  const dy = e.offsetY / (this.gestureAreaHeight() * playerGestureSensitivity);
+                  this.pk.setPlayerBrightness(this.pk.playerBrightness - dy);
+                  this.pk.playerGestureValue = this.pk.playerBrightness;
+                }
+              })
+              .onActionEnd(() => {
+                this.finishGesture('brightness');
+              })
+          );
+        // Right half — volume zone
+        Column()
+          .layoutWeight(1)
+          .height('100%')
+          .backgroundColor(Color.Transparent)
+          .onClick(() => {
+            this.toggleControls();
+          })
+          .gesture(
+            PanGesture()
+              .onActionStart(() => {
+                this.pk.playerSeekStart = this.pk.playerTime;
+                this.pk.playerGesture = 'volume';
+                this.pk.playerGestureValue = this.pk.playerVolume;
+              })
+              .onActionUpdate((e: GestureEvent) => {
+                if (this.isHorizontalSeek(e)) {
+                  this.applyHorizontalSeek(e);
+                } else {
+                  const dy = e.offsetY / (this.gestureAreaHeight() * playerGestureSensitivity);
+                  this.pk.setPlayerVolume(this.pk.playerVolume - dy);
+                  this.pk.playerGestureValue = this.pk.playerVolume;
+                }
+              })
+              .onActionEnd(() => {
+                this.finishGesture('volume');
+              })
+          );
+      }
+      .width('100%')
+      .height('100%')
+      .onAreaChange((_o, n) => {
+        this.gestureAreaHeightVp = n.height as number;
+        this.gestureAreaWidthVp = n.width as number;
+      });
 
-          // HUD pill: shown while a gesture is active. Kept large and bold so
-          // the target time stays readable mid-drag.
-          if (this.pk.playerGesture) {
-            Row({ space: standardSpacing * 0.5 }) {
-              Text(this.pk.playerGesture === 'volume' ? '🔊'
-                : this.pk.playerGesture === 'seek' ? '⏩' : '☀')
-                .fontSize(28);
-              Text(this.pk.playerGesture === 'seek'
-                ? `${playerTimeLabel(this.pk.playerSeekTarget)} / ${playerTimeLabel(this.pk.playerDuration)}`
-                : `${Math.round(this.pk.playerGestureValue * 100)}%`)
-                .attributeModifier(new MooTextModifier())
-                .fontSize(20)
-                .fontWeight(FontWeight.Bold);
-            }
-            .padding({ left: standardSpacing, right: standardSpacing, top: standardSpacing * 0.75, bottom: standardSpacing * 0.75 })
-            .backgroundColor(Color.Black)
-            .opacity(0.85)
-            .borderRadius(defaultInnerRadius)
-            .margin({ bottom: standardSpacing * 2 });
-          }
+      // HUD pill: shown while a gesture is active. Kept large and bold so
+      // the target time stays readable mid-drag.
+      if (this.pk.playerGesture) {
+        Row({ space: standardSpacing * 0.5 }) {
+          Text(this.pk.playerGesture === 'volume' ? '🔊'
+            : this.pk.playerGesture === 'seek' ? '⏩' : '☀')
+            .fontSize(28);
+          Text(this.pk.playerGesture === 'seek'
+            ? `${playerTimeLabel(this.pk.playerSeekTarget)} / ${playerTimeLabel(this.pk.playerDuration)}`
+            : `${Math.round(this.pk.playerGestureValue * 100)}%`)
+            .attributeModifier(new MooTextModifier())
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold);
         }
-        .layoutWeight(1)
-        .width('100%');
+        .padding({ left: standardSpacing, right: standardSpacing, top: standardSpacing * 0.75, bottom: standardSpacing * 0.75 })
+        .backgroundColor(Color.Black)
+        .opacity(0.85)
+        .borderRadius(defaultInnerRadius)
+        .position({ x: '50%', y: '45%' })
+        .markAnchor({ x: '50%', y: '50%' })
+        .alignItems(VerticalAlign.Center);
+      }
 
-        // Custom transport controls: the native bar's slider does not follow
-        // a drag, so seek / play / pause are driven from here instead.
+      // Floating top bar: title + video-list + close, auto-hiding with the
+      // controls. Kept translucent so it never hides the video badly.
+      if (this.controlsVisible) {
+        Row({ space: standardSpacing }) {
+          Column({ space: standardSpacing * 0.25 }) {
+            Text(this.videoTitle)
+              .attributeModifier(new MooTextModifier())
+              .maxLines(1)
+              .wordBreak(WordBreak.BREAK_ALL)
+              .fontWeight(FontWeight.Medium);
+            Text(this.videoUrl)
+              .attributeModifier(new MooTextModifier())
+              .fontSize(12)
+              .maxLines(1)
+              .wordBreak(WordBreak.BREAK_ALL)
+              .opacity(0.6);
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1);
+
+          if (this.pk.sniffedVideos.length > 0) {
+            MooSymbolButton({
+              icon: $r('sys.symbol.video'),
+              clickAction: () => {
+                this.pokeControls();
+                this.onSniffList();
+              }
+            });
+          }
+          MooSymbolButton({
+            icon: $r('sys.symbol.xmark'),
+            clickAction: () => {
+              this.onClose();
+            }
+          });
+        }
+        .width('100%')
+        .padding({ left: standardSpacing, right: standardSpacing, top: standardSpacing, bottom: standardSpacing })
+        .backgroundColor(Color.Black)
+        .opacity(0.7)
+        .position({ x: 0, y: 0 })
+        .markAnchor({ x: 0, y: 0 });
+      }
+
+      // Floating transport controls: the native bar's slider does not follow
+      // a drag, so seek / play / pause are driven from here instead.
+      if (this.controlsVisible) {
         Stack({ alignContent: Alignment.Top }) {
         Row({ space: standardSpacing * 0.5 }) {
           MooSymbolButton({
@@ -340,6 +429,7 @@ struct MeowVideoPlayer {
               : $r('sys.symbol.pause_round_triangle_fill'),
             clickAction: () => {
               this.pk.togglePlayerVideo();
+              this.pokeControls();
             }
           });
 
@@ -347,6 +437,7 @@ struct MeowVideoPlayer {
             icon: $r('sys.symbol.gobackward_10'),
             clickAction: () => {
               this.pk.seekPlayerVideo(Math.max(0, this.pk.playerTime - playerSkipSeconds));
+              this.pokeControls();
             }
           });
 
@@ -362,6 +453,7 @@ struct MeowVideoPlayer {
               const dur = this.pk.playerDuration;
               const limit = dur > 0 ? dur : Number.MAX_VALUE;
               this.pk.seekPlayerVideo(Math.min(limit, this.pk.playerTime + playerSkipSeconds));
+              this.pokeControls();
             }
           });
 
@@ -386,6 +478,7 @@ struct MeowVideoPlayer {
                 }
               }
               this.pk.setPlayerRate(playerRateSteps[(idx + 1) % playerRateSteps.length]);
+              this.pokeControls();
             }
           });
 
@@ -456,43 +549,13 @@ struct MeowVideoPlayer {
           .margin({ bottom: defaultMooSymbolSize + standardSpacing });
         }
         }
-        .width('100%');
-
-        // Info & control bar
-        Row({ space: standardSpacing }) {
-          Column({ space: standardSpacing * 0.25 }) {
-            Text(this.videoTitle)
-              .attributeModifier(new MooTextModifier())
-              .maxLines(1)
-              .wordBreak(WordBreak.BREAK_ALL)
-              .fontWeight(FontWeight.Medium);
-            Text(this.videoUrl)
-              .attributeModifier(new MooTextModifier())
-              .fontSize(12)
-              .maxLines(1)
-              .wordBreak(WordBreak.BREAK_ALL)
-              .opacity(0.6);
-          }
-          .alignItems(HorizontalAlign.Start)
-          .layoutWeight(1);
-
-          MooSymbolButton({
-            icon: $r('sys.symbol.xmark'),
-            clickAction: () => {
-              this.onClose();
-            }
-          });
-        }
         .width('100%')
-        .height(textInputSlimHeight)
-        .useEffect(useEffects(), EffectType.WINDOW_EFFECT)
-        .backgroundColor(getColor(meowThemeColorType.PRIMARY))
-        .borderRadius(defaultInnerRadius)
-        .padding({ left: standardSpacing, right: standardSpacing });
+        .padding({ left: standardSpacing * 0.5, right: standardSpacing * 0.5, bottom: standardSpacing })
+        .backgroundColor(Color.Black)
+        .opacity(0.7)
+        .position({ x: 0, y: '100%' })
+        .markAnchor({ x: 0, y: '100%' });
       }
-      .margin(this.pk.myUi.myLayout.wideMode ? standardSpacing * 4 : standardSpacing * 2)
-      .width('100%')
-      .height('100%');
     }
     .width('100%')
     .height('100%');

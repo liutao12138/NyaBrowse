@@ -629,6 +629,14 @@
       "value": "Videos found on this page"
     },
     {
+      "name": "VideoSniffer_clear",
+      "value": "Clear"
+    },
+    {
+      "name": "VideoSniffer_close",
+      "value": "Close"
+    },
+    {
       "name": "KeyShortcuts_closeTab",
       "value": "󰁖  Close tab"
     },
