@@ -1,5 +1,5 @@
 import { describe, it, expect, Level } from '@ohos/hypium';
-import { isScriptInjection, setAntiHijackRememberedForTest } from '../../../main/ets/hosts/app/tabs/scripts/antiHijack';
+import { isScriptInjection, setAntiHijackDomReadyForTest, setAntiHijackRememberedForTest } from '../../../main/ets/hosts/app/tabs/scripts/antiHijack';
 
 /**
  * Pure-logic tests for the anti-hijack script blocker.
@@ -71,18 +71,46 @@ export default function antiHijackTest() {
     // ---- cross-domain undeclared scripts are blocked ----
     it('crossDomainScript_blocked', Level.LEVEL1, () => {
       setAntiHijackRememberedForTest(true);
+      setAntiHijackDomReadyForTest(true);
       const req = makeReq('https://v.volsuidne.site/inject.js');
       expect(isScriptInjection(req, 'https://example.com/')).assertTrue();
       setAntiHijackRememberedForTest(false);
+      setAntiHijackDomReadyForTest(false);
     });
 
     it('crossDomainScript_blocked_whenTableRemembered', Level.LEVEL1, () => {
       // After any page has reported its scripts, an undeclared cross-domain
       // script is treated as an injection.
       setAntiHijackRememberedForTest(true);
+      setAntiHijackDomReadyForTest(true);
       const req = makeReq('https://187560gc.qiq15od.com/d/7560');
       expect(isScriptInjection(req, 'https://example.com/')).assertTrue();
       setAntiHijackRememberedForTest(false);
+      setAntiHijackDomReadyForTest(false);
+    });
+
+    // ---- static scripts fetch before the observer reports them ----
+    it('crossDomainScript_allowed_beforeDomReady', Level.LEVEL1, () => {
+      // Regression: hgdj01.click's AliPlayer (g.alicdn.com) was blocked
+      // because a static <script> tag issues its fetch before the
+      // MutationObserver report lands. Before DOMContentLoaded, a
+      // remembered table alone must not block.
+      setAntiHijackRememberedForTest(true);
+      setAntiHijackDomReadyForTest(false);
+      const req = makeReq('https://g.alicdn.com/apsara-media-box/imp-web-player/2.20.1/aliplayer-min.js');
+      expect(isScriptInjection(req, 'https://hgdj01.click/video/detail/id/3749787/number-1.html')).assertFalse();
+      setAntiHijackRememberedForTest(false);
+    });
+
+    it('undeclaredCrossDomainScript_blocked_afterDomReady', Level.LEVEL1, () => {
+      // After DOMContentLoaded every static tag is parsed and reported,
+      // so an undeclared cross-domain script is a real injection.
+      setAntiHijackRememberedForTest(true);
+      setAntiHijackDomReadyForTest(true);
+      const req = makeReq('https://g.alicdn.com/apsara-media-box/imp-web-player/2.20.1/aliplayer-min.js');
+      expect(isScriptInjection(req, 'https://hgdj01.click/video/detail/id/3749787/number-1.html')).assertTrue();
+      setAntiHijackRememberedForTest(false);
+      setAntiHijackDomReadyForTest(false);
     });
 
     // ---- non-script requests never blocked ----

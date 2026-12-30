@@ -3986,7 +3986,7 @@ $script,3p,denyallow=gracza.pl|dailymotion.com|googleapis.com|google.com|twitter
 $script,3p,denyallow=gstatic.com|cloudflare.com|jsdelivr.net,_,domain=lookmovie2.to|lookmovie2.la
 $script,3p,denyallow=tvableon.me|mega.co.nz|mega.nz|libs.baidu.com|ilfcdn.li|bytecdntp.com|doodcdn.io|intensedebate.com|vixcloud.co|rsc.cdn77.org|linkvertise.com|fastly.net|statically.io|sharecast.ws|b-cdn.net|bunnycdn.ru|bootstrapcdn.com|cdn.ampproject.org|cloudflare.com|cdn.staticfile.org|disqus.com|disquscdn.com|dmca.com|ebacdn.com|facebook.net|fastlylb.net|fbcdn.net|fluidplayer.com|fontawesome.com|github.io|google.com|googleapis.com|googletagmanager.com|gstatic.com|jquery.com|jsdelivr.net|jwpcdn.com|jwplatform.com|jwplayer.com|recaptcha.net|shrink.pe|twitter.com|ulogin.ru|unpkg.com|userapi.com|vidazoo.com|vk.com|yastatic.net|ytimg.com|zencdn.net|youtube.com|cackle.me|googleoptimize.com|vuukle.com|chatango.com|twimg.com|google-analytics.com|hcaptcha.com|media-imdb.com|blogger.com|hwcdn.net|instagram.com|wp.com|fastcomments.com|plyr.io|imgsmail.ru|cloudflare.net|rabbitstream.net|x.com|ko-fi.com|wsimg.com|sharethis.com|utteranc.es|cloudflareinsights.com|tailwindcss.com|capo6play.com|jpg5.su|jpg6.su|tolstoycomments.com|code.iconify.design|alicdn.com|addtoany.com|waust.at|highcharts.com|workers.dev,_,domain=5mio.org|furry34.com|animeidhentai.com|nhplayer.com|anime-odcinki.pl|multishows.top|flixcdn.cyou|moviesapi.to|willowmovies.com|fireflix.pages.dev|pornxbit.com|muchohentai.com|3eyedraven.watch|redflix.ac|vidstuck.cc|vidqueen.st|vidly.pro|playapi.cyou|player.cinezo.live|vidcore.io|vidbolt.st|vidy.st
 $script,3p,denyallow=unpkg.zhihu.com,domain=52niuyan.cc
-$script,3p,domain=52movieba.com|audio699.com|duboku.info|kan-tv.com|m.supfree.net|mvffm.net|xiaoheimi.cc|xiaoyakankan.com|xunleisou.pics
+! (native AdsBlockManager may ignore $domain=; commented to keep AliPlayer alive) $script,3p,domain=52movieba.com|audio699.com|duboku.info|kan-tv.com|m.supfree.net|mvffm.net|xiaoheimi.cc|xiaoyakankan.com|xunleisou.pics
 $script,3p,domain=colamanga.com
 $script,3p,domain=torkitty.com|torkitty.net|torrentkitty.app|torrentkitty.asia|torrentkitty.cam|torrentkitty.ink|torrentkitty.io|torrentkitty.live|torrentkitty.lol|torrentkitty.net|torrentkitty.one|torrentkitty.tv|torrkitty.com
 $script,redirect-rule=noop.js,domain=diudemy.com
@@ -3996,9 +3996,9 @@ $script,redirect-rule=noop.js,domain=oko.sh|tii.la
 $script,redirect-rule=noop.js,domain=vidmoly.biz|vidmoly.me|vidmoly.net|vidmoly.to
 $script,redirect-rule=noop.js,domain=xfreehd.com
 $script,redirect-rule=prebid-ads.js,domain=read.amazon.*
-$script,subdocument,3p,websocket,xhr,domain=bhshu.net|louzhong8.com|miwens.com
-$script,xhr,3p,domain=clickndownload.*|clicknupload.*
-$script,xhr,3p,domain=freeokk.pro
+! (native AdsBlockManager may ignore $domain=; commented to keep AliPlayer alive) $script,subdocument,3p,websocket,xhr,domain=bhshu.net|louzhong8.com|miwens.com
+! (native AdsBlockManager may ignore $domain=; commented to keep AliPlayer alive) $script,xhr,3p,domain=clickndownload.*|clicknupload.*
+! (native AdsBlockManager may ignore $domain=; commented to keep AliPlayer alive) $script,xhr,3p,domain=freeokk.pro
 $subdocument,~3p,redirect=noop.html,domain=pussyspace.com|pussyspace.net
 $uritransform=/#Echobox=[\d]{10}$//,to=iltalehti.fi|hs.fi
 $websocket,domain=pornhub.com|redtube.com|redtube.com.br|tube8.com|tube8.es|tube8.fr|xtube.com|youporn.com|youporngay.com
@@ -44015,19 +44015,19 @@ zzup.com##iframe[src^="/ad"][src$=".php"]
 ||alibabacdn.gds.aliyuncdn.space^
 ||alibirasppoliteness.com^
 ||alicdn.anjiu.cn^
-||alicdn.com/*yksdk/*sdk.js$script,domain=youku.com
-||alicdn.com/app/wxbpromotion/*/js/cpm/cpm_jq.js
-||alicdn.com/awsc/et/$script
-||alicdn.com/g/mm/afp-cdn/JS/
-||alicdn.com/img/ibank/*_1746120392.$domain=~rmdown.com
-||alicdn.com/imgextra/*_!!823262290.
-||alicdn.com/mtb/lib-smartbanner-
-||alicdn.com/openad/dsp-front-booth/
-||alicdn.com^$domain=2c2.website|2p8.space|adultgao.com|caopop.com|caoporn.com|caouoo.com|caox.cc|h3e.pw|h3y.pw|k88.club|me88.pw|p5p.space|se88.space|t2p.space|tb001.xyz|te88.pw|vwan.xyz|xhao1.com
-||alicdn.com^$domain=99re.com
-||alicdn.com^$domain=m.6080w.com|m.petdianping.com
-||alicdn.com^$domain=t66y.com
-||alicdn.com^*yksdk/*sdk.js$script,domain=youku.com
+! (native AdsBlockManager ignores path; host-only match would block all alicdn) ||alicdn.com/*yksdk/*sdk.js$script,domain=youku.com
+! (native AdsBlockManager ignores path; host-only match would block all alicdn) ||alicdn.com/app/wxbpromotion/*/js/cpm/cpm_jq.js
+! (native AdsBlockManager ignores path; host-only match would block all alicdn) ||alicdn.com/awsc/et/$script
+! (native AdsBlockManager ignores path; host-only match would block all alicdn) ||alicdn.com/g/mm/afp-cdn/JS/
+! (native AdsBlockManager ignores path; host-only match would block all alicdn) ||alicdn.com/img/ibank/*_1746120392.$domain=~rmdown.com
+! (native AdsBlockManager ignores path; host-only match would block all alicdn) ||alicdn.com/imgextra/*_!!823262290.
+! (native AdsBlockManager ignores path; host-only match would block all alicdn) ||alicdn.com/mtb/lib-smartbanner-
+! (native AdsBlockManager ignores path; host-only match would block all alicdn) ||alicdn.com/openad/dsp-front-booth/
+! (native AdsBlockManager may ignore $domain=; commented to keep AliPlayer alive) ||alicdn.com^$domain=2c2.website|2p8.space|adultgao.com|caopop.com|caoporn.com|caouoo.com|caox.cc|h3e.pw|h3y.pw|k88.club|me88.pw|p5p.space|se88.space|t2p.space|tb001.xyz|te88.pw|vwan.xyz|xhao1.com
+! (native AdsBlockManager may ignore $domain=; commented to keep AliPlayer alive) ||alicdn.com^$domain=99re.com
+! (native AdsBlockManager may ignore $domain=; commented to keep AliPlayer alive) ||alicdn.com^$domain=m.6080w.com|m.petdianping.com
+! (native AdsBlockManager may ignore $domain=; commented to keep AliPlayer alive) ||alicdn.com^$domain=t66y.com
+! (native AdsBlockManager may ignore $domain=; commented to keep AliPlayer alive) ||alicdn.com^*yksdk/*sdk.js$script,domain=youku.com
 ||alicmmov.a.etoote.com^
 ||alicmvod.a.etoote.com^
 ||alicoccdncnc-xn.inter.71edge.com^
@@ -54190,7 +54190,7 @@ zzup.com##iframe[src^="/ad"][src$=".php"]
 ||g-years.com/tb/
 ||g.163.com/*&affiliate=
 ||g.alicdn.com/htmlVodP2P/$script
-||g.alicdn.com^
+! NOTE: ||g.alicdn.com^ removed — it blocked the whole domain, killing AliPlayer (imp-web-player) on maccms sites; g.alicdn.com is kept in the code-side exception list instead.
 ||g.cda.pl/player*?ads&vi*^$xmlhttprequest,domain=cda.pl
 ||g.cn.miaozhen.com^
 ||g.doubleclick.net/gpt/pubads_impl_$domain=cornwalllive.com,important

@@ -26,7 +26,7 @@ import lazy { enterIncognitoCookies } from "../scripts/incognito";
 import lazy { disableImages, disableJS, forceDark, viewableSchemes } from "../scripts/helpers";
 import lazy { jumpExternalUri } from "../../../../catstypicalframework/utils/url";
 import lazy { getCurrentAppUserAgent, intelligentTrackingPrevention, recordNewHistoryFromSettings, useAdBlock, userAgent4Slim, userAgent4SlimEnabled, userAgentRuleList, userHomeUrl, userNewTabUrl } from "../settings";
-import lazy { injectAntiHijackScript, installAntiHijackBridge, logOwnScripts } from "../scripts/antiHijack";
+import lazy { injectAntiHijackScript, installAntiHijackBridge, logOwnScripts, resetOwnScripts } from "../scripts/antiHijack";
 import lazy { meowVideoSniffItem, isVideoMimeType, videoLabelFromUrl, isDirectVideoUrl } from "../scripts/videoSniffer";
 import lazy { meowReaderArticlePart, readerEligible, readerPagedJs } from "../scripts/readerMode";
 import lazy { llmConfigured, llmSummarize } from "../../../../catstypicalframework/utils/llm";
@@ -1292,6 +1292,9 @@ export class meowTabInfo {
 
     // Reset the video sniffer for the new page.
     this.resetVideoSniffer();
+    // Fresh script-declaration table: last page's DOMContentLoaded report
+    // must not make this page's static scripts look like injections.
+    resetOwnScripts();
 
     // Reset the reader overlay for the new page (its content is stale).
     this.resetReader();
@@ -1374,7 +1377,13 @@ export class meowTabInfo {
         'defAmd: (window.define && window.define.amd) || null, ' +
         'aliKeys: (window.Aliplayer ? Object.keys(window.Aliplayer).slice(0,8) : null), ' +
         'prism: document.querySelectorAll("[class*=prism],[id*=prism]").length, ' +
-        'vids: document.querySelectorAll("video").length})',
+        'vids: document.querySelectorAll("video").length, ' +
+        'aliTags: document.querySelectorAll(\'script[src*="aliplayer"]\').length, ' +
+        'aliPerfAll: (function(){var a=performance.getEntriesByName("https://g.alicdn.com/apsara-media-box/imp-web-player/2.20.1/aliplayer-min.js");var r=[];for(var i=0;i<a.length;i++){r.push({decoded:a[i].decodedBodySize,transfer:a[i].transferSize,initiator:a[i].initiatorType,status:a[i].responseStatus,dur:Math.round(a[i].duration)});}return r;})(), ' +
+        'pageErrors: (window.__meowErrors || []).slice(0, 12), ' +
+        'aliState: window.__meowAliState || null, ' +
+        'fnTest: (function(){ try { return new Function("return this===window")(); } catch(e) { return "threw:" + e.message; } })(), ' +
+        'evalTest: (function(){ try { return eval("1+1"); } catch(e) { return "threw:" + e.message; } })()})',
         'probe'
       ).then((raw: string | undefined) => {
         if (raw) meow(`PROBE player: ${raw}`, 'meowTabInfo][probe', meowLevel.INFO);

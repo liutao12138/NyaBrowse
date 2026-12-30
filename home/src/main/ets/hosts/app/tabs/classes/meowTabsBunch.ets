@@ -66,11 +66,12 @@ export class meowTabsBunch {
       applyUserAgentFromSettings();
       // Cookies
       applyThirdPartyCookies();
-      // Ad blocks
-      applyAdBlockerExceptions();
+      // Ad blocks: rules first, exceptions after — setAdsBlockRules may
+      // reset the disallowed list, so g.alicdn.com must be excepted last.
       if (useAdBlock()) {
         await applyEasyListFromDisk();
       }
+      applyAdBlockerExceptions();
       // Long-press element guard (enhanced ad defense)
       const guardCtx = UIContext.getLastFocusedUIContext()?.getHostContext();
       if (guardCtx) {

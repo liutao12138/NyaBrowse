@@ -335,6 +335,27 @@ struct MeowWeb {
           this.pk.sniffFromRequestUrl(event.request.getRequestUrl());
           return undefined;
         })
+        .onAdsBlocked((event) => {
+          // event.url is the main-frame page; event.adsBlocked lists the blocked resource URLs.
+          for (const blockedUrl of event.adsBlocked) {
+            meow(`AdsBlocked on ${event.url}: ${blockedUrl}`, 'WebNode][onAdsBlocked');
+          }
+        })
+        .onBeforeUnload(() => {
+          // The anti-hijack script calls preventDefault() on beforeunload as a
+          // last resort; without this handler the navigation hangs forever
+          // (e.g. /jump interstitials stuck on "Loading..."). The location
+          // Proxy's confirm() still guards programmatic redirects.
+          return true;
+        })
+        .onConfirm(() => {
+          // The anti-hijack location Proxy asks confirm() before every
+          // programmatic location.href write; without this handler confirm()
+          // defaults to false and every such navigation is silently blocked
+          // (e.g. video cards using window.open() then location.href).
+          // The script-table blocking is the main defense; accept here.
+          return true;
+        })
         .onPermissionRequest((event) => {
           this.pk.requestWebPermissions(event, this.getUIContext().getHostContext() as common.UIAbilityContext);
         })

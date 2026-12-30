@@ -4,6 +4,7 @@ import { meow, meowLevel } from "../../../../catstypicalframework/utils/catsLogg
 import { ensureDirectoryExist, listFilesUnderDir, readArrayBufferConcurrent, saveHybrid } from "../../../../catstypicalframework/utils/storage";
 import { adBlockExceptions } from "../settings";
 import { UIContext } from "@kit.ArkUI";
+import { common } from "@kit.AbilityKit";
 
 /**
  * Built-in rule list bundled with the app: the community list
@@ -17,10 +18,20 @@ const BUILTIN_RULES_NAME: string = 'builtin-china.txt';
 /**
  * Apply ad blocker exceptions.
  */
+/** Domains that must never be ad-blocked: player libraries hosted on CDNs
+ *  (AliPlayer on g.alicdn.com powers most maccms video pages). Kept on top of
+ *  the user's exceptions so a stale rule list cannot kill playback again. */
+const ALWAYS_EXCEPTED: string[] = ['g.alicdn.com', '*.g.alicdn.com', 'alicdn.com'];
+
 export function applyAdBlockerExceptions() {
   try {
     webview.AdsBlockManager.clearAdsBlockDisallowedList();
-    const array = Array.from(adBlockExceptions());
+    const array: string[] = Array.from(adBlockExceptions());
+    for (const d of ALWAYS_EXCEPTED) {
+      if (array.indexOf(d) < 0) {
+        array.push(d);
+      }
+    }
     webview.AdsBlockManager.addAdsBlockDisallowedList(array);
     meow(`webview.AdsBlockManager.addAdsBlockDisallowedList(adBlockExceptions()); success: [${array.join(', ')}]`, 'applyAdBlockerExceptions', meowLevel.INFO);
   } catch (e) {
@@ -38,16 +49,18 @@ export function applyAdBlockerExceptions() {
 async function copyBuiltinRulesIfNeeded(filesDir: string): Promise<void> {
   const dir = filesDir + '/easylist';
   await ensureDirectoryExist(dir);
-  const existing = await listFilesUnderDir(dir);
-  if (existing && existing.length > 0) {
-    return; // user rules already present; leave them alone
-  }
+  // Always refresh the bundled default: a stale copy (e.g. the old
+  // ||g.alicdn.com^ rule) would otherwise outlive every app update.
+  // User-added rule files have other names and are left alone.
   try {
     const context = UIContext.getLastFocusedUIContext()?.getHostContext();
     if (!context) return;
     const bytes = context.resourceManager.getRawFileContentSync(BUILTIN_RULES_RAWFILE);
-    await saveHybrid(dir + '/' + BUILTIN_RULES_NAME, fastbuffer.from(bytes).toString());
-    meow(`Builtin ad rules copied to ${dir}/${BUILTIN_RULES_NAME}`, 'applyEasyList');
+    // overwrite=true is mandatory: saveHybrid defaults to overwrite=false and
+    // returns early when the file already exists, which kept a stale copy
+    // (with ||g.alicdn.com^) forever and defeated the refresh above.
+    await saveHybrid(dir + '/' + BUILTIN_RULES_NAME, fastbuffer.from(bytes).toString(), true);
+    meow(`Builtin ad rules refreshed to ${dir}/${BUILTIN_RULES_NAME}`, 'applyEasyList');
   } catch (e) {
     meow(`Builtin ad rules copy failed: ${e}`, 'applyEasyList', meowLevel.ERROR);
   }
@@ -60,8 +73,21 @@ async function copyBuiltinRulesIfNeeded(filesDir: string): Promise<void> {
  * @param tempDir The tempDir.
  */
 export async function applyEasyListFromDisk() {
-  const context = UIContext.getLastFocusedUIContext()?.getHostContext();
-  if (!context) return;
+  // The host context is not always ready when init() runs (no focused UI
+  // yet), so retry a few times instead of silently falling back to the
+  // built-in default rules (which block g.alicdn.com and kill AliPlayer).
+  let context: common.UIAbilityContext | undefined = undefined;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    context = UIContext.getLastFocusedUIContext()?.getHostContext() as common.UIAbilityContext | undefined;
+    if (context) {
+      break;
+    }
+    await new Promise<void>((resolve: () => void) => setTimeout(resolve, 200));
+  }
+  if (!context) {
+    meow('applyEasyListFromDisk: no host context after retries; custom rules not applied', 'applyEasyList', meowLevel.WARN);
+    return;
+  }
 
   await copyBuiltinRulesIfNeeded(context.filesDir);
 
@@ -76,6 +102,8 @@ export async function applyEasyListFromDisk() {
   } catch (e) {
     meow(`webview.AdsBlockManager.setAdsBlockRules("${filePath}", true); Failed: ${e}`, 'applyEasyList', meowLevel.ERROR);
   }
+  // setAdsBlockRules may reset the disallowed list; re-apply exceptions last.
+  applyAdBlockerExceptions();
 }
 
 /**
@@ -138,7 +166,10 @@ async function combineEasyListToDisk(filesDir: string, tempDir: string) {
   // 5. Save the clean, deduplicated list
   const combined = deduplicatedLines.join('\n');
   const filePath = tempDir + '/easylist.txt';
-  await saveHybrid(filePath, combined);
+  // overwrite=true: saveHybrid defaults to overwrite=false and returns early
+  // when the file exists, which left a stale combined list (with the old
+  // ||g.alicdn.com^ rule) in place forever despite fresh source rules.
+  await saveHybrid(filePath, combined, true);
 
   // 6. Report the grooming results
   const totalLines = allLines.length;

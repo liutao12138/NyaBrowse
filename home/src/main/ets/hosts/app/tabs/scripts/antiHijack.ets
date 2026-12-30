@@ -32,6 +32,19 @@ import lazy { domainOf } from '../../../../catstypicalframework/utils/url';
 const ANTI_HIJACK_SCRIPT: string = `(function(){
   if (window.__meowAntiHijackInstalled) { return; }
   window.__meowAntiHijackInstalled = true;
+  // Capture page errors (a library that downloads but throws mid-eval,
+  // e.g. AliPlayer, leaves window.Aliplayer undefined with no other trace).
+  try {
+    window.__meowErrors = [];
+    window.addEventListener('error', function(e) {
+      try {
+        if (window.__meowErrors.length < 20) {
+          var fn = (e.filename || '');
+          window.__meowErrors.push((e.message || 'unknown') + ' @' + (e.lineno || 0) + ':' + (e.colno || 0) + ' ' + fn.split('/').slice(-1)[0]);
+        }
+      } catch (e0) { /* ignore */ }
+    }, true);
+  } catch (e0) { /* ignore */ }
   try {
     // Absolute URL of a <script src>, without the fragment.
     function __meowOwnAbs(u) {
@@ -44,7 +57,11 @@ const ANTI_HIJACK_SCRIPT: string = `(function(){
     }
     // Reports the whole list to ArkTS. The page calls this on every insertion,
     // because the ArkTS side only sees the table when the page pushes into it.
-    function __meowOwnReport() {
+    // domReady marks the DOMContentLoaded report: only then is every static
+    // <script> tag parsed, so only then may undeclared cross-domain scripts
+    // be treated as injections (a script tag fetches before the observer
+    // that would report it runs, so blocking earlier loses the race).
+    function __meowOwnReport(domReady) {
       var arr = document.querySelectorAll('script[src]');
       var out = [];
       for (var i = 0; i < arr.length; i++) {
@@ -70,8 +87,30 @@ const ANTI_HIJACK_SCRIPT: string = `(function(){
         }
       } catch (e1) { /* no iframe to merge */ }
       if (window.__meowAntiHijack && window.__meowAntiHijack.setAll) {
-        window.__meowAntiHijack.setAll(out);
+        window.__meowAntiHijack.setAll(out, !!domReady);
       }
+      __meowAliWatch();
+    }
+    // Watch the AliPlayer library tag: a full download that leaves
+    // window.Aliplayer undefined means the tag was answered empty or the
+    // script threw during eval. Record which, once, per tag.
+    function __meowAliWatch() {
+      try {
+        var tags = document.querySelectorAll('script[src*="aliplayer"]');
+        for (var i = 0; i < tags.length; i++) {
+          if (tags[i].__meowAliWatched) { continue; }
+          tags[i].__meowAliWatched = true;
+          window.__meowAliState = 'seen:Aliplayer=' + (typeof window.Aliplayer) +
+            ',perf=' + performance.getEntriesByName(tags[i].getAttribute('src')).length;
+          tags[i].addEventListener('load', function() {
+            window.__meowAliState = 'load:Aliplayer=' + (typeof window.Aliplayer) +
+              ',perf=' + performance.getEntriesByName(tags[i].getAttribute('src')).length;
+          });
+          tags[i].addEventListener('error', function() {
+            window.__meowAliState = 'error,perf=' + performance.getEntriesByName(tags[i].getAttribute('src')).length;
+          });
+        }
+      } catch (e0) { /* ignore */ }
     }
     // ---- Confirm window.location writes ----
     var originalLocation = window.location;
@@ -111,8 +150,8 @@ const ANTI_HIJACK_SCRIPT: string = `(function(){
   // document.documentElement is already available at document start, but it is
   // not observable yet; the observer below is installed right after.
   try {
-    __meowOwnReport();
-    document.addEventListener('DOMContentLoaded', __meowOwnReport);
+    __meowOwnReport(false);
+    document.addEventListener('DOMContentLoaded', function() { __meowOwnReport(true); });
     var __docRoot = document.documentElement || document;
     var __mo = new MutationObserver(function(mutations) {
       for (var __m = 0; __m < mutations.length; __m++) {
@@ -229,7 +268,11 @@ export function isScriptInjection(request: WebResourceRequest, mainFrameUrl: str
     if (!mainDomain) {
       return false;
     }
-    if (reqDomain && OWN_SCRIPTS.isRemembered()) {
+    // Only block once the page's DOMContentLoaded report has landed: a static
+    // <script> tag issues its fetch before the MutationObserver that would
+    // report it runs, so blocking earlier always loses the race and drops
+    // declared libraries like AliPlayer (g.alicdn.com).
+    if (reqDomain && OWN_SCRIPTS.isDomReady() && OWN_SCRIPTS.isRemembered()) {
       return true;
     }
     return false;
@@ -254,6 +297,7 @@ export function isScriptInjection(request: WebResourceRequest, mainFrameUrl: str
 export class meowOwnScriptTable {
   private ownScripts: string[] = [];
   private remembered: boolean = false;
+  private domReady: boolean = false;
 
   /**
    * Merges in one document's report instead of replacing the whole list.
@@ -273,8 +317,11 @@ export class meowOwnScriptTable {
     }
   }
 
-  /** Replaces the whole list with the one reported by the page. */
-  setAll(scriptUrls: string[]): void {
+  /** Replaces the whole list with the one reported by the page.
+   *  `domReady` marks the DOMContentLoaded report: only then is every static
+   *  <script> tag parsed, so only then may undeclared cross-domain scripts
+   *  be treated as injections (sticky once true). */
+  setAll(scriptUrls: string[], domReady?: boolean): void {
     const next: string[] = [];
     for (let i = 0; i < scriptUrls.length; i++) {
       const u: string = scriptUrls[i];
@@ -284,6 +331,21 @@ export class meowOwnScriptTable {
     }
     this.ownScripts = next;
     this.remembered = this.ownScripts.length > 0;
+    if (domReady === true) {
+      this.domReady = true;
+    }
+  }
+
+  /** Whether the page's DOMContentLoaded report has landed. */
+  isDomReady(): boolean {
+    return this.domReady;
+  }
+
+  /** Clears the table for a new navigation. */
+  reset(): void {
+    this.ownScripts = [];
+    this.remembered = false;
+    this.domReady = false;
   }
 
   /** How many scripts the page declared. */
@@ -304,6 +366,11 @@ export class meowOwnScriptTable {
   /** For tests only: simulate a page having reported its script list. */
   setRemembered(value: boolean): void {
     this.remembered = value;
+  }
+
+  /** For tests only: simulate the DOMContentLoaded report. */
+  setDomReady(value: boolean): void {
+    this.domReady = value;
   }
 
   /** Whether the document declared this script itself. */
@@ -381,4 +448,14 @@ export function isOwnScriptUrl(scriptUrl: string): boolean {
 /** For tests only: drive the shared table's remembered flag. */
 export function setAntiHijackRememberedForTest(value: boolean): void {
   OWN_SCRIPTS.setRemembered(value);
+}
+
+/** For tests only: drive the shared table's domReady flag. */
+export function setAntiHijackDomReadyForTest(value: boolean): void {
+  OWN_SCRIPTS.setDomReady(value);
+}
+
+/** Clears the shared table for a new navigation. */
+export function resetOwnScripts(): void {
+  OWN_SCRIPTS.reset();
 }
