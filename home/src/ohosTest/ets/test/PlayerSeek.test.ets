@@ -5,6 +5,8 @@ import {
   playerSeekSensitivity,
   playerSeekInertiaFactor,
   playerSeekInertiaThreshold,
+  playerVerticalValueForOffset,
+  playerVerticalSensitivity,
   playerTimeLabel
 } from '../../../main/ets/hosts/app/tabs/scripts/playerSeek';
 
@@ -66,6 +68,39 @@ export default function playerSeekTest() {
     it('inertia_gentle', Level.LEVEL1, () => {
       // A 2000 vp/s flick must not jump more than 30s.
       expect(30).assertLarger(playerSeekApplyInertia(0, 2000, 600));
+    });
+
+    // ---- playerVerticalValueForOffset ----
+    it('vertical_zeroOffsetStaysAtStart', Level.LEVEL1, () => {
+      expect(playerVerticalValueForOffset(0, 800, 0.5, playerVerticalSensitivity))
+        .assertEqual(0.5);
+    });
+    it('vertical_dragUpRaises', Level.LEVEL1, () => {
+      // 100vp up on an 800vp area with sensitivity 2 moves only 1/16 of range.
+      const got = playerVerticalValueForOffset(-100, 800, 0.5, playerVerticalSensitivity);
+      const want = 0.5 + 100 / (800 * playerVerticalSensitivity);
+      expect(got).assertLarger(want - 0.001);
+      expect(want + 0.001).assertLarger(got);
+    });
+    it('vertical_dragDownLowers', Level.LEVEL1, () => {
+      expect(0.5).assertLarger(playerVerticalValueForOffset(100, 800, 0.5, playerVerticalSensitivity));
+    });
+    it('vertical_repeatedUpdatesDoNotCompound', Level.LEVEL1, () => {
+      // Regression: the old code re-applied the cumulative offset to the
+      // already-updated value on every onActionUpdate, so the same offset
+      // must always map to the same result from the gesture-start value.
+      const first = playerVerticalValueForOffset(-100, 800, 0.5, playerVerticalSensitivity);
+      const second = playerVerticalValueForOffset(-100, 800, 0.5, playerVerticalSensitivity);
+      expect(first).assertEqual(second);
+      // And a half-height drag must not slam the value to the end.
+      expect(1).assertLarger(playerVerticalValueForOffset(-400, 800, 0.5, playerVerticalSensitivity));
+    });
+    it('vertical_clampsToRange', Level.LEVEL1, () => {
+      expect(playerVerticalValueForOffset(-5000, 800, 0.5, playerVerticalSensitivity)).assertEqual(1);
+      expect(playerVerticalValueForOffset(5000, 800, 0.5, playerVerticalSensitivity)).assertEqual(0);
+    });
+    it('vertical_invalidAreaKeepsStart', Level.LEVEL1, () => {
+      expect(playerVerticalValueForOffset(-100, 0, 0.5, playerVerticalSensitivity)).assertEqual(0.5);
     });
 
     // ---- playerTimeLabel ----

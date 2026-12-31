@@ -188,8 +188,10 @@ export function videoSnifferScript(): string {
     } catch (e) {}
   } catch (e) {}
 
-  // Periodic DOM re-scan (lazy players / SPA content).
-  setInterval(scanAll, 3000);
+  // Periodic DOM re-scan (lazy players / SPA content). The MutationObserver
+  // above catches most insertions live; this is a backstop for players built
+  // lazily, so it can run less often without missing them.
+  setInterval(scanAll, 5000);
   scanAll();
 
   // Hook video.play()/pause() to record whether the player actually
@@ -286,7 +288,7 @@ export function videoSnifferScript(): string {
       } catch (e) { info.dpErr = e.message; }
       window.__meowVideoProbe = JSON.stringify(info);
     } catch (e) { window.__meowVideoProbe = 'ERR:' + e.message; }
-  }, 2000);
+  }, 4000);
 
   // Hook window.Hls so we can capture the instance the player creates and
   // log its events / errors (Hls.js console output doesn't reach hilog).

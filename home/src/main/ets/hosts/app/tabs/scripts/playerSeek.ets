@@ -54,6 +54,33 @@ export function playerSeekApplyInertia(target: number, velocityX: number,
 }
 
 /**
+ * Vertical-gesture sensitivity: how many screen heights of vertical drag map
+ * to a full 0..1 sweep of volume / brightness. 2 means a full-height drag
+ * moves the value by only half the range, so a thumb-sized drag nudges by a
+ * few percent instead of snapping to the end.
+ */
+export const playerVerticalSensitivity = 2;
+
+/**
+ * Map a vertical drag offset (vp, relative to the gesture area) to a new
+ * volume / brightness value. Dragging up (negative offsetY) raises the
+ * value, dragging down lowers it. The result is always derived from the
+ * value captured when the gesture started — never from the value of the
+ * previous update — so repeated onActionUpdate events do not compound the
+ * offset (the old code re-applied the cumulative offset on every update,
+ * which slammed the value to 0 / 1 after a couple of finger moves).
+ * Clamped to 0..1.
+ */
+export function playerVerticalValueForOffset(offsetY: number, areaHeightVp: number,
+  startValue: number, sensitivity: number): number {
+  if (!isFinite(areaHeightVp) || areaHeightVp <= 0 || !isFinite(sensitivity) || sensitivity <= 0) {
+    return Math.min(1, Math.max(0, startValue));
+  }
+  const frac = offsetY / (areaHeightVp * sensitivity);
+  return Math.min(1, Math.max(0, startValue - frac));
+}
+
+/**
  * Format seconds as m:ss (falls back to 0:00 for NaN / Infinity).
  */
 export function playerTimeLabel(seconds: number): string {

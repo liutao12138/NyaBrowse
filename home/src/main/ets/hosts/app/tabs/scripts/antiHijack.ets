@@ -152,12 +152,31 @@ const ANTI_HIJACK_SCRIPT: string = `(function(){
   try {
     __meowOwnReport(false);
     document.addEventListener('DOMContentLoaded', function() { __meowOwnReport(true); });
+    // Coalesce mutation bursts into one report: __meowOwnReport walks every
+    // script[src] (and every same-origin iframe) and pushes through the
+    // native bridge, so reporting per added node made busy pages (video
+    // sites, feeds) re-scan the whole document hundreds of times a second.
+    var __reportPending = false;
+    function __meowOwnReportSoon() {
+      if (__reportPending) { return; }
+      __reportPending = true;
+      setTimeout(function() {
+        __reportPending = false;
+        __meowOwnReport();
+      }, 120);
+    }
+    function __nodeHasScript(node) {
+      if (!node || node.nodeType !== 1) { return false; }
+      if (node.tagName === 'SCRIPT') { return true; }
+      try { return !!node.querySelector && !!node.querySelector('script[src]'); }
+      catch (e) { return false; }
+    }
     var __docRoot = document.documentElement || document;
     var __mo = new MutationObserver(function(mutations) {
       for (var __m = 0; __m < mutations.length; __m++) {
         var __added = mutations[__m].addedNodes;
         for (var __n = 0; __n < __added.length; __n++) {
-          if (__added[__n].nodeType === 1) { __meowOwnReport(); }
+          if (__nodeHasScript(__added[__n])) { __meowOwnReportSoon(); break; }
         }
       }
     });
@@ -165,16 +184,16 @@ const ANTI_HIJACK_SCRIPT: string = `(function(){
     // document.write() scripts never pass through a MutationObserver record,
     // so also catch plain DOM insertions.
     document.addEventListener('DOMNodeInserted', function(ev) {
-      if (ev.target && ev.target.nodeType === 1) { __meowOwnReport(); }
+      if (__nodeHasScript(ev.target)) { __meowOwnReportSoon(); }
     }, true);
     // Late-arriving <script> tags inside an iframe: re-report periodically
-    // while the document is still young, cheap enough to keep for a minute.
+    // while the document is still young.
     var __lateTicks = 0;
     var __lateTimer = setInterval(function() {
       __lateTicks++;
       __meowOwnReport();
       if (__lateTicks >= 12) { clearInterval(__lateTimer); }
-    }, 250);
+    }, 500);
   } catch (e3) {
     // No observer support: the initial <script> list above is all we get.
     console.warn('[Meow] Anti-hijack script observer failed: ' + e3);

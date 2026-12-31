@@ -115,7 +115,14 @@ export function elementGuardDocumentStartScript(): string {
     }
   }
   sweep();
-  var mo = new MutationObserver(function () { sweep(); });
+  // Debounce: sweep() walks every img/iframe/video/source/a in the document,
+  // so firing it per mutation batch made busy pages re-scan constantly.
+  var sweepPending = false;
+  var mo = new MutationObserver(function () {
+    if (sweepPending) { return; }
+    sweepPending = true;
+    setTimeout(function () { sweepPending = false; sweep(); }, 100);
+  });
   mo.observe(document.documentElement, { childList: true, subtree: true });
 })();`;
 }

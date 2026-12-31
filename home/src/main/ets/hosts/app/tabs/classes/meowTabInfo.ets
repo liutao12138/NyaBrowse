@@ -94,6 +94,11 @@ export class meowTabInfo {
   @Trace pinned: boolean = false;
   // UI info
   @Trace endOfLoadTimestamp: number = Number.MAX_VALUE; // Requests to save history / webstate after this time should be rejected.
+  // Guards the deferred end-of-load work (sniff collect, password restore,
+  // probe timer, history punch): onPageEnd and onLoadFinished both call
+  // onPageEndLoadFinished, and running that block twice re-armed every timer
+  // and re-ran the same work for one page.
+  private pageEndWorkDone: boolean = false;
   @Trace title: string | undefined;
   @Trace url: string | undefined = userNewTabUrl();
   @Trace domain: string | undefined; // Updated with url.
@@ -198,6 +203,9 @@ export class meowTabInfo {
   // Gesture-driven brightness (0..1). Adjusted by dragging on the left half;
   // applied to the window via window.setWindowBrightness.
   @Trace playerBrightness: number = 1;
+  // Cached window for setWindowBrightness, so a pan gesture does not resolve
+  // getLastWindow() on every update.
+  private cachedBrightnessWindow: window.Window | undefined = undefined;
   // Which gesture zone is active: 'volume' (right half) / 'brightness' (left
   // half) / 'seek' (horizontal drag) / '' (none). Drives the HUD overlay in
   // MeowVideoPlayer.
@@ -508,9 +516,21 @@ export class meowTabInfo {
    */
   setPlayerBrightness(b: number) {
     this.playerBrightness = Math.min(1, Math.max(0, b));
+    const apply = (w: window.Window): void => {
+      try {
+        w.setWindowBrightness(this.playerBrightness);
+      } catch (e) {
+        meow(`setPlayerBrightness failed: ${e}`, 'meowTabInfo][player', meowLevel.WARN);
+      }
+    };
+    if (this.cachedBrightnessWindow) {
+      apply(this.cachedBrightnessWindow);
+      return;
+    }
     try {
       window.getLastWindow(getContext(this)).then((w) => {
-        w.setWindowBrightness(this.playerBrightness);
+        this.cachedBrightnessWindow = w;
+        apply(w);
       }).catch((e: Error) => {
         meow(`setPlayerBrightness failed: ${e?.message || e}`, 'meowTabInfo][player', meowLevel.WARN);
       });
@@ -1285,6 +1305,7 @@ export class meowTabInfo {
 
     // this.webScale = 100;
     this.progress = 0;
+    this.pageEndWorkDone = false;
     this.endOfLoadTimestamp = Number.MAX_VALUE; // then later truely set by onPageEndLoadFinished
 
     // Apply this site's remembered zoom (per-site zoom memory).
@@ -1351,6 +1372,16 @@ export class meowTabInfo {
     this.getUrlTitleFromController();
     this.updateWebSettings();
     this.reloadPermissionSettings(this.domain, this.url);
+
+    // Second call for the same page (onLoadFinished after onPageEnd): the
+    // deferred work below is already scheduled, so do not re-arm it.
+    if (this.pageEndWorkDone) {
+      setTimeout(() => {
+        this.restoringWebState = false;
+      });
+      return;
+    }
+    this.pageEndWorkDone = true;
 
     // Collect sniffed videos from the page (after a short delay to let
     // the injected script's MutationObserver and periodic scan run).

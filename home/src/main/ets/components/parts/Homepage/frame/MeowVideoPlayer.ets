@@ -20,6 +20,8 @@ import { videoMediaBridgeScript } from '../../../../hosts/app/tabs/scripts/video
 import {
   playerSeekTargetForOffset,
   playerSeekApplyInertia,
+  playerVerticalValueForOffset,
+  playerVerticalSensitivity,
   playerTimeLabel
 } from '../../../../hosts/app/tabs/scripts/playerSeek';
 import { MooSymbolButton } from '../../../common/MooSymbolButton';
@@ -55,16 +57,10 @@ function playerRateLabel(rate: number): string {
   return `${Number(rate.toFixed(2))}x`;
 }
 
-/**
- * Gesture sensitivity: how much of a full-screen-height vertical drag maps
- * to a full 0..1 range of volume / brightness. 1 means a full screen height
- * of drag sweeps the whole range, so a thumb-sized drag nudges by a few
- * percent instead of snapping to the end.
- */
-const playerGestureSensitivity = 1;
-
-// Seek sensitivity / inertia tuning lives in playerSeek.ets
-// (playerSeekTargetForOffset / playerSeekApplyInertia).
+// Vertical gesture sensitivity / mapping lives in playerSeek.ets
+// (playerVerticalValueForOffset / playerVerticalSensitivity). The value is
+// always derived from the value captured at gesture start, so repeated
+// onActionUpdate events do not compound the cumulative offset.
 
 /**
  * Pure-ArkTS base64 decode (cross-check for util.Base64Helper, which on the
@@ -176,6 +172,44 @@ struct MeowVideoPlayer {
   // Horizontal release velocity (vp/s) of the active seek gesture, sampled on
   // the last onActionUpdate. Used to add an inertia jump on release.
   private seekReleaseVelocity: number = 0;
+
+  // Volume / brightness captured when the vertical gesture started. Every
+  // onActionUpdate derives the new value from this (not from the previous
+  // update), so the cumulative offset is applied exactly once.
+  private gestureStartVolume: number = 0;
+  private gestureStartBrightness: number = 0;
+  // Last value actually pushed to the bridge, so a 60Hz pan does not fire a
+  // runJavaScript / window-brightness call per pixel of movement.
+  private lastSentVolume: number = -1;
+  private lastSentBrightness: number = -1;
+
+  /**
+   * Apply a vertical-drag target for volume: update the HUD every time, but
+   * only push to the <video> bridge when the value moved by at least 1%.
+   */
+  private applyVolumeGesture(offsetY: number): void {
+    const target = playerVerticalValueForOffset(offsetY, this.gestureAreaHeight(),
+      this.gestureStartVolume, playerVerticalSensitivity);
+    this.pk.playerGestureValue = target;
+    if (Math.abs(target - this.lastSentVolume) >= 0.01) {
+      this.lastSentVolume = target;
+      this.pk.setPlayerVolume(target);
+    }
+  }
+
+  /**
+   * Apply a vertical-drag target for brightness: HUD every time, window
+   * brightness only when the value moved by at least 1%.
+   */
+  private applyBrightnessGesture(offsetY: number): void {
+    const target = playerVerticalValueForOffset(offsetY, this.gestureAreaHeight(),
+      this.gestureStartBrightness, playerVerticalSensitivity);
+    this.pk.playerGestureValue = target;
+    if (Math.abs(target - this.lastSentBrightness) >= 0.01) {
+      this.lastSentBrightness = target;
+      this.pk.setPlayerBrightness(target);
+    }
+  }
 
   // Long-press preview frame (PixelMap) shown above the progress bar, and the
   // playback time it corresponds to. Undefined = no preview.
@@ -300,15 +334,15 @@ struct MeowVideoPlayer {
               .onActionStart(() => {
                 this.pk.playerSeekStart = this.pk.playerTime;
                 this.pk.playerGesture = 'brightness';
+                this.gestureStartBrightness = this.pk.playerBrightness;
+                this.lastSentBrightness = this.gestureStartBrightness;
                 this.pk.playerGestureValue = this.pk.playerBrightness;
               })
               .onActionUpdate((e: GestureEvent) => {
                 if (this.isHorizontalSeek(e)) {
                   this.applyHorizontalSeek(e);
                 } else {
-                  const dy = e.offsetY / (this.gestureAreaHeight() * playerGestureSensitivity);
-                  this.pk.setPlayerBrightness(this.pk.playerBrightness - dy);
-                  this.pk.playerGestureValue = this.pk.playerBrightness;
+                  this.applyBrightnessGesture(e.offsetY);
                 }
               })
               .onActionEnd(() => {
@@ -328,15 +362,15 @@ struct MeowVideoPlayer {
               .onActionStart(() => {
                 this.pk.playerSeekStart = this.pk.playerTime;
                 this.pk.playerGesture = 'volume';
+                this.gestureStartVolume = this.pk.playerVolume;
+                this.lastSentVolume = this.gestureStartVolume;
                 this.pk.playerGestureValue = this.pk.playerVolume;
               })
               .onActionUpdate((e: GestureEvent) => {
                 if (this.isHorizontalSeek(e)) {
                   this.applyHorizontalSeek(e);
                 } else {
-                  const dy = e.offsetY / (this.gestureAreaHeight() * playerGestureSensitivity);
-                  this.pk.setPlayerVolume(this.pk.playerVolume - dy);
-                  this.pk.playerGestureValue = this.pk.playerVolume;
+                  this.applyVolumeGesture(e.offsetY);
                 }
               })
               .onActionEnd(() => {
