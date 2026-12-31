@@ -28,6 +28,7 @@ import lazy { jumpExternalUri } from "../../../../catstypicalframework/utils/url
 import lazy { getCurrentAppUserAgent, intelligentTrackingPrevention, recordNewHistoryFromSettings, useAdBlock, userAgent4Slim, userAgent4SlimEnabled, userAgentRuleList, userHomeUrl, userNewTabUrl } from "../settings";
 import lazy { injectAntiHijackScript, installAntiHijackBridge, logOwnScripts, resetOwnScripts } from "../scripts/antiHijack";
 import lazy { meowVideoSniffItem, isVideoMimeType, videoLabelFromUrl, isDirectVideoUrl } from "../scripts/videoSniffer";
+import lazy { pageVideoPauseScript, pageVideoResumeScript } from "../scripts/pageVideoPause";
 import lazy { meowReaderArticlePart, readerEligible, readerPagedJs } from "../scripts/readerMode";
 import lazy { llmConfigured, llmSummarize } from "../../../../catstypicalframework/utils/llm";
 import lazy { getMyVpn } from "../../vpn/scripts/helpers";
@@ -317,6 +318,12 @@ export class meowTabInfo {
    * @param title The display title (defaults to page title).
    */
   playSniffedVideo(url: string, title?: string) {
+    // Pause the page's own videos first: otherwise the original stream keeps
+    // playing (and fetching) underneath the overlay. Only on first open —
+    // re-opening must not overwrite the __meowWasPlaying markers.
+    if (!this.videoPlayerUrl) {
+      this.safeRunJs(pageVideoPauseScript(), 'pageVideoPause');
+    }
     this.videoPlayerUrl = url;
     this.videoPlayerTitle = title || this.title || '';
     this.playerTime = 0;
@@ -376,6 +383,11 @@ export class meowTabInfo {
    * Close the in-page video player overlay.
    */
   closeVideoPlayer() {
+    // Resume the page videos playSniffedVideo paused (only the ones that
+    // were playing), so closing the overlay returns the page to its state.
+    if (this.videoPlayerUrl) {
+      this.safeRunJs(pageVideoResumeScript(), 'pageVideoResume');
+    }
     animateToImmediately(defaultAnimation(), () => {
       this.videoPlayerUrl = '';
       this.videoPlayerTitle = '';
