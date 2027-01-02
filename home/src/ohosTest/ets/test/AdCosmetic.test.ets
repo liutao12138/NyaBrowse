@@ -21,6 +21,29 @@ export default function adCosmeticTest() {
       expect(isAdImageRequest('https://wcqp.rhpeda.com/2026/30212542271.js?123')).assertTrue();
     });
 
+    it('renamedFilesStillBlocked', Level.LEVEL1, () => {
+      // Filename is not the discriminator: image extensions match any
+      // name, and a year directory accepts letters/underscores too.
+      expect(isAdImageRequest('https://wcqp.rhpeda.com/2026/abc123_def.js')).assertTrue();
+      expect(isAdImageRequest('https://wcqp.rhpeda.com/2026/30212542271_1.jpg')).assertTrue();
+      expect(isAdImageRequest('https://wcqp.rhpeda.com/2027/x9.js')).assertTrue();
+      expect(isAdImageRequest('https://wcqp.rhpeda.com/img/random-name.webp')).assertTrue();
+      // A plain script outside a year directory is not an ad image.
+      expect(isAdImageRequest('https://wcqp.rhpeda.com/js/app.js')).assertFalse();
+      expect(isAdImageRequest('https://wcqp.rhpeda.com/2026/common.js', '*/*')).assertTrue();
+    });
+
+    it('acceptHeaderMakesFilenameIrrelevant', Level.LEVEL1, () => {
+      // <img> requests advertise image/...; scripts send */*.
+      expect(isAdImageRequest('https://wcqp.rhpeda.com/anything/random-name.js', 'image/avif,image/webp,image/*,*/*;q=0.8')).assertTrue();
+      expect(isAdImageRequest('https://wcqp.rhpeda.com/no-extension-here', 'image/*,*/*;q=0.8')).assertTrue();
+      expect(isAdImageRequest('https://wcqp.rhpeda.com/js/app.js', '*/*')).assertFalse();
+      expect(isAdImageRequest('https://wcqp.rhpeda.com/js/app.js', 'text/javascript,*/*;q=0.1')).assertFalse();
+      // Player paths stay exempt even with an image Accept.
+      expect(isAdImageRequest('https://wc.rhpeda.com/script/hls.min.js', 'image/*')).assertFalse();
+      expect(isAdImageRequest('https://wc.rhpeda.com/v/63393/index.m3u8', 'image/*')).assertFalse();
+    });
+
     it('playerScriptsAndStreamsPass', Level.LEVEL1, () => {
       expect(isAdImageRequest('https://wc.rhpeda.com/script/hls.min.js')).assertFalse();
       expect(isAdImageRequest('https://wcqp.rhpeda.com/script/hls.min.js')).assertFalse();
@@ -56,6 +79,10 @@ export default function adCosmeticTest() {
       expect(js.indexOf('.tanchuang') >= 0).assertTrue();
       expect(js.indexOf("setProperty('display'") >= 0).assertTrue();
       expect(js.indexOf("closest('a')") >= 0).assertTrue();
+      // Image sweep is filename-agnostic: any rhpeda image extension
+      // (incl. avif) or any .js under a year directory.
+      expect(js.indexOf('avif') >= 0).assertTrue();
+      expect(js.indexOf('[A-Za-z0-9_-]') >= 0).assertTrue();
     });
   });
 }

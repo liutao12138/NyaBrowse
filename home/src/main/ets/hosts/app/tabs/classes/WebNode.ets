@@ -320,7 +320,19 @@ struct MeowWeb {
             return resp;
           }
           // Block ad images from the rhpeda ad CDN (same-origin ad cards).
-          if (isAdImageRequest(event.request.getRequestUrl())) {
+          // Accept header distinguishes <img> (image/...) from script
+          // requests (*/*), so disguised filenames are caught too.
+          let acceptHeader = '';
+          try {
+            for (const h of event.request.getRequestHeader()) {
+              if (h.headerKey && h.headerKey.toLowerCase() === 'accept') {
+                acceptHeader = h.headerValue || '';
+                break;
+              }
+            }
+          } catch (e) { /* headers unavailable: URL rules only */ }
+          if (isAdImageRequest(event.request.getRequestUrl(), acceptHeader)) {
+            meow(`Blocked ad image: ${event.request.getRequestUrl()} (accept=${acceptHeader})`, 'WebNode][onInterceptRequest');
             const blocked = new WebResourceResponse();
             blocked.setResponseData('');
             blocked.setResponseMimeType('image/gif');

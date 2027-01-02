@@ -45,8 +45,14 @@ export function adCosmeticSelectors(): string[] {
  * Whether an intercepted request is an ad image served by the rhpeda ad
  * CDN (wcqp.rhpeda.com). Player scripts (hls.min.js) and streams (m3u8/ts)
  * are excluded so playback is never starved.
+ *
+ * Filename-independent first: when the Accept header is available, an
+ * img request advertises an "image/" prefix while scripts/fetch send
+ * the wildcard accept, so the disguised year-directory .js assets are
+ * caught whatever the file is named. Extension / year-directory rules
+ * are the fallback when the header is missing.
  */
-export function isAdImageRequest(url: string): boolean {
+export function isAdImageRequest(url: string, acceptHeader?: string): boolean {
   if (!url) {
     return false;
   }
@@ -66,11 +72,15 @@ export function isAdImageRequest(url: string): boolean {
     if (/\.(m3u8|ts|mp4|m4v|webm|css|json|html?)$/.test(path)) {
       return false;
     }
+    if (acceptHeader && acceptHeader.toLowerCase().indexOf('image/') === 0) {
+      return true; // <img> request: any filename, any extension (even none)
+    }
     if (/\.(gif|jpg|jpeg|png|webp|svg|avif|bmp)$/.test(path)) {
       return true;
     }
     // Ad assets disguised as scripts: /2026/30212542271.js is an <img>.
-    return /\/\d{4}\/\d+\.js$/.test(path);
+    // Any filename under a year directory, not just pure digits.
+    return /\/\d{4}\/[a-z0-9_-]+\.js$/.test(path);
   } catch (e) {
     return false;
   }
@@ -114,7 +124,11 @@ export function adCosmeticDocumentStartScript(): string {
       for (var k = 0; k < imgs.length; k++) {
         var im = imgs[k];
         var src = im.getAttribute('src') || im.getAttribute('data-src') || '';
-        if (!/rhpeda\\.com/.test(src) || !/\\/\\d{4}\\/\\d+\\.(js|gif|jpg|jpeg|png|webp)/.test(src)) { continue; }
+        // Any rhpeda image extension, or a disguised .js under a year
+        // directory (any filename) — the <img> tag itself proves it is
+        // an image, so no filename pattern can miss it.
+        if (!/rhpeda\\.com/.test(src)) { continue; }
+        if (!/\\.(gif|jpg|jpeg|png|webp|avif|bmp|svg)(\\?|$)/.test(src) && !/\\/\\d{4}\\/[A-Za-z0-9_-]+\\.js/.test(src)) { continue; }
         var anchor = im.closest ? im.closest('a') : null;
         if (!anchor) { continue; }
         var href = anchor.getAttribute('href') || '';
