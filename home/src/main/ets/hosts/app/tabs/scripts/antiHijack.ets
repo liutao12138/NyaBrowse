@@ -171,12 +171,44 @@ const ANTI_HIJACK_SCRIPT: string = `(function(){
       try { return !!node.querySelector && !!node.querySelector('script[src]'); }
       catch (e) { return false; }
     }
+    // Pushes only the scripts this node brings in, synchronously, so a
+    // dynamically inserted <script> (e.g. hls.min.js inserted by 17.js) is
+    // in the native table before its own fetch is answered. The debounced
+    // full report below would otherwise land 120ms later, after the request
+    // was already judged an injection (Hls is not defined).
+    function __meowOwnMergeAdded(node) {
+      try {
+        var out = [];
+        if (!node || node.nodeType !== 1) { return; }
+        if (node.tagName === 'SCRIPT') {
+          var s = node.getAttribute && node.getAttribute('src');
+          if (s) {
+            var a = __meowOwnAbs(s);
+            if (a && out.indexOf(a) < 0) { out.push(a); }
+          }
+        } else {
+          try {
+            var kids = node.querySelectorAll ? node.querySelectorAll('script[src]') : [];
+            for (var i = 0; i < kids.length; i++) {
+              var b = __meowOwnAbs(kids[i].getAttribute('src'));
+              if (b && out.indexOf(b) < 0) { out.push(b); }
+            }
+          } catch (e) { /* ignore */ }
+        }
+        if (out.length && window.__meowAntiHijack && window.__meowAntiHijack.merge) {
+          window.__meowAntiHijack.merge(out);
+        }
+      } catch (e) { /* ignore */ }
+    }
     var __docRoot = document.documentElement || document;
     var __mo = new MutationObserver(function(mutations) {
       for (var __m = 0; __m < mutations.length; __m++) {
         var __added = mutations[__m].addedNodes;
         for (var __n = 0; __n < __added.length; __n++) {
-          if (__nodeHasScript(__added[__n])) { __meowOwnReportSoon(); break; }
+          if (__nodeHasScript(__added[__n])) {
+            __meowOwnMergeAdded(__added[__n]);
+            __meowOwnReportSoon();
+          }
         }
       }
     });
@@ -184,7 +216,10 @@ const ANTI_HIJACK_SCRIPT: string = `(function(){
     // document.write() scripts never pass through a MutationObserver record,
     // so also catch plain DOM insertions.
     document.addEventListener('DOMNodeInserted', function(ev) {
-      if (__nodeHasScript(ev.target)) { __meowOwnReportSoon(); }
+      if (__nodeHasScript(ev.target)) {
+        __meowOwnMergeAdded(ev.target);
+        __meowOwnReportSoon();
+      }
     }, true);
     // Late-arriving <script> tags inside an iframe: re-report periodically
     // while the document is still young.
@@ -328,11 +363,16 @@ export class meowOwnScriptTable {
    * frame's declarations, which is the union the page really declared.
    */
   merge(scriptUrls: string[]): void {
+    let added: boolean = false;
     for (let i = 0; i < scriptUrls.length; i++) {
       const u: string = scriptUrls[i];
       if (u && this.ownScripts.indexOf(u) < 0) {
         this.ownScripts.push(u);
+        added = true;
       }
+    }
+    if (added) {
+      this.remembered = true;
     }
   }
 

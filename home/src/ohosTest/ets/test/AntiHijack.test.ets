@@ -1,5 +1,5 @@
 import { describe, it, expect, Level } from '@ohos/hypium';
-import { isScriptInjection, setAntiHijackDomReadyForTest, setAntiHijackRememberedForTest } from '../../../main/ets/hosts/app/tabs/scripts/antiHijack';
+import { antiHijackDocumentStartScript, isScriptInjection, meowOwnScriptTable, setAntiHijackDomReadyForTest, setAntiHijackRememberedForTest } from '../../../main/ets/hosts/app/tabs/scripts/antiHijack';
 
 /**
  * Pure-logic tests for the anti-hijack script blocker.
@@ -141,6 +141,53 @@ export default function antiHijackTest() {
       const req = makeReq('https://g.alicdn.com/alilog/mlog/apl.js');
       const isOwn = (u: string): boolean => u === 'https://g.alicdn.com/alilog/mlog/apl.js';
       expect(isScriptInjection(req, 'https://example.com/', isOwn)).assertFalse();
+    });
+
+    // ---- dynamically inserted player library (hls.min.js regression) ----
+    it('dynamicallyMergedHlsScript_allowed', Level.LEVEL1, () => {
+      // Regression: /video/63393.htm's 17.js inserts hls.min.js at runtime.
+      // The 120ms debounced full report landed after the fetch was judged,
+      // so the library was blocked as an injection and Hls was undefined.
+      // The incremental merge lands first, so the script must pass even
+      // after DOMContentLoaded.
+      const table: meowOwnScriptTable = new meowOwnScriptTable();
+      table.merge(['https://wc.rhpeda.com/script/hls.min.js']);
+      setAntiHijackRememberedForTest(true);
+      setAntiHijackDomReadyForTest(true);
+      const req = makeReq('https://wc.rhpeda.com/script/hls.min.js');
+      expect(isScriptInjection(req, 'https://ijkwxbhn.luoliab533.vip:8841/video/63393.htm',
+        (u: string): boolean => table.isOwn(u))).assertFalse();
+      setAntiHijackRememberedForTest(false);
+      setAntiHijackDomReadyForTest(false);
+    });
+
+    it('merge_addsScriptsAndMarksRemembered', Level.LEVEL1, () => {
+      const table: meowOwnScriptTable = new meowOwnScriptTable();
+      expect(table.isRemembered()).assertFalse();
+      table.merge(['https://wc.rhpeda.com/script/hls.min.js']);
+      expect(table.isOwn('https://wc.rhpeda.com/script/hls.min.js')).assertTrue();
+      expect(table.isRemembered()).assertTrue();
+      expect(table.count() === 1).assertTrue();
+    });
+
+    it('merge_deduplicatesAndKeepsEarlierEntries', Level.LEVEL1, () => {
+      const table: meowOwnScriptTable = new meowOwnScriptTable();
+      table.merge(['https://a.example.com/one.js']);
+      table.merge(['https://a.example.com/one.js', 'https://b.example.com/two.js']);
+      expect(table.count() === 2).assertTrue();
+      expect(table.isOwn('https://a.example.com/one.js')).assertTrue();
+      expect(table.isOwn('https://b.example.com/two.js')).assertTrue();
+    });
+
+    it('injectedScript_mergesAddedNodesImmediately', Level.LEVEL1, () => {
+      // The fix lives in the injected JS: MutationObserver must merge the
+      // newly added script[src] synchronously, not wait for the debounced
+      // 120ms full report.
+      const script: string = antiHijackDocumentStartScript();
+      expect(script.indexOf('function __meowOwnMergeAdded') >= 0).assertTrue();
+      expect(script.indexOf('__meowAntiHijack.merge') >= 0).assertTrue();
+      expect(script.indexOf('__meowOwnMergeAdded(__added[__n])') >= 0).assertTrue();
+      expect(script.indexOf('__meowOwnMergeAdded(ev.target)') >= 0).assertTrue();
     });
   });
 }
