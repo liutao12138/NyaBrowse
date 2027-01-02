@@ -79009,3 +79009,12 @@ zzup.com##iframe[src^="/ad"][src$=".php"]
 ||bibeidao3.cc^
 ||shidian6.cc^
 ||malatang10.xyz^
+
+! Meow extra: rhpeda ad image CDN + popup containers (cosmetic)
+||wcqp.rhpeda.com^$image,media,subdocument,object,frame,script,xmlhttprequest
+##.tanchuang
+##.tc_content
+##.zhezhao
+##.popup-ad
+##.float-ad
+##.banner-ad

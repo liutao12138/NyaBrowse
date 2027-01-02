@@ -29,6 +29,7 @@ import lazy { getCurrentAppUserAgent, intelligentTrackingPrevention, recordNewHi
 import lazy { injectAntiHijackScript, installAntiHijackBridge, logOwnScripts, resetOwnScripts } from "../scripts/antiHijack";
 import lazy { meowVideoSniffItem, isVideoMimeType, videoLabelFromUrl, isDirectVideoUrl } from "../scripts/videoSniffer";
 import lazy { pageVideoPauseScript, pageVideoResumeScript } from "../scripts/pageVideoPause";
+import lazy { adCosmeticDocumentStartScript } from "../scripts/adCosmetic";
 import lazy { meowReaderArticlePart, readerEligible, readerPagedJs } from "../scripts/readerMode";
 import lazy { llmConfigured, llmSummarize } from "../../../../catstypicalframework/utils/llm";
 import lazy { getMyVpn } from "../../vpn/scripts/helpers";
@@ -1412,6 +1413,12 @@ export class meowTabInfo {
     // The page has reported its own script list by now: log it, so a player
     // that stays silent is easy to spot.
     logOwnScripts();
+
+    // Ad cosmetic fallback: document-start injection did not take effect
+    // on this site (flag never set), so inject once more at page end.
+    setTimeout(() => {
+      this.safeRunJs(adCosmeticDocumentStartScript(), 'adCosmetic');
+    }, 800);
 
     // TEMP PROBE: dump what the player area actually contains.
     setTimeout(() => {

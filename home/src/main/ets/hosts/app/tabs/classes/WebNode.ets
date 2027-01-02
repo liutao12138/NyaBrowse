@@ -1,6 +1,7 @@
 import { BuilderNode, FrameNode, NodeController, UIContext } from '@kit.ArkUI';
 import { webview } from '@kit.ArkWeb';
 import lazy { antiHijackDocumentStartScript, isOwnScriptUrl, isScriptInjection } from '../scripts/antiHijack';
+import lazy { adCosmeticDocumentStartScript, isAdImageRequest } from '../scripts/adCosmetic';
 import lazy { videoSnifferScript, meowVideoSniffItem } from '../scripts/videoSniffer';
 import lazy { readerExtractScript } from '../scripts/readerMode';
 import lazy { formAutofillScript } from '../scripts/formAutofill';
@@ -100,6 +101,7 @@ struct MeowWeb {
   private documentStartScripts(): ScriptItem[] {
     const scripts: ScriptItem[] = [
       { script: antiHijackDocumentStartScript(), scriptRules: ['*'] }, // Anti-redirect / anti-hijack guard
+      { script: adCosmeticDocumentStartScript(), scriptRules: ['*'] }, // Cosmetic ad filter (same-origin ad containers / popups)
       { script: videoSnifferScript(), scriptRules: ['*'] }, // Video resource sniffer
       { script: readerExtractScript(), scriptRules: ['*'] }, // Reader mode extractor
       { script: formAutofillScript(), scriptRules: ['*'] }, // Sign-in form autofill (remember account per origin)
@@ -316,6 +318,13 @@ struct MeowWeb {
             resp.setResponseData(elementGuardSignaturesJson());
             resp.setResponseMimeType('application/json');
             return resp;
+          }
+          // Block ad images from the rhpeda ad CDN (same-origin ad cards).
+          if (isAdImageRequest(event.request.getRequestUrl())) {
+            const blocked = new WebResourceResponse();
+            blocked.setResponseData('');
+            blocked.setResponseMimeType('image/gif');
+            return blocked;
           }
           // Block dynamically injected scripts (hijack / redirect scripts).
           if (isScriptInjection(event.request, this.pk.url || '', isOwnScriptUrl)) {

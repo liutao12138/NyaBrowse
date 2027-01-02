@@ -8,9 +8,11 @@ import videoSnifferTest from './VideoSniffer.test'
 import tabsDisplayTest from './TabsDisplay.test'
 import pageSnapshotTest from './PageSnapshot.test'
 import antiHijackTest from './AntiHijack.test'
+import adCosmeticTest from './AdCosmetic.test'
 import playerSeekTest from './PlayerSeek.test'
 import pageVideoPauseTest from './PageVideoPause.test'
 import vpnWsTest from './VpnWs.test'
+import vpnNodeTest from './VpnNode.test'
 
 export default function testsuite() {
   abilityTest()
@@ -23,7 +25,9 @@ export default function testsuite() {
   tabsDisplayTest()
   pageSnapshotTest()
   antiHijackTest()
+  adCosmeticTest()
   playerSeekTest()
   pageVideoPauseTest()
   vpnWsTest()
+  vpnNodeTest()
 }
