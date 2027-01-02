@@ -87,8 +87,8 @@ export class meowTabInfo {
   // Web States
   webStateId: string;
   @Trace restoringWebState: boolean = false; // Will be initially set true if this tab needs restoration.
-  // True once the first-attach repaint refresh has been scheduled (see
-  // onControllerAttached). Plain field: no UI depends on it.
+  // True once the first-paint re-navigation has been done (see
+  // onPageEndLoadFinished). Plain field: no UI depends on it.
   firstAttachRefreshed: boolean = false;
   @Trace wsBackupReqTmId: number | undefined;
   @Trace isIncognito: boolean = false; // Incognito (private) tab: no history / webstate is recorded or persisted.
@@ -1399,6 +1399,23 @@ export class meowTabInfo {
     }
     this.pageEndWorkDone = true;
 
+    // First-paint fix: a Web built via BuilderNode loads its `src` while
+    // still detached (OnPause/hidden), so the compositor presents only one
+    // stale (often empty/white) frame and does not repaint on scroll or
+    // taps. The initial load is done now, so re-navigate once to force a
+    // fresh paint on the visible surface. Only the first page end of a
+    // fresh tab is affected; later navigations repaint normally.
+    if (!this.firstAttachRefreshed) {
+      this.firstAttachRefreshed = true;
+      if (this.url) {
+        // The re-navigation targets the URL the initial `src` load is
+        // already on, so drop the guard chain first — otherwise the retry
+        // is flagged as a `repeat` and left waiting on a jump hint.
+        redirectGuardClear(this);
+        this.controller?.loadUrl(this.url);
+      }
+    }
+
     // Collect sniffed videos from the page (after a short delay to let
     // the injected script's MutationObserver and periodic scan run).
     setTimeout(() => {
@@ -1932,27 +1949,9 @@ export class meowTabInfo {
       }
     });
 
-    // First-attach repaint. A Web built via BuilderNode loads its `src`
-    // while still detached (OnPause/hidden), so the first paint lands on a
-    // hidden surface and the compositor presents only one stale frame after
-    // the node is attached. A delayed re-navigation forces a fresh paint
-    // once the node is visible. `loadUrl` is used instead of `refresh()`:
-    // refresh() revalidates (304) but does not invalidate the presented
-    // frame, leaving the tab black; a real navigation repaints. Only the
-    // first attach is affected; switching between already-built tabs
-    // repaints through OnContinue alone.
-    if (!this.firstAttachRefreshed) {
-      this.firstAttachRefreshed = true;
-      if (this.url) {
-        setTimeout(() => {
-          // The re-navigation targets the URL the initial `src` load is
-          // already on, so drop the guard chain first — otherwise the retry
-          // is flagged as a `repeat` and left waiting on a jump hint.
-          redirectGuardClear(this);
-          this.controller?.loadUrl(this.url);
-        }, 600);
-      }
-    }
+    // First-attach repaint is handled in onPageEndLoadFinished (once the
+    // initial `src` load completes), not here: a fixed delay fires before
+    // slow pages finish loading and the re-navigation gets cancelled.
   }
 
   requestLoad(event: OnLoadInterceptEvent) {
