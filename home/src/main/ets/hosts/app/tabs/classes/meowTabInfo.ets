@@ -1935,15 +1935,22 @@ export class meowTabInfo {
     // First-attach repaint. A Web built via BuilderNode loads its `src`
     // while still detached (OnPause/hidden), so the first paint lands on a
     // hidden surface and the compositor presents only one stale frame after
-    // the node is attached. A delayed refresh forces a fresh paint once the
-    // node is visible. Only the first attach is affected; switching between
-    // already-built tabs repaints through OnContinue alone.
+    // the node is attached. A delayed re-navigation forces a fresh paint
+    // once the node is visible. `loadUrl` is used instead of `refresh()`:
+    // refresh() revalidates (304) but does not invalidate the presented
+    // frame, leaving the tab black; a real navigation repaints. Only the
+    // first attach is affected; switching between already-built tabs
+    // repaints through OnContinue alone.
     if (!this.firstAttachRefreshed) {
       this.firstAttachRefreshed = true;
       if (this.url) {
         setTimeout(() => {
-          this.controller?.refresh();
-        }, 400);
+          // The re-navigation targets the URL the initial `src` load is
+          // already on, so drop the guard chain first — otherwise the retry
+          // is flagged as a `repeat` and left waiting on a jump hint.
+          redirectGuardClear(this);
+          this.controller?.loadUrl(this.url);
+        }, 600);
       }
     }
   }
