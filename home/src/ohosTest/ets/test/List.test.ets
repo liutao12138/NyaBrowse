@@ -13,6 +13,7 @@ import playerSeekTest from './PlayerSeek.test'
 import pageVideoPauseTest from './PageVideoPause.test'
 import vpnWsTest from './VpnWs.test'
 import vpnNodeTest from './VpnNode.test'
+import swipeNavigateTest from './SwipeNavigate.test'
 
 export default function testsuite() {
   abilityTest()
@@ -30,4 +31,5 @@ export default function testsuite() {
   pageVideoPauseTest()
   vpnWsTest()
   vpnNodeTest()
+  swipeNavigateTest()
 }

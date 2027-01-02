@@ -8,6 +8,7 @@ import lazy { formAutofillScript } from '../scripts/formAutofill';
 import lazy { passwordAutofillScript } from '../scripts/passwordAutofill';
 import lazy { addElementGuardSignature, elementGuardDocumentStartScript, elementGuardSignaturesJson } from '../scripts/elementGuard';
 import lazy { fingerprintGuardScript } from '../scripts/fingerprintGuard';
+import lazy { swipeNavigateDecision, SwipeNavDecision } from '../scripts/swipeNavigate';
 import lazy { MeowVideoPlayer } from '../../../../components/parts/Homepage/frame/MeowVideoPlayer';
 import lazy { MeowReader } from '../../../../components/parts/Homepage/frame/MeowReader';
 import lazy { meow, meowLevel } from '../../../../catstypicalframework/utils/catsLogger';
@@ -37,7 +38,14 @@ struct MeowWeb {
   @Param @Require pk: meowTabInfo;
   // Local
   @Local areaChangeTimeout: number | undefined = undefined;
-  @Local swipeStartX: number = 0; // For the swipe-to-navigate gesture: the last horizontal offset.
+  // For swipe-to-navigate via .onTouch: the tracked touch's start point and
+  // whether a touch sequence is being tracked. (A PanGesture attached to the
+  // Web component starves its native touch handling entirely — taps and
+  // scrolls never reach the page — so the swipe is detected from raw
+  // touch events instead.)
+  @Local swipeStartX: number = 0;
+  @Local swipeStartY: number = 0;
+  @Local swipeTracking: boolean = false;
 
   aboutToDisappear(): void {
     clearTimeout(this.areaChangeTimeout); // Clear the area change timeout on disappear.
@@ -71,22 +79,14 @@ struct MeowWeb {
    * to the right goes forward. Returns true when the gesture was consumed.
    */
   handleSwipeNavigate(offsetX: number, offsetY: number): boolean {
-    if (!this.swipeNavigateEnabled) {
-      return false;
-    }
-    // Direction lock: a vertical-ish gesture (page scroll) never navigates.
-    if (Math.abs(offsetX) < Math.abs(offsetY)) {
-      return false;
-    }
-    const threshold: number = 72; // vp
-    if (Math.abs(offsetX) < threshold) {
-      return false;
-    }
-    if (offsetX < 0 && this.pk.myUi.myTabs.currentTabCanBack) {
+    const decision = swipeNavigateDecision(
+      offsetX, offsetY, this.swipeNavigateEnabled,
+      this.pk.myUi.myTabs.currentTabCanBack ?? false, this.pk.myUi.myTabs.currentTabCanForw ?? false);
+    if (decision === SwipeNavDecision.BACK) {
       this.pk.myUi.myTabs.goBackCurrent(); // Swipe left -> back
       return true;
     }
-    if (offsetX > 0 && this.pk.myUi.myTabs.currentTabCanForw) {
+    if (decision === SwipeNavDecision.FORWARD) {
       this.pk.myUi.myTabs.goForwardCurrent(); // Swipe right -> forward
       return true;
     }
@@ -295,20 +295,30 @@ struct MeowWeb {
           this.pk.lastWebScrollY = y;
           this.pk.myUi.titleBarHidden = delta > 0 && y > 60; // Down (and not near the very top)
         })
-        .gesture(
-          PanGesture({ direction: PanDirection.Horizontal })
-            .onActionStart(() => {
-              this.swipeStartX = 0;
-            })
-            .onActionUpdate((event: GestureEvent) => {
-              this.swipeStartX = event.offsetX;
-            })
-            .onActionEnd(() => {
-              // Consume the gesture only when it actually navigated, so the
-              // page keeps its own horizontal scrolling otherwise.
-              this.handleSwipeNavigate(this.swipeStartX, 0);
-            })
-        )
+        // Swipe-to-navigate from raw touch events: an attached PanGesture
+        // (even parallel) starves the Web's native touch handling, so taps
+        // and scrolls never reach the page. Track the first touch instead.
+        .onTouch((event: TouchEvent) => {
+          if (event.touches.length === 0) {
+            return;
+          }
+          const point = event.touches[0];
+          if (event.type === TouchType.Down) {
+            this.swipeStartX = point.x;
+            this.swipeStartY = point.y;
+            this.swipeTracking = true;
+            return;
+          }
+          if (event.type === TouchType.Up && this.swipeTracking) {
+            this.swipeTracking = false;
+            // Only judge a swipe when the setting is on; otherwise the page
+            // keeps its own horizontal scrolling untouched.
+            if (this.swipeNavigateEnabled) {
+              // TouchEvent coordinates are physical px; the decision works in vp.
+              this.handleSwipeNavigate(meowPx2vp(point.x - this.swipeStartX), meowPx2vp(point.y - this.swipeStartY));
+            }
+          }
+        })
         .runJavaScriptOnDocumentStart(this.documentStartScripts())
         .onInterceptRequest((event) => {
           // Element guard signature feed (virtual URL fetched by the injected script).

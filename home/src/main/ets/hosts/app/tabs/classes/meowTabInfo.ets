@@ -87,6 +87,9 @@ export class meowTabInfo {
   // Web States
   webStateId: string;
   @Trace restoringWebState: boolean = false; // Will be initially set true if this tab needs restoration.
+  // True once the first-attach repaint refresh has been scheduled (see
+  // onControllerAttached). Plain field: no UI depends on it.
+  firstAttachRefreshed: boolean = false;
   @Trace wsBackupReqTmId: number | undefined;
   @Trace isIncognito: boolean = false; // Incognito (private) tab: no history / webstate is recorded or persisted.
   // Tab grouping / pinning. A group is a named bucket the tab belongs to; an
@@ -1928,6 +1931,21 @@ export class meowTabInfo {
         meow(`Set this.restoringWebState = false; for a blank page!`, 'meowTabInfo][onControllerAttached');
       }
     });
+
+    // First-attach repaint. A Web built via BuilderNode loads its `src`
+    // while still detached (OnPause/hidden), so the first paint lands on a
+    // hidden surface and the compositor presents only one stale frame after
+    // the node is attached. A delayed refresh forces a fresh paint once the
+    // node is visible. Only the first attach is affected; switching between
+    // already-built tabs repaints through OnContinue alone.
+    if (!this.firstAttachRefreshed) {
+      this.firstAttachRefreshed = true;
+      if (this.url) {
+        setTimeout(() => {
+          this.controller?.refresh();
+        }, 400);
+      }
+    }
   }
 
   requestLoad(event: OnLoadInterceptEvent) {
